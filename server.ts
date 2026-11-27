@@ -1,0 +1,1059 @@
+import 'dotenv/config';
+import express from 'express';
+import type { Request, Response } from 'express';
+import http from 'node:http';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { GoogleGenAI, Type } from '@google/genai';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const PORT = Number(process.env.PORT) || 3000;
+const isProd = process.env.NODE_ENV === 'production';
+
+function createGeminiClient(): GoogleGenAI | null {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') return null;
+  return new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+    },
+  });
+}
+
+interface WikiArticleHit {
+  title: string;
+  url: string;
+  source: 'grounding' | 'extracted' | 'wikipedia-subquery';
+  snippet?: string;
+}
+
+interface WebSourceHit {
+  title: string;
+  url: string;
+}
+
+interface GroundedSearchPayload {
+  claim: string;
+  summary: string;
+  wikiArticles: WikiArticleHit[];
+  webSources: WebSourceHit[];
+  searchQueries: string[];
+  cached?: boolean;
+  fallbackUsed?: boolean;
+  notice?: string;
+}
+
+// 15-minute in-memory response cache + in-flight deduplication to prevent redundant quota usage
+const CACHE_TTL_MS = 15 * 60 * 1000;
+const MAX_CACHE_ENTRIES = 120;
+const searchCache = new Map<string, { expiresAt: number; payload: GroundedSearchPayload }>();
+const inflightSearches = new Map<string, Promise<GroundedSearchPayload>>();
+let cooldownUntilMs = 0;
+
+function getCachedSearch(key: string): GroundedSearchPayload | null {
+  const entry = searchCache.get(key);
+  if (!entry) return null;
+  if (Date.now() > entry.expiresAt) {
+    searchCache.delete(key);
+    return null;
+  }
+  return entry.payload;
+}
+
+function setCachedSearch(key: string, payload: GroundedSearchPayload): void {
+  if (searchCache.size >= MAX_CACHE_ENTRIES) {
+    const oldestKey = searchCache.keys().next().value;
+    if (oldestKey) searchCache.delete(oldestKey);
+  }
+  searchCache.set(key, { expiresAt: Date.now() + CACHE_TTL_MS, payload });
+}
+
+function extractWikiTitleFromUrl(rawUrl: string): string | null {
+  try {
+    const parsed = new URL(rawUrl);
+    if (!/(^|\.)wikipedia\.org$/i.test(parsed.hostname)) return null;
+    const match = parsed.pathname.match(/^\/wiki\/([^#?]+)/);
+    if (!match) return null;
+    const decoded = decodeURIComponent(match[1]).replace(/_/g, ' ').trim();
+    if (!decoded || /^(File|Special|Talk|Category|Help|Portal|Template):/i.test(decoded)) {
+      return null;
+    }
+    return decoded;
+  } catch {
+    return null;
+  }
+}
+
+function normalizeSafeHttpUrl(rawUrl: string): string | null {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
+function isRateLimitError(err: unknown): boolean {
+  const status = typeof err === 'object' && err !== null && 'status' in err
+    ? Number((err as { status?: number }).status)
+    : 0;
+  const msg = err instanceof Error ? err.message : String(err ?? '');
+  return status === 429 || /RESOURCE_EXHAUSTED|rate\s*exceeded|too\s*many\s*requests|quota/i.test(msg);
+}
+
+async function generateWithRetry<T>(fn: () => Promise<T>, maxAttempts = 2): Promise<T> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    try {
+      return await fn();
+    } catch (err: unknown) {
+      lastError = err;
+      const status = typeof err === 'object' && err !== null && 'status' in err
+        ? Number((err as { status?: number }).status)
+        : 0;
+      const rateLimited = isRateLimitError(err);
+      const retryable = !rateLimited && status >= 500 && status < 600;
+      if (!retryable || attempt === maxAttempts - 1) break;
+      const baseDelay = 700 * (attempt + 1);
+      const jitter = Math.floor(Math.random() * 250);
+      await new Promise((resolve) => setTimeout(resolve, baseDelay + jitter));
+    }
+  }
+  throw lastError;
+}
+
+async function executeGroundedWikipediaSearch(ai: GoogleGenAI, rawClaim: string): Promise<GroundedSearchPayload> {
+  const prompt = [
+    `Find the most specific English Wikipedia articles (site:en.wikipedia.org) needed to fact-check this claim:`,
+    `"${rawClaim}"`,
+    '',
+    'Instructions:',
+    '1. Use Google Search to identify 3 to 6 exact English Wikipedia article titles that contain the primary facts needed to verify or refute this claim.',
+    '2. Wrap every exact Wikipedia article title in double square brackets like [[Article Title]] and include one concise sentence explaining which part of the claim that article verifies.',
+    '3. Keep the total response concise (under 180 words) and neutral—do not guess if a claim involves private or unrecorded information.',
+  ].join('\n');
+
+  const response = await generateWithRetry(() =>
+    ai.models.generateContent({
+      model: 'gemini-4-hydrogen',
+      contents: prompt,
+      config: {
+        systemInstruction:
+          'You are a precision Wikipedia research librarian assisting a transparent fact-verification workbench. Always prioritize exact English Wikipedia article titles using Google Search grounding.',
+        tools: [{ googleSearch: {} }],
+      },
+    }),
+  );
+
+  const summaryText = (response.text ?? '').trim();
+  const candidate = response.candidates?.[0];
+  const groundingMeta = candidate?.groundingMetadata;
+  const chunks = groundingMeta?.groundingChunks ?? [];
+  const searchQueries = Array.isArray(groundingMeta?.webSearchQueries)
+    ? groundingMeta.webSearchQueries.filter((q): q is string => typeof q === 'string' && q.trim().length > 0).slice(0, 6)
+    : [];
+
+  const wikiArticles: WikiArticleHit[] = [];
+  const webSources: WebSourceHit[] = [];
+  const seenWiki = new Set<string>();
+  const seenWeb = new Set<string>();
+
+  for (const chunk of chunks) {
+    const uri = typeof chunk?.web?.uri === 'string' ? chunk.web.uri : '';
+    const title = typeof chunk?.web?.title === 'string' ? chunk.web.title.trim() : '';
+    const safeUrl = normalizeSafeHttpUrl(uri);
+    if (!safeUrl) continue;
+
+    const wikiTitle = extractWikiTitleFromUrl(safeUrl);
+    if (wikiTitle) {
+      const key = wikiTitle.toLowerCase();
+      if (!seenWiki.has(key)) {
+        seenWiki.add(key);
+        wikiArticles.push({
+          title: wikiTitle,
+          url: `https://en.wikipedia.org/wiki/${encodeURIComponent(wikiTitle.replace(/ /g, '_'))}`,
+          source: 'grounding',
+        });
+      }
+    } else {
+      const wikiSuffix = title.match(/^(.+?)\s*[-–—]\s*Wikipedia$/i);
+      if (wikiSuffix && wikiSuffix[1]) {
+        const cleanTitle = wikiSuffix[1].trim();
+        const key = cleanTitle.toLowerCase();
+        if (!seenWiki.has(key)) {
+          seenWiki.add(key);
+          wikiArticles.push({
+            title: cleanTitle,
+            url: `https://en.wikipedia.org/wiki/${encodeURIComponent(cleanTitle.replace(/ /g, '_'))}`,
+            source: 'grounding',
+          });
+        }
+      }
+      if (!seenWeb.has(safeUrl)) {
+        seenWeb.add(safeUrl);
+        webSources.push({
+          title: title || safeUrl,
+          url: safeUrl,
+        });
+      }
+    }
+  }
+
+  const bracketRe = /\[\[([^\[\]|]{2,90})(?:\|[^\[\]]+)?\]\]/g;
+  let bm: RegExpExecArray | null;
+  while ((bm = bracketRe.exec(summaryText)) !== null) {
+    const t = bm[1].trim();
+    const key = t.toLowerCase();
+    if (t && !seenWiki.has(key)) {
+      seenWiki.add(key);
+      wikiArticles.push({
+        title: t,
+        url: `https://en.wikipedia.org/wiki/${encodeURIComponent(t.replace(/ /g, '_'))}`,
+        source: 'extracted',
+      });
+    }
+  }
+
+  const urlRe = /https?:\/\/en\.wikipedia\.org\/wiki\/[^\s)\]"'<>]+/g;
+  let um: RegExpExecArray | null;
+  while ((um = urlRe.exec(summaryText)) !== null) {
+    const t = extractWikiTitleFromUrl(um[0]);
+    if (t && !seenWiki.has(t.toLowerCase())) {
+      seenWiki.add(t.toLowerCase());
+      wikiArticles.push({
+        title: t,
+        url: `https://en.wikipedia.org/wiki/${encodeURIComponent(t.replace(/ /g, '_'))}`,
+        source: 'extracted',
+      });
+    }
+  }
+
+  return {
+    claim: rawClaim,
+    summary: summaryText.replace(/\[\[([^\[\]|]+)(?:\|[^\[\]]+)?\]\]/g, '$1'),
+    wikiArticles: wikiArticles.slice(0, 8),
+    webSources: webSources.slice(0, 6),
+    searchQueries,
+  };
+}
+
+async function startServer(): Promise<void> {
+  const app = express();
+  const httpServer = http.createServer(app);
+  app.use(express.json({ limit: '128kb' }));
+
+  app.get('/api/health', (_req: Request, res: Response) => {
+    res.json({
+      ok: true,
+      searchGroundingConfigured: Boolean(createGeminiClient()),
+      aiStudioConfigured: Boolean(createGeminiClient()),
+    });
+  });
+
+  function extractCleanErrorMessage(err: unknown, fallbackLabel: string): string {
+    const raw = err instanceof Error ? err.message : fallbackLabel;
+    try {
+      const parsed = JSON.parse(raw) as { error?: { message?: string }; message?: string };
+      if (parsed?.error?.message) return parsed.error.message;
+      if (parsed?.message) return parsed.message;
+    } catch {
+      // Not JSON-encoded
+    }
+    return raw || fallbackLabel;
+  }
+
+  function sendGeminiError(res: Response, err: unknown, fallbackLabel: string): void {
+    const msg = extractCleanErrorMessage(err, fallbackLabel);
+    const rateLimited = isRateLimitError(err);
+    const status = rateLimited
+      ? 429
+      : (typeof err === 'object' && err !== null && 'status' in err
+          ? Number((err as { status?: number }).status)
+          : 500);
+    const safeStatus = status >= 400 && status < 600 ? status : 500;
+    if (safeStatus === 403 || (safeStatus === 400 && /API_KEY_INVALID|PERMISSION_DENIED/i.test(msg))) {
+      res.status(safeStatus).json({
+        error: 'Gemini API key permission or validation error. Please check your key in Settings > Secrets.',
+      });
+      return;
+    }
+    if (rateLimited) {
+      const retryAfterSec = 15;
+      res.setHeader('Retry-After', String(retryAfterSec));
+      res.status(429).json({
+        error: `AI quota rate limit reached. Please wait ${retryAfterSec}s or select a billing-enabled key in Settings > Secrets.`,
+        retryAfterSec,
+      });
+      return;
+    }
+    if (safeStatus === 503) {
+      res.status(503).json({
+        error: `AI service is temporarily busy (${msg}). You can retry or use "Build Verified Facts & Flashcards from Wikipedia Instead".`,
+      });
+      return;
+    }
+    res.status(safeStatus).json({ error: msg || fallbackLabel });
+  }
+
+  function safeParseJson<T>(raw: string | undefined, fallback: T): T {
+    if (!raw) return fallback;
+    const cleaned = raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '');
+    return JSON.parse(cleaned) as T;
+  }
+
+  app.post('/api/ai/generate-facts', async (req: Request, res: Response) => {
+    const topic = typeof req.body?.topic === 'string' ? req.body.topic.trim() : '';
+    const category = typeof req.body?.category === 'string' ? req.body.category.trim() : 'General Knowledge';
+    const difficulty = typeof req.body?.difficulty === 'string' ? req.body.difficulty.trim() : 'Standard';
+    const tone = typeof req.body?.tone === 'string' ? req.body.tone.trim() : 'Scientific & Crisp';
+    const countRaw = Number(req.body?.count);
+    const count = Number.isFinite(countRaw) ? Math.max(2, Math.min(8, Math.round(countRaw))) : 5;
+
+    if (!topic) {
+      res.status(400).json({ error: 'Please enter a topic for the AI Fact Generator.' });
+      return;
+    }
+    if (topic.length > 300) {
+      res.status(400).json({ error: 'Topic must be 300 characters or fewer.' });
+      return;
+    }
+
+    const ai = createGeminiClient();
+    if (!ai) {
+      res.status(503).json({
+        error: 'Gemini AI is not configured on this server. Add GEMINI_API_KEY in Settings > Secrets.',
+      });
+      return;
+    }
+
+    try {
+      const prompt = [
+        `Generate ${count} high-precision, encyclopedic, independently verifiable facts and matching study flashcards about "${topic}".`,
+        `Domain focus: ${category}. Complexity level: ${difficulty}. Editorial style: ${tone}.`,
+        'Requirements:',
+        '1. Every fact claim must be a crisp, single declarative sentence with concrete numbers, dates, or named entities so it can be verified against Wikipedia.',
+        '2. Include an exact English Wikipedia article title hint (`wikiSearchTerm`) for each fact.',
+        '3. Generate one matching study flashcard (`flashcardFront`, `flashcardBack`, `flashcardHint`) directly tied to each fact so learners can memorize and test themselves.',
+        '4. Never invent unverified statistics or vague attributions ("studies say"). Stick strictly to established facts.',
+      ].join('\n');
+
+      const response = await generateWithRetry(() =>
+        ai.models.generateContent({
+          model: 'gemini-4-hydrogen',
+          contents: prompt,
+          config: {
+            systemInstruction:
+              'You are an automated factual research generator for Veritas Truth Lab. Output strictly accurate, verifiable encyclopedic facts and structured study flashcards in JSON.',
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                topicTitle: { type: Type.STRING, description: 'Clean display title for the generated fact deck.' },
+                executiveBrief: { type: Type.STRING, description: '2-sentence factual overview of the topic.' },
+                facts: {
+                  type: Type.ARRAY,
+                  items: {
+                    type: Type.OBJECT,
+                    properties: {
+                      headline: { type: Type.STRING, description: 'Short 3-6 word headline for the fact card.' },
+                      claim: { type: Type.STRING, description: 'Single declarative verifiable fact sentence.' },
+                      explanation: { type: Type.STRING, description: '1-2 sentence deeper context explaining why it matters.' },
+                      category: { type: Type.STRING, description: 'Sub-topic label.' },
+                      wikiSearchTerm: { type: Type.STRING, description: 'Most relevant English Wikipedia article title.' },
+                      keyMetric: { type: Type.STRING, description: 'Key figure, year, or landmark metric (e.g. "299,792 km/s" or "1969").' },
+                      flashcardFront: { type: Type.STRING, description: 'Active-recall question testing this fact.' },
+                      flashcardBack: { type: Type.STRING, description: 'Clear direct answer with key context.' },
+                      flashcardHint: { type: Type.STRING, description: 'Short memory clue without giving away the answer.' },
+                    },
+                    required: [
+                      'headline',
+                      'claim',
+                      'explanation',
+                      'category',
+                      'wikiSearchTerm',
+                      'keyMetric',
+                      'flashcardFront',
+                      'flashcardBack',
+                      'flashcardHint',
+                    ],
+                  },
+                },
+              },
+              required: ['topicTitle', 'executiveBrief', 'facts'],
+            },
+          },
+        }),
+      );
+
+      const parsed = safeParseJson<{
+        topicTitle?: string;
+        executiveBrief?: string;
+        facts?: Array<{
+          headline?: string;
+          claim?: string;
+          explanation?: string;
+          category?: string;
+          wikiSearchTerm?: string;
+          keyMetric?: string;
+          flashcardFront?: string;
+          flashcardBack?: string;
+          flashcardHint?: string;
+        }>;
+      }>(response.text, {});
+
+      const facts = Array.isArray(parsed.facts) ? parsed.facts.filter((f) => f && f.claim) : [];
+      if (!facts.length) {
+        res.status(502).json({ error: 'AI returned an empty fact set. Please try refining your topic.' });
+        return;
+      }
+
+      res.json({
+        topicTitle: parsed.topicTitle || topic,
+        executiveBrief: parsed.executiveBrief || '',
+        facts: facts.slice(0, 8),
+        generatedAt: new Date().toISOString(),
+        model: 'gemini-4-hydrogen',
+      });
+    } catch (err: unknown) {
+      sendGeminiError(res, err, 'Failed to generate AI facts.');
+    }
+  });
+
+  function extractAtomicClaimsLocally(rawText: string): string[] {
+    const clean = rawText.replace(/\r?\n+/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!clean) return [];
+    const sents = clean
+      .replace(/\b(Mr|Mrs|Ms|Dr|Prof|St|Sr|Jr|vs|etc|e\.g|i\.e|U\.S|U\.K)\./gi, '$1<DOT>')
+      .split(/(?<=[.!?])\s+/)
+      .map((s) => s.replace(/<DOT>/g, '.').trim())
+      .filter((s) => s.length >= 12);
+    const out: string[] = [];
+    for (const sent of sents) {
+      const clauses = sent
+        .split(/;\s+|\s+,\s+(?:and|but|while|whereas)\s+/i)
+        .map((c) => c.trim())
+        .filter((c) => c.split(/\s+/).length >= 4);
+      const leadEntity = sent.match(/\b([A-Z][a-zA-Z0-9'-]+(?:\s+[A-Z][a-zA-Z0-9'-]+){0,2})\b/)?.[1] || '';
+      if (clauses.length > 1) {
+        clauses.forEach((cl, i) => {
+          let finalCl = cl;
+          if (i > 0 && leadEntity && /^(?:it|they|this|that)\b/i.test(finalCl)) {
+            finalCl = finalCl.replace(/^(?:it|they|this|that)\b/i, leadEntity);
+          }
+          if (!/[.!?]$/.test(finalCl)) finalCl += '.';
+          out.push(finalCl);
+        });
+      } else {
+        out.push(/[.!?]$/.test(sent) ? sent : `${sent}.`);
+      }
+      if (out.length >= 8) break;
+    }
+    return out.slice(0, 8);
+  }
+
+  app.post('/api/ai/automate', async (req: Request, res: Response) => {
+    const task = typeof req.body?.task === 'string' ? req.body.task.trim() : '';
+    const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
+    const topic = typeof req.body?.topic === 'string' ? req.body.topic.trim() : '';
+
+    if (!task) {
+      res.status(400).json({ error: 'Missing automation task name.' });
+      return;
+    }
+    if (text.length > 6000) {
+      res.status(400).json({ error: 'Input text exceeds 6,000 characters.' });
+      return;
+    }
+
+    const ai = createGeminiClient();
+    if (!ai) {
+      if (task === 'auto-extract-claims' && text) {
+        res.json({ claims: extractAtomicClaimsLocally(text), fallbackUsed: true });
+        return;
+      }
+      res.status(503).json({
+        error: 'Gemini AI is not configured on this server. Add GEMINI_API_KEY in Settings > Secrets.',
+      });
+      return;
+    }
+
+    try {
+      if (task === 'auto-flashcards') {
+        const rawArticles = Array.isArray(req.body?.articles) ? req.body.articles.slice(0, 10) : [];
+        const articlesBlock = rawArticles
+          .map((art: unknown, i: number) => {
+            if (!art || typeof art !== 'object') return '';
+            const a = art as Record<string, unknown>;
+            const headline = typeof a.headline === 'string' ? a.headline.trim() : `Article ${i + 1}`;
+            const claim = typeof a.claim === 'string' ? a.claim.trim() : '';
+            const explanation = typeof a.explanation === 'string' ? a.explanation.trim() : '';
+            const source = typeof a.wikiSearchTerm === 'string' ? a.wikiSearchTerm.trim() : '';
+            const metric = typeof a.keyMetric === 'string' ? a.keyMetric.trim() : '';
+            if (!claim && !explanation) return '';
+            return [
+              `${i + 1}. ${headline}${metric ? ` (${metric})` : ''}`,
+              claim ? `   Key Fact: ${claim}` : '',
+              explanation ? `   Context: ${explanation}` : '',
+              source ? `   Reference: ${source}` : '',
+            ]
+              .filter(Boolean)
+              .join('\n');
+          })
+          .filter(Boolean)
+          .join('\n\n');
+
+        const sourceMaterial = articlesBlock || text || topic;
+        if (!sourceMaterial) {
+          res.status(400).json({ error: 'Provide generated articles, claims, notes, or a topic to generate flashcards.' });
+          return;
+        }
+        const countRaw = Number(req.body?.count);
+        const count = Number.isFinite(countRaw) ? Math.max(3, Math.min(10, Math.round(countRaw))) : 6;
+        const promptText = articlesBlock
+          ? `Extract the most important verifiable facts from these generated articles${topic ? ` about "${topic}"` : ''} and convert them into ${count} interactive active-recall flashcards. Each flashcard must include a clear front question, a direct back answer, and a concise explanation grounded in the article:\n\n${articlesBlock}`
+          : `Create ${count} high-retention active-recall study flashcards strictly grounded in this material or topic, including a front question, direct back answer, and concise explanation for each card:\n\n${sourceMaterial}`;
+
+        const response = await generateWithRetry(() =>
+          ai.models.generateContent({
+            model: 'gemini-4-hydrogen',
+            contents: promptText,
+            config: {
+              systemInstruction:
+                'You build concise, unambiguous active-recall flashcards for students and researchers. Every card must have a clear front question, a crisp back answer, and an informative 1-2 sentence explanation.',
+              responseMimeType: 'application/json',
+              responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                  deckTitle: { type: Type.STRING },
+                  cards: {
+                    type: Type.ARRAY,
+                    items: {
+                      type: Type.OBJECT,
+                      properties: {
+                        front: { type: Type.STRING, description: 'Active-recall question prompt for the front of the flashcard.' },
+                        back: { type: Type.STRING, description: 'Direct, accurate answer for the back of the flashcard.' },
+                        explanation: { type: Type.STRING, description: '1-2 sentence explanation expanding on why the answer is true and its key context.' },
+                        hint: { type: Type.STRING, description: 'Short clue without revealing the answer.' },
+                        tag: { type: Type.STRING },
+                        difficulty: { type: Type.STRING },
+                      },
+                      required: ['front', 'back', 'explanation', 'hint', 'tag', 'difficulty'],
+                    },
+                  },
+                },
+                required: ['deckTitle', 'cards'],
+              },
+            },
+          }),
+        );
+        const parsed = safeParseJson<{ deckTitle?: string; cards?: Array<Record<string, string>> }>(response.text, {});
+        res.json({
+          deckTitle: parsed.deckTitle || topic || 'AI Study Deck',
+          cards: Array.isArray(parsed.cards) ? parsed.cards.slice(0, 10) : [],
+        });
+        return;
+      }
+
+      if (task === 'auto-extract-claims') {
+        if (!text) {
+          res.status(400).json({ error: 'Paste text or notes first to extract verifiable claims.' });
+          return;
+        }
+        try {
+          const response = await generateWithRetry(() =>
+            ai.models.generateContent({
+              model: 'gemini-4-hydrogen',
+              contents: `Extract 1 to 8 self-contained, atomic factual claims from the text below so each sentence can be independently fact-checked against Wikipedia:\n\n${text}`,
+              config: {
+                systemInstruction:
+                  'Resolve pronouns into explicit entity names so every extracted claim stands alone cleanly.',
+                responseMimeType: 'application/json',
+                responseSchema: {
+                  type: Type.OBJECT,
+                  properties: {
+                    claims: {
+                      type: Type.ARRAY,
+                      items: { type: Type.STRING },
+                    },
+                  },
+                  required: ['claims'],
+                },
+              },
+            }),
+          );
+          const parsed = safeParseJson<{ claims?: string[] }>(response.text, {});
+          const claims = Array.isArray(parsed.claims) ? parsed.claims.filter(Boolean).slice(0, 8) : [];
+          if (claims.length) {
+            res.json({ claims });
+            return;
+          }
+        } catch {
+          // Fall back cleanly to free local atomic claim extraction without requiring a paid plan
+        }
+        res.json({
+          claims: extractAtomicClaimsLocally(text),
+          fallbackUsed: true,
+        });
+        return;
+      }
+
+      if (task === 'auto-rewrite') {
+        if (!text) {
+          res.status(400).json({ error: 'Provide the AI passage to auto-fix.' });
+          return;
+        }
+        const issues = Array.isArray(req.body?.issues) ? req.body.issues.slice(0, 12).join('\n') : '';
+        const response = await generateWithRetry(() =>
+          ai.models.generateContent({
+            model: 'gemini-4-hydrogen',
+            contents: [
+              'Rewrite the following AI passage so every flagged hallucination, invented statistic, future-dated guess, or contradiction is corrected or replaced with verified factual wording:',
+              '',
+              'Original passage:',
+              text,
+              issues ? `\nFlagged issues:\n${issues}` : '',
+            ].join('\n'),
+            config: {
+              systemInstruction:
+                'Output factual, crisp, verifiable sentences with zero unattributed percentages or vague authority claims.',
+              responseMimeType: 'application/json',
+              responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                  rewrittenText: { type: Type.STRING },
+                  changesSummary: {
+                    type: Type.ARRAY,
+                    items: { type: Type.STRING },
+                  },
+                },
+                required: ['rewrittenText', 'changesSummary'],
+              },
+            },
+          }),
+        );
+        const parsed = safeParseJson<{ rewrittenText?: string; changesSummary?: string[] }>(response.text, {});
+        res.json({
+          rewrittenText: parsed.rewrittenText || '',
+          changesSummary: Array.isArray(parsed.changesSummary) ? parsed.changesSummary : [],
+        });
+        return;
+      }
+
+      if (task === 'auto-report-summary') {
+        const stats = typeof req.body?.stats === 'object' && req.body?.stats ? req.body.stats : {};
+        const response = await generateWithRetry(() =>
+          ai.models.generateContent({
+            model: 'gemini-4-hydrogen',
+            contents: `Write a concise, objective 3-sentence Executive Assessment and 3 actionable recommendations based strictly on these verification telemetry metrics:\n${JSON.stringify(stats)}`,
+            config: {
+              systemInstruction:
+                'You are writing a clear academic/executive QA summary for a fact verification dossier. Do not invent numbers outside the provided JSON.',
+              responseMimeType: 'application/json',
+              responseSchema: {
+                type: Type.OBJECT,
+                properties: {
+                  summary: { type: Type.STRING },
+                  recommendations: {
+                    type: Type.ARRAY,
+                    items: { type: Type.STRING },
+                  },
+                },
+                required: ['summary', 'recommendations'],
+              },
+            },
+          }),
+        );
+        const parsed = safeParseJson<{ summary?: string; recommendations?: string[] }>(response.text, {});
+        res.json({
+          summary: parsed.summary || '',
+          recommendations: Array.isArray(parsed.recommendations) ? parsed.recommendations.slice(0, 4) : [],
+        });
+        return;
+      }
+
+      res.status(400).json({ error: `Unsupported automation task: ${task}` });
+    } catch (err: unknown) {
+      sendGeminiError(res, err, 'AI automation request failed.');
+    }
+  });
+
+function extractWikiSubQueries(rawClaim: string): string[] {
+  const stop = new Set([
+    'the','and','for','with','that','this','from','into','over','under','about','which','while','where','when',
+    'were','was','are','been','have','has','had','not','only','also','than','then','some','many','most','more',
+    'such','every','each','other','between','through','during','before','after','above','below','used','uses',
+    'using','called','known','often','typically','because','however','although','there','their','they','them',
+    'percent','million','billion','thousand','years','year','days','according','studies','experts','prove'
+  ]);
+  const queries: string[] = [];
+  const seen = new Set<string>();
+  const addQ = (q: string) => {
+    const clean = q.replace(/\s+/g, ' ').trim();
+    const key = clean.toLowerCase();
+    if (clean.length >= 3 && !seen.has(key)) {
+      seen.add(key);
+      queries.push(clean);
+    }
+  };
+
+  // Multi-word capitalized entities (e.g., "World Wide Web", "Alpha Centauri", "Tim Berners-Lee")
+  const capPhrases = rawClaim.match(/\b[A-Z][a-zA-Z0-9'-]+(?:\s+(?:of|the|and|for)?\s*[A-Z][a-zA-Z0-9'-]+)+\b/g) || [];
+  capPhrases.slice(0, 3).forEach(addQ);
+
+  // Acronyms / technical specs (e.g., "AES-256", "HTTPS", "CRISPR")
+  const acronyms = rawClaim.match(/\b[A-Z]{2,}(?:-\d+)?\b/g) || [];
+  const tokens = (rawClaim.toLowerCase().match(/[a-z0-9-]{3,}/g) || []).filter((w) => !stop.has(w) && !/^\d+$/.test(w));
+
+  if (capPhrases.length && tokens.length) {
+    addQ(`${capPhrases[0]} ${tokens.slice(0, 3).join(' ')}`);
+  }
+  if (acronyms.length && tokens.length) {
+    addQ(`${acronyms[0]} ${tokens.slice(0, 3).join(' ')}`);
+  }
+  if (tokens.length >= 2) {
+    addQ(tokens.slice(0, 5).join(' '));
+  }
+  if (tokens.length >= 5) {
+    addQ(tokens.slice(2, 7).join(' '));
+  }
+  if (!queries.length) addQ(rawClaim.slice(0, 120));
+  return queries.slice(0, 4);
+}
+
+async function fetchWikipediaSubQueryLeads(rawClaim: string, notice: string): Promise<GroundedSearchPayload> {
+  const subQueries = extractWikiSubQueries(rawClaim);
+  const wikiArticles: WikiArticleHit[] = [];
+  const seenTitles = new Set<string>();
+
+  const responses = await Promise.allSettled(
+    subQueries.map(async (sq) => {
+      const url = `https://en.wikipedia.org/w/api.php?action=query&list=search&format=json&srlimit=4&srsearch=${encodeURIComponent(sq)}`;
+      const resp = await fetch(url, {
+        headers: { 'User-Agent': 'VeritasTruthLab/1.0 (https://en.wikipedia.org)' },
+      });
+      if (!resp.ok) return [];
+      const json = (await resp.json()) as { query?: { search?: Array<{ title?: string; snippet?: string }> } };
+      return json?.query?.search ?? [];
+    }),
+  );
+
+  for (const res of responses) {
+    if (res.status !== 'fulfilled') continue;
+    for (const hit of res.value) {
+      const title = typeof hit.title === 'string' ? hit.title.trim() : '';
+      if (!title) continue;
+      const key = title.toLowerCase();
+      if (seenTitles.has(key)) continue;
+      seenTitles.add(key);
+      const rawSnippet = typeof hit.snippet === 'string' ? hit.snippet.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim() : '';
+      wikiArticles.push({
+        title,
+        url: `https://en.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}`,
+        source: 'wikipedia-subquery',
+        snippet: rawSnippet ? `${rawSnippet}…` : undefined,
+      });
+      if (wikiArticles.length >= 8) break;
+    }
+    if (wikiArticles.length >= 8) break;
+  }
+
+  return {
+    claim: rawClaim,
+    summary: wikiArticles.length
+      ? `Found ${wikiArticles.length} English Wikipedia article lead(s) by decomposing entities and key concepts from your claim.`
+      : 'No exact English Wikipedia articles matched those decomposed sub-queries.',
+    wikiArticles,
+    webSources: [],
+    searchQueries: subQueries,
+    fallbackUsed: true,
+    notice,
+  };
+}
+
+interface WikiVerifyPage {
+  title: string;
+  url: string;
+  text: string;
+}
+
+const wikiVerifyCache = new Map<string, {
+  expiresAt: number;
+  payload: { pages: WikiVerifyPage[]; related: WikiArticleHit[]; reliability: string };
+}>();
+
+const WIKI_HEADERS = { 'User-Agent': 'VeritasTruthLab/1.0 (https://en.wikipedia.org)' };
+
+async function fetchWikiPageExtract(title: string, introOnly: boolean): Promise<string> {
+  const url = `https://en.wikipedia.org/w/api.php?action=query&prop=extracts${introOnly ? '&exintro=1' : ''}&explaintext=1&redirects=1&titles=${encodeURIComponent(title)}&format=json`;
+  const resp = await fetch(url, { headers: WIKI_HEADERS });
+  if (!resp.ok) return '';
+  const data = (await resp.json()) as {
+    query?: { pages?: Record<string, { title?: string; extract?: string }> };
+  };
+  const pagesObj = data?.query?.pages || {};
+  const firstKey = Object.keys(pagesObj)[0];
+  const p = firstKey ? pagesObj[firstKey] : null;
+  return p && typeof p.extract === 'string' ? p.extract.slice(0, 18000) : '';
+}
+
+async function fetchWikiIntrosBatch(titles: string[]): Promise<Record<string, string>> {
+  if (!titles.length) return {};
+  const url = `https://en.wikipedia.org/w/api.php?action=query&prop=extracts&exintro=1&explaintext=1&exlimit=max&redirects=1&titles=${encodeURIComponent(titles.slice(0, 6).join('|'))}&format=json`;
+  const resp = await fetch(url, { headers: WIKI_HEADERS });
+  if (!resp.ok) return {};
+  const data = (await resp.json()) as {
+    query?: { pages?: Record<string, { title?: string; extract?: string }> };
+  };
+  const pagesObj = data?.query?.pages || {};
+  const out: Record<string, string> = {};
+  for (const key of Object.keys(pagesObj)) {
+    const p = pagesObj[key];
+    if (p?.title && p?.extract) {
+      out[p.title] = p.extract;
+    }
+  }
+  return out;
+}
+
+  app.post('/api/wiki-verify-lookup', async (req: Request, res: Response) => {
+    const rawClaim = typeof req.body?.claim === 'string' ? req.body.claim.trim() : '';
+    const forceTitle = typeof req.body?.forceTitle === 'string' ? req.body.forceTitle.trim() : '';
+    if (!rawClaim && !forceTitle) {
+      res.status(400).json({ error: 'Provide a claim or article title to verify.' });
+      return;
+    }
+
+    const cacheKey = `${forceTitle.toLowerCase()}::${rawClaim.toLowerCase().replace(/\s+/g, ' ')}`;
+    const cached = wikiVerifyCache.get(cacheKey);
+    if (cached && Date.now() < cached.expiresAt) {
+      res.json({ ...cached.payload, cached: true });
+      return;
+    }
+
+    try {
+      const pages: WikiVerifyPage[] = [];
+      const related: WikiArticleHit[] = [];
+
+      if (forceTitle) {
+        const extract = await fetchWikiPageExtract(forceTitle, false);
+        if (extract) {
+          const url = `https://en.wikipedia.org/wiki/${encodeURIComponent(forceTitle.replace(/ /g, '_'))}`;
+          pages.push({ title: forceTitle, url, text: extract });
+          related.push({ title: forceTitle, url, source: 'extracted', snippet: `${extract.slice(0, 145)}…` });
+          const payload = { pages, related, reliability: 'Targeted Wikipedia Article (Free Server Proxy)' };
+          wikiVerifyCache.set(cacheKey, { expiresAt: Date.now() + CACHE_TTL_MS, payload });
+          res.json(payload);
+          return;
+        }
+      }
+
+      const stripped = rawClaim
+        .replace(/[^\w\s-]/g, ' ')
+        .replace(/^(?:check|verify|tell\s+me|explain|whether|if|is|are|was|were|do|does|did|can|could|would|should)\s+/i, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      const queries = Array.from(new Set([stripped, ...extractWikiSubQueries(rawClaim)].filter(Boolean))).slice(0, 3);
+      const searchHits: WikiArticleHit[] = [];
+      const seenTitles = new Set<string>();
+
+      const results = await Promise.allSettled(
+        queries.map(async (q) => {
+          const url = `https://en.wikipedia.org/w/api.php?action=query&list=search&format=json&srlimit=4&srsearch=${encodeURIComponent(q)}`;
+          const resp = await fetch(url, { headers: WIKI_HEADERS });
+          if (!resp.ok) return [];
+          const json = (await resp.json()) as { query?: { search?: Array<{ title?: string; snippet?: string }> } };
+          return json?.query?.search ?? [];
+        }),
+      );
+
+      const perQueryHits = results.map((r) => (r.status === 'fulfilled' ? r.value : []));
+      const maxPerQuery = Math.max(0, ...perQueryHits.map((arr) => arr.length));
+      for (let slot = 0; slot < maxPerQuery; slot++) {
+        for (let qi = 0; qi < perQueryHits.length; qi++) {
+          const item = perQueryHits[qi][slot];
+          if (!item) continue;
+          const title = typeof item.title === 'string' ? item.title.trim() : '';
+          if (!title || /\(disambiguation\)/i.test(title)) continue;
+          const key = title.toLowerCase();
+          if (seenTitles.has(key)) continue;
+          seenTitles.add(key);
+          const snippet = typeof item.snippet === 'string'
+            ? item.snippet.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim()
+            : '';
+          searchHits.push({
+            title,
+            url: `https://en.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, '_'))}`,
+            source: 'wikipedia-subquery',
+            snippet,
+          });
+        }
+      }
+
+      if (searchHits.length) {
+        const topTitles = searchHits.slice(0, 5).map((h) => h.title);
+        const intros = await fetchWikiIntrosBatch(topTitles);
+        const topFull = await Promise.allSettled(
+          topTitles.slice(0, 3).map((t) => fetchWikiPageExtract(t, false)),
+        );
+
+        topTitles.forEach((t, idx) => {
+          const fullText = idx < 3 && topFull[idx].status === 'fulfilled' ? topFull[idx].value : '';
+          const introText = intros[t] || '';
+          const text = (fullText || introText).slice(0, 18000);
+          if (text) {
+            pages.push({
+              title: t,
+              url: `https://en.wikipedia.org/wiki/${encodeURIComponent(t.replace(/ /g, '_'))}`,
+              text,
+            });
+          }
+        });
+        related.push(...searchHits.slice(0, 5));
+      }
+
+      const payload = {
+        pages,
+        related,
+        reliability: 'Live Wikipedia Full Extract (Free Server Proxy)',
+      };
+      if (wikiVerifyCache.size >= MAX_CACHE_ENTRIES) {
+        const oldest = wikiVerifyCache.keys().next().value;
+        if (oldest) wikiVerifyCache.delete(oldest);
+      }
+      if (pages.length) {
+        wikiVerifyCache.set(cacheKey, { expiresAt: Date.now() + CACHE_TTL_MS, payload });
+      }
+      res.json(payload);
+    } catch (err: unknown) {
+      res.status(502).json({
+        error: err instanceof Error ? err.message : 'Wikipedia lookup temporarily unavailable.',
+        pages: [],
+        related: [],
+      });
+    }
+  });
+
+  app.post('/api/search-wikipedia', async (req: Request, res: Response) => {
+    const rawClaim = typeof req.body?.claim === 'string' ? req.body.claim.trim() : '';
+    try {
+      if (!rawClaim) {
+        res.status(400).json({ error: 'Please provide a claim or topic to search on Wikipedia.' });
+        return;
+      }
+      if (rawClaim.length > 1200) {
+        res.status(400).json({ error: 'Claim is too long (maximum 1,200 characters).' });
+        return;
+      }
+
+      const cacheKey = rawClaim.toLowerCase().replace(/\s+/g, ' ');
+      const cached = getCachedSearch(cacheKey);
+      if (cached) {
+        res.json({ ...cached, cached: true });
+        return;
+      }
+
+      if (Date.now() < cooldownUntilMs) {
+        const retryAfterSec = Math.max(1, Math.ceil((cooldownUntilMs - Date.now()) / 1000));
+        const fb = await fetchWikipediaSubQueryLeads(
+          rawClaim,
+          `Using free decomposed Wikipedia multi-query search (cooldown ${retryAfterSec}s).`,
+        ).catch(() => null);
+        if (fb && fb.wikiArticles.length > 0) {
+          res.json(fb);
+          return;
+        }
+        res.setHeader('Retry-After', String(retryAfterSec));
+        res.status(429).json({
+          error: `Search grounding rate limit reached. Please wait ${retryAfterSec}s before retrying.`,
+          retryAfterSec,
+        });
+        return;
+      }
+
+      const ai = createGeminiClient();
+      if (!ai) {
+        const fb = await fetchWikipediaSubQueryLeads(
+          rawClaim,
+          'Using free decomposed Wikipedia multi-query search (no paid API key required).',
+        ).catch(() => null);
+        if (fb && fb.wikiArticles.length > 0) {
+          res.json(fb);
+          return;
+        }
+        res.status(503).json({
+          error: 'Wikipedia search is temporarily unavailable. Please try again in a moment.',
+        });
+        return;
+      }
+
+      let pending = inflightSearches.get(cacheKey);
+      if (!pending) {
+        pending = executeGroundedWikipediaSearch(ai, rawClaim).finally(() => {
+          inflightSearches.delete(cacheKey);
+        });
+        inflightSearches.set(cacheKey, pending);
+      }
+
+      const payload = await pending;
+      setCachedSearch(cacheKey, payload);
+      res.json(payload);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to run Google Search grounded Wikipedia lookup.';
+      const rateLimited = isRateLimitError(err);
+      if (rateLimited) {
+        cooldownUntilMs = Date.now() + 15 * 1000;
+      }
+      // Always fall back cleanly to free Wikipedia multi-query search without requiring a paid plan
+      const fb = await fetchWikipediaSubQueryLeads(
+        rawClaim,
+        'Using free decomposed Wikipedia multi-query search (no plan upgrade needed).',
+      ).catch(() => null);
+      if (fb && fb.wikiArticles.length > 0) {
+        res.json(fb);
+        return;
+      }
+      const status = rateLimited
+        ? 429
+        : (typeof err === 'object' && err !== null && 'status' in err
+            ? Number((err as { status?: number }).status)
+            : 500);
+      const safeStatus = status >= 400 && status < 600 ? status : 500;
+      if (rateLimited) {
+        res.setHeader('Retry-After', '15');
+        res.status(429).json({ error: 'Wikipedia search is busy right now. Please wait 15s and retry.', retryAfterSec: 15 });
+        return;
+      }
+      res.status(safeStatus).json({ error: msg });
+    }
+  });
+
+  if (!isProd) {
+    const { createServer: createViteServer } = await import('vite');
+    const vite = await createViteServer({
+      server: {
+        middlewareMode: true,
+        ws: { server: httpServer },
+      },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distDir = path.resolve(__dirname, 'dist');
+    app.use(express.static(distDir));
+    app.get('*', (_req: Request, res: Response) => {
+      res.sendFile(path.join(distDir, 'index.html'));
+    });
+  }
+
+  httpServer.listen(PORT, '0.0.0.0', () => {
+    console.log(`Veritas Truth Lab server listening on http://0.0.0.0:${PORT}`);
+  });
+}
+
+startServer();
