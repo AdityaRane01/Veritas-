@@ -1,6 +1,6 @@
 {
   "name": "Veritas Truth Lab",
   "description": "AI Fact Verification Assistant with transparent Wikipedia evidence matching, Google Search-grounded Wikipedia article discovery, Expert AI Hallucination Audit, Source-Grounded Quiz Studio, eight endless story-driven IQ & vocabulary arcade games, and printable Executive Fact Verification Reports.",
-  "requestFramePermissions": [],
+  "requestFramePermissions": ["microphone"],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

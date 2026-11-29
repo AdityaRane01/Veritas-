@@ -581,6 +581,60 @@
       gap: 10px;
     }
 
+    /* Microphone Speech-to-Text Controls */
+    .mic-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .mic-btn svg {
+      width: 14px;
+      height: 14px;
+      flex-shrink: 0;
+    }
+    .mic-dot {
+      display: none;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--red);
+    }
+    .mic-btn.listening {
+      background: var(--red-soft);
+      color: var(--red);
+      border-color: var(--red-border);
+    }
+    .mic-btn.listening:hover:not(:disabled) {
+      background: var(--red);
+      color: #ffffff;
+    }
+    .mic-btn.listening .mic-dot {
+      display: inline-block;
+      animation: micPulse 1s ease-in-out infinite;
+    }
+    .mic-btn.listening:hover:not(:disabled) .mic-dot {
+      background: #ffffff;
+    }
+    @keyframes micPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.35; transform: scale(0.72); }
+    }
+    .mic-live-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 8px;
+      padding: 7px 11px;
+      border: 1.5px solid var(--red-border);
+      border-radius: var(--radius-sm);
+      background: var(--red-soft);
+      color: var(--red);
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+    .mic-live-banner[hidden] { display: none; }
+
     /* Segmented Controls (Interactive Filter / Mode Tabs) */
     .seg-group {
       display: inline-flex;
@@ -2153,7 +2207,6 @@
         <div class="theme-seg" role="group" aria-label="Colour theme mode">
           <button type="button" class="theme-seg-btn" data-action="set-theme" data-theme-val="light" id="theme-opt-light">☀ Light</button>
           <button type="button" class="theme-seg-btn" data-action="set-theme" data-theme-val="dark" id="theme-opt-dark">☾ Dark</button>
-          <button type="button" class="theme-seg-btn" data-action="set-theme" data-theme-val="auto" id="theme-opt-auto">Auto</button>
         </div>
         <button type="button" class="btn btn-sm" style="min-height:28px;padding:3px 9px;font-size:0.76rem;" data-action="toggle-futuristic" id="futuristic-toggle-btn">HUD: Off</button>
         <button type="button" class="btn btn-sm" style="min-height:28px;padding:3px 9px;font-size:0.76rem;" data-action="toggle-sound" id="sound-toggle-btn">Sound: On</button>
@@ -2311,7 +2364,7 @@
     function defaultState() {
       return {
         xp: 0,
-        theme: 'auto',
+        theme: 'light',
         futuristicMode: true,
         ageMode: 'teens', // kids | teens | adults
         soundMuted: false,
@@ -2407,6 +2460,7 @@
         return {
           ...base,
           ...parsed,
+          theme: (parsed.theme === 'dark' || parsed.theme === 'light') ? parsed.theme : 'light',
           history: Array.isArray(parsed.history) ? parsed.history : [],
           pinned: Array.isArray(parsed.pinned) ? parsed.pinned : [],
           audits: Array.isArray(parsed.audits) ? parsed.audits : [],
@@ -2459,6 +2513,9 @@
       }
       if (typeof clearStudioAutoPlay === 'function') {
         clearStudioAutoPlay();
+      }
+      if (typeof stopVoiceInput === 'function') {
+        stopVoiceInput(true);
       }
       try {
         window.localStorage.removeItem(STORAGE_KEY);
@@ -3325,7 +3382,7 @@
       { cat: 'Space', title: 'Pluto', url: 'https://en.wikipedia.org/wiki/Pluto', text: 'Pluto is a dwarf planet in the Kuiper belt beyond Neptune. In 2006, the International Astronomical Union reclassified Pluto as a dwarf planet rather than a major planet. Pluto has five known moons, the largest of which is Charon.' },
       { cat: 'Space', title: 'Sun', url: 'https://en.wikipedia.org/wiki/Sun', text: 'The Sun is the star at the center of the Solar System. The Sun produces light and heat through nuclear fusion, converting hydrogen into helium in its core. Light from the Sun takes about 8 minutes and 20 seconds to reach Earth.' },
       { cat: 'Space', title: 'Apollo 11', url: 'https://en.wikipedia.org/wiki/Apollo_11', text: 'Apollo 11 was the spaceflight that first landed humans on the Moon in July 1969. Neil Armstrong became the first person to walk on the lunar surface on July 20, 1969, followed by Buzz Aldrin while Michael Collins orbited above.' },
-      { cat: 'Space', title: 'Speed of light', url: 'https://en.wikipedia.org/wiki/Speed_of_light', text: 'The speed of light in a vacuum is exactly 299,792,458 meters per second, which is approximately 299,792 kilometers per second or 300,000 kilometers per second. According to special relativity, nothing with mass can travel faster than the speed of light in a vacuum.' },
+      { cat: 'Space', title: 'Speed of light', url: 'https://en.wikipedia.org/wiki/Speed_of_light', text: 'The speed of light in a vacuum is exactly 299,792,458 meters per second, which is approximately 299,792 kilometers per second or 300,000 kilometers per second. Light travels far faster than sound, which moves at roughly 343 meters per second in dry air. According to special relativity, nothing with mass can travel faster than the speed of light in a vacuum.' },
       { cat: 'Space', title: 'Venus', url: 'https://en.wikipedia.org/wiki/Venus', text: 'Venus is the second planet from the Sun and is the hottest planet in the Solar System due to a dense carbon dioxide atmosphere and runaway greenhouse effect. Venus rotates in the opposite direction to most other planets.' },
       { cat: 'Space', title: 'International Space Station', url: 'https://en.wikipedia.org/wiki/International_Space_Station', text: 'The International Space Station is a modular space station in low Earth orbit at an altitude of roughly 400 kilometers. It orbits Earth about 16 times every day and has been continuously inhabited since November 2000.' },
       { cat: 'Space', title: 'Voyager 1', url: 'https://en.wikipedia.org/wiki/Voyager_1', text: 'Voyager 1 is a space probe launched by NASA in 1977 to study the outer Solar System. In 2012, Voyager 1 became the first human-made spacecraft to cross the heliopause and enter interstellar space.' },
@@ -3785,7 +3842,7 @@
       consists: 'has', consist: 'has', consisting: 'has', composed: 'has',
       prominent: 'extensive', notable: 'extensive',
       aeroplane: 'airplane', aeroplanes: 'airplane',
-      standardized: 'published', standardise: 'published', specified: 'published', released: 'published',
+      standardized: 'standard', standardise: 'standard', standardised: 'standard', defined: 'standard', specified: 'published', released: 'published',
       output: 'produces', outputs: 'produces'
     };
 
@@ -4256,6 +4313,8 @@
             const matchingNums = sentNumsToCompare.filter(function (sn) {
               if (isRelativeDegreeVal(sn)) return false;
               if (cn.unit === 'port' && !/\d/.test(String(sn.raw || ''))) return false;
+              if (cn.unit === 'bit' && sn.unit === 'bit' && !/\bwords?\b/i.test(claimInfo.lower) && new RegExp('\\b' + escapeRegExp(String(sn.raw)) + '(?:-|\\s+)bits?\\s+(?:(?:and|or)\\s+\\d+(?:-|\\s+)bits?\\s+)?words?\\b', 'i').test(sentInfo.lower)) return false;
+              if (cn.unit === 'bit' && sn.unit === 'bit' && !/\bblocks?\b/i.test(claimInfo.lower) && new RegExp('\\b(?:' + escapeRegExp(String(sn.raw)) + '(?:-|\\s+)bits?\\s+blocks?|blocks?(?:\\s+size)?(?:\\s+of)?\\s+' + escapeRegExp(String(sn.raw)) + '(?:-|\\s+)bits?)\\b', 'i').test(sentInfo.lower)) return false;
               if (Boolean(cn.isYear) !== Boolean(sn.isYear)) return false;
               if (Boolean(cn.isOrdinal) !== Boolean(sn.isOrdinal)) return false;
               if (cn.isYear && sn.isYear) return true;
@@ -4344,7 +4403,11 @@
             const negPredicateVerb = sentNegIdx >= 0 && /\b(?:never|cannot|can't|isn't|aren't|wasn't|weren't|doesn't|don't|didn't)\b/i.test(mainTokens[sentNegIdx]) && negWindow.length > 0;
             const leadSentEntity = sentInfo.entities[0] ? sentInfo.entities[0].toLowerCase() : '';
             const foreignSubject = leadSentEntity && !claimInfo.lower.includes(leadSentEntity) && claimInfo.entities.length > 0;
-            if (!foreignSubject && (negWindowMatchesClaim || (negPredicateVerb && keywordOverlap >= 0.85))) {
+            const claimCompM = claimInfo.lower.match(/\b(?:slower|faster|larger|bigger|smaller|higher|lower|hotter|colder|warmer|cooler|heavier|lighter|longer|shorter|older|younger|closer|farther|more|less)\s+than\s+(?:the\s+|a\s+|an\s+)?([a-z0-9][a-z0-9\s'-]{1,30}?)(?:[.?!,;]|$)/i);
+            const missingCompRhs = Boolean(claimCompM && claimCompM[1] && parseSentence(claimCompM[1]).keywords.some(function (k) {
+              return !sentInfo.stems.has(k.stem) && !sentInfo.tokens.has(k.raw);
+            }));
+            if (!foreignSubject && !missingCompRhs && (negWindowMatchesClaim || (negPredicateVerb && keywordOverlap >= 0.85))) {
               negationFlip = true;
               negationDetail = 'Source explicitly negates ("' + mainNegs[0] + '") what the claim asserts.';
               if (mainNegs[0]) conflictTerms.push(mainNegs[0]);
@@ -4605,6 +4668,7 @@
         } else if (sentLeadVarM && sentLeadVarM[1] && sentLeadVarM[1].toLowerCase() !== claimVariantEnt.toLowerCase()) {
           if (!new RegExp('^' + escapeRegExp(sentLeadVarM[1]) + '\\s+and\\s+' + escapeRegExp(claimVariantEnt), 'i').test(sentText)) {
             variantSubjectMismatch = true;
+            numberMismatches = 0;
           }
         }
       }
@@ -4670,12 +4734,30 @@
           return sentNoParensLower.indexOf(sup) === -1;
         });
         if (missingSup) relTargetMismatch = true;
-        if (!entitySwap && !relTargetMismatch && claimInfo.entities.length > 0) {
-          const leadEntLow = claimInfo.entities[0].toLowerCase();
-          if (sentNoParensLower.indexOf(leadEntLow) === -1 && titleLower.indexOf(leadEntLow) === -1) {
-            entitySwap = true;
-            entitySwapDetail = 'Claim attributes "' + superlativeList[0] + '" to "' + claimInfo.entities[0] + '", whereas source refers to "' + pageTitle + '".';
-            conflictTerms.push(pageTitle);
+        if (!entitySwap && !relTargetMismatch) {
+          const claimLeadSubjM = claimInfo.lower.match(/^(?:the\s+)?([a-z][a-z0-9\s'-]{1,28}?)\s+(?:is|are|was|were)\b/i);
+          const leadEntLow = ((claimLeadSubjM && claimLeadSubjM[1]) ? claimLeadSubjM[1].trim() : (claimInfo.entities[0] || '')).toLowerCase();
+          if (leadEntLow) {
+            const sup = superlativeList[0];
+            const supIdx = sentNoParensLower.indexOf(sup);
+            const prevDot = supIdx >= 0 ? sentNoParensLower.lastIndexOf('. ', supIdx) : -1;
+            const supSentStart = prevDot !== -1 ? prevDot + 2 : 0;
+            const supSentEndRaw = supIdx >= 0 ? sentNoParensLower.indexOf('. ', supIdx) : -1;
+            const supSentEnd = supSentEndRaw !== -1 ? supSentEndRaw : sentNoParensLower.length;
+            const supSentSlice = sentNoParensLower.slice(supSentStart, supSentEnd);
+            const supSubjM = supSentSlice.match(/(?:^|\b(?:while|whereas|and|but)\s+)(?:the\s+)?([a-z][a-z0-9\s'-]{1,28}?)\s+(?:is|are|was|were)\s+(?:the\s+)?(?:[a-z]+\s+){0,2}?(?:hottest|coldest|largest|biggest|smallest|tallest|highest|lowest|longest|shortest|fastest|slowest|oldest|newest|youngest|closest|farthest|deepest|heaviest|lightest|brightest|(?:most|least)\s+[a-z]+)/i);
+            if (sentNoParensLower.indexOf(leadEntLow) === -1 && titleLower.indexOf(leadEntLow) === -1) {
+              entitySwap = true;
+              entitySwapDetail = 'Claim attributes "' + sup + '" to "' + leadEntLow + '", whereas source refers to "' + pageTitle + '".';
+              conflictTerms.push(pageTitle);
+            } else if (supSubjM && supSubjM[1] && supSentSlice.indexOf(leadEntLow) === -1) {
+              const actualSubj = supSubjM[1].trim();
+              if (actualSubj && actualSubj !== leadEntLow && actualSubj.indexOf(leadEntLow) === -1) {
+                entitySwap = true;
+                entitySwapDetail = 'Claim attributes "' + sup + '" to "' + leadEntLow + '", whereas source states "' + actualSubj + '".';
+                conflictTerms.push(actualSubj);
+              }
+            }
           }
         }
       }
@@ -5132,12 +5214,12 @@
 
       onStage(3); // Compare
       let result = evaluateCandidatePages(claimText, pages, modeUsed, related, reliability);
-      if (result.verdict === 'Unverified' && !forceTitle) {
+      if ((result.verdict === 'Unverified' || (result.verdict === 'Partially supported' && claimInfo.numbers.length > 0 && result.breakdown.numberMatches === 0)) && !forceTitle) {
         const kbExtra = searchOfflineKB(claimInfo);
         if (kbExtra.length) {
           const kbPages = kbExtra.map(function (k) { return { title: k.title, url: k.url, text: k.text }; });
           const kbRes = evaluateCandidatePages(claimText, kbPages, 'offline', related, 'Curated Reference Notes');
-          if (kbRes.verdict !== 'Unverified' && kbRes.confidence > result.confidence) {
+          if ((result.verdict === 'Unverified' ? kbRes.verdict !== 'Unverified' : kbRes.verdict === 'Supported') && kbRes.confidence > result.confidence) {
             result = kbRes;
           }
         }
@@ -5566,8 +5648,12 @@
             '<h1>Verify claims against real sources before trusting AI.</h1>' +
             '<p class="muted" style="margin-top:10px;max-width:62ch;">Paste one claim or a whole paragraph (split up to 8 claims). Veritas scores keywords, synonyms, unit conversions, relational slots, compound clauses, and negations against Wikipedia—or finds obscure pages with Google Search grounding.</p>' +
             '<div class="card" style="margin-top:18px;">' +
-              '<label class="field-label" for="verify-input">Claim or paragraph to verify</label>' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">' +
+                '<label class="field-label" for="verify-input" style="margin-bottom:0;">Claim or paragraph to verify</label>' +
+                renderMicButtonHtml('verify-input', 'Mic') +
+              '</div>' +
               '<textarea id="verify-input" placeholder="Example: Apollo 11 landed on the Moon in 1975. Water boils at 212 degrees Fahrenheit. Albert Einstein invented the World Wide Web.">' + esc(verifyUI.input) + '</textarea>' +
+              renderMicBannerHtml('verify-input') +
               '<div class="anatomy-strip" id="claim-anatomy-bar">' + renderClaimAnatomyHtml(verifyUI.input) + '</div>' +
               pipeHtml +
               '<div class="btn-row" style="justify-content:space-between;">' +
@@ -5623,6 +5709,7 @@
     }
 
     async function runVerificationFromInput(overrideText, forceTitle) {
+      stopVoiceInput(true);
       const ta = document.getElementById('verify-input');
       const raw = (overrideText !== undefined ? overrideText : (ta ? ta.value : verifyUI.input)).trim();
       if (!raw) {
@@ -6423,11 +6510,17 @@
             '<label class="field-label" for="fc-topic-input">Instant Topic Deck</label>' +
             '<div class="btn-row" style="margin-bottom:12px;">' +
               '<input type="text" id="fc-topic-input" style="flex:1;min-width:180px;" value="' + esc(studioUI.fcTopicInput) + '" placeholder="e.g., Photosynthesis, TCP/IP, World War II…" />' +
+              renderMicButtonHtml('fc-topic-input', 'Mic') +
               '<button type="button" class="btn btn-primary btn-sm" data-action="studio-fc-from-topic"' + (studioUI.fcCustomBusy ? ' disabled' : '') + '>' + (studioUI.fcCustomBusy ? 'AI Building…' : 'AI Topic Deck') + '</button>' +
               '<button type="button" class="btn btn-sm" data-action="studio-fc-wiki-topic"' + (studioUI.busy ? ' disabled' : '') + '>Wikipedia Deck</button>' +
             '</div>' +
-            '<label class="field-label" for="studio-fc-notes">Or Paste Study Notes / Claims</label>' +
+            renderMicBannerHtml('fc-topic-input') +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">' +
+              '<label class="field-label" for="studio-fc-notes" style="margin-bottom:0;">Or Paste Study Notes / Claims</label>' +
+              renderMicButtonHtml('studio-fc-notes', 'Mic') +
+            '</div>' +
             '<textarea id="studio-fc-notes" style="min-height:110px;" placeholder="Paste any study paragraph or topic notes here and AI will convert them into active-recall flashcards…">' + esc(studioUI.fcNotesInput) + '</textarea>' +
+            renderMicBannerHtml('studio-fc-notes') +
             '<div class="btn-row" style="margin-top:10px;">' +
               '<button type="button" class="btn btn-primary btn-sm" data-action="studio-fc-from-notes"' + (studioUI.fcCustomBusy ? ' disabled' : '') + '>' + (studioUI.fcCustomBusy ? 'Building…' : 'Notes → AI Flashcards') + '</button>' +
               '<button type="button" class="btn btn-sm" data-action="studio-fc-from-history"' + (studioUI.fcCustomBusy || !state.history.length ? ' disabled' : '') + '>From Verified History (' + Math.min(8, state.history.length) + ')</button>' +
@@ -6568,8 +6661,12 @@
           '<div class="studio-hud-panel" style="margin-top:18px;">' +
             '<div class="grid-2" style="gap:12px;margin-bottom:12px;">' +
               '<div>' +
-                '<label class="field-label" for="studio-topic-input">AI Fact Generator Topic</label>' +
+                '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">' +
+                  '<label class="field-label" for="studio-topic-input" style="margin-bottom:0;">AI Fact Generator Topic</label>' +
+                  renderMicButtonHtml('studio-topic-input', 'Mic') +
+                '</div>' +
                 '<input type="text" id="studio-topic-input" value="' + esc(studioUI.topic) + '" placeholder="e.g., Quantum Computing, CRISPR, Mars Exploration, Cryptography…" />' +
+                renderMicBannerHtml('studio-topic-input') +
               '</div>' +
               '<div class="grid-3" style="gap:10px;">' +
                 '<div>' +
@@ -7294,8 +7391,12 @@
         }
 
         bodyHtml = '<div class="card" style="margin-bottom:18px;">' +
-            '<label class="field-label" for="audit-input-a">Paste any AI response to catch hallucinations, fake stats, future dates, contradictions &amp; false claims</label>' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">' +
+              '<label class="field-label" for="audit-input-a" style="margin-bottom:0;">Paste any AI response to catch hallucinations, fake stats, future dates, contradictions &amp; false claims</label>' +
+              renderMicButtonHtml('audit-input-a', 'Mic') +
+            '</div>' +
             '<textarea id="audit-input-a" style="min-height:130px;">' + esc(auditUI.textA) + '</textarea>' +
+            renderMicBannerHtml('audit-input-a') +
             '<div class="btn-row" style="margin-top:12px;justify-content:space-between;">' +
               '<div class="btn-row">' +
                 '<button type="button" class="btn btn-primary" data-action="run-audit"' + (auditUI.busy ? ' disabled' : '') + '>' + (auditUI.busy ? 'Scanning sentences…' : 'Catch Hallucinations') + '</button>' +
@@ -7324,8 +7425,12 @@
             '<div class="card">' +
               '<span class="kicker">Step 1 · Draft &amp; Guardrails</span>' +
               '<h2 style="margin-bottom:10px;">AI Prompt Enhancer</h2>' +
-              '<label class="field-label" for="enhancer-raw-input">Your rough prompt or topic</label>' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">' +
+                '<label class="field-label" for="enhancer-raw-input" style="margin-bottom:0;">Your rough prompt or topic</label>' +
+                renderMicButtonHtml('enhancer-raw-input', 'Mic') +
+              '</div>' +
               '<textarea id="enhancer-raw-input" style="min-height:96px;" placeholder="Example: Explain how HTTPS and AES-256 protect web traffic.">' + esc(auditUI.enhancerRaw) + '</textarea>' +
+              renderMicBannerHtml('enhancer-raw-input') +
               '<div class="btn-row" style="margin:10px 0 14px;">' +
                 '<button type="button" class="btn btn-sm" data-action="enhancer-preset" data-preset="cyber">Cyber Brief</button>' +
                 '<button type="button" class="btn btn-sm" data-action="enhancer-preset" data-preset="science">Science Facts</button>' +
@@ -7391,8 +7496,8 @@
             '</div>';
         }
         bodyHtml = '<div class="grid-2" style="margin-bottom:16px;">' +
-            '<div class="card"><label class="field-label" for="audit-input-a">AI Answer A (e.g., Gemini or Claude)</label><textarea id="audit-input-a" style="min-height:135px;">' + esc(auditUI.textA) + '</textarea></div>' +
-            '<div class="card"><label class="field-label" for="audit-input-b">AI Answer B (e.g., ChatGPT)</label><textarea id="audit-input-b" style="min-height:135px;">' + esc(auditUI.textB) + '</textarea></div>' +
+            '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;"><label class="field-label" for="audit-input-a" style="margin-bottom:0;">AI Answer A (e.g., Gemini or Claude)</label>' + renderMicButtonHtml('audit-input-a', 'Mic') + '</div><textarea id="audit-input-a" style="min-height:135px;">' + esc(auditUI.textA) + '</textarea>' + renderMicBannerHtml('audit-input-a') + '</div>' +
+            '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;"><label class="field-label" for="audit-input-b" style="margin-bottom:0;">AI Answer B (e.g., ChatGPT)</label>' + renderMicButtonHtml('audit-input-b', 'Mic') + '</div><textarea id="audit-input-b" style="min-height:135px;">' + esc(auditUI.textB) + '</textarea>' + renderMicBannerHtml('audit-input-b') + '</div>' +
           '</div>' +
           '<div class="btn-row" style="margin-bottom:18px;">' +
             '<button type="button" class="btn btn-primary" data-action="run-audit-compare"' + (auditUI.busy ? ' disabled' : '') + '>' + (auditUI.busy ? 'Comparing both answers…' : 'Compare 2 AI Answers') + '</button>' +
@@ -7422,6 +7527,7 @@
     }
 
     async function executeSingleAudit() {
+      stopVoiceInput(true);
       const ta = document.getElementById('audit-input-a');
       const txt = (ta ? ta.value : auditUI.textA).trim();
       if (!txt) { toast('Paste an AI answer first.', 'warn'); return; }
@@ -7441,6 +7547,7 @@
     }
 
     async function executeCompareAudit() {
+      stopVoiceInput(true);
       const ta = document.getElementById('audit-input-a');
       const tb = document.getElementById('audit-input-b');
       const tA = (ta ? ta.value : auditUI.textA).trim();
@@ -10195,6 +10302,7 @@
 
     function navigate(route) {
       if (ROUTES.indexOf(route) === -1) route = 'verify';
+      stopVoiceInput(true);
       clearQuizTimer();
       clearNewsTimer();
       clearStudioAutoPlay();
@@ -10202,6 +10310,192 @@
         window.location.hash = '#' + route;
       } else {
         renderCurrentRoute();
+      }
+    }
+
+    /* =========================================================================
+       MICROPHONE SPEECH-TO-TEXT CONTROLLER (WEB SPEECH API)
+       ========================================================================= */
+    const micUI = {
+      active: false,
+      targetId: '',
+      interim: '',
+      baseText: '',
+      recognition: null
+    };
+
+    const MIC_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+      '<rect x="9" y="2" width="6" height="12" rx="3"></rect>' +
+      '<path d="M5 10v2a7 7 0 0 0 14 0v-2"></path>' +
+      '<line x1="12" y1="19" x2="12" y2="22"></line>' +
+      '<line x1="8" y1="22" x2="16" y2="22"></line>' +
+    '</svg>';
+
+    function isMicSupported() {
+      return Boolean(window.SpeechRecognition || window.webkitSpeechRecognition);
+    }
+
+    function renderMicButtonHtml(targetId, label) {
+      const listening = micUI.active && micUI.targetId === targetId;
+      return '<button type="button" class="btn btn-sm mic-btn' + (listening ? ' listening' : '') + '" data-action="toggle-mic" data-mic-target="' + esc(targetId) + '" aria-pressed="' + (listening ? 'true' : 'false') + '" title="' + (listening ? 'Stop microphone dictation' : 'Dictate text with microphone') + '">' +
+        '<span class="mic-dot" aria-hidden="true"></span>' +
+        MIC_SVG +
+        '<span class="mic-label">' + (listening ? 'Stop Mic' : (label || 'Mic')) + '</span>' +
+      '</button>';
+    }
+
+    function renderMicBannerHtml(targetId) {
+      const listening = micUI.active && micUI.targetId === targetId;
+      return '<div class="mic-live-banner" data-mic-banner="' + esc(targetId) + '"' + (listening ? '' : ' hidden') + '>' +
+        '<span>● Listening… ' + (micUI.interim ? esc(micUI.interim) : 'Speak your claim or text clearly') + '</span>' +
+        '<button type="button" class="btn btn-sm" style="min-height:26px;padding:2px 8px;font-size:0.75rem;" data-action="toggle-mic" data-mic-target="' + esc(targetId) + '">Done</button>' +
+      '</div>';
+    }
+
+    function applyTextToTarget(targetId, value) {
+      const el = document.getElementById(targetId);
+      if (el) el.value = value;
+      if (targetId === 'verify-input') {
+        verifyUI.input = value;
+        updateClaimAnatomyLive(value);
+      } else if (targetId === 'audit-input-a') {
+        auditUI.textA = value;
+      } else if (targetId === 'audit-input-b') {
+        auditUI.textB = value;
+      } else if (targetId === 'enhancer-raw-input') {
+        auditUI.enhancerRaw = value;
+        updateEnhancerLive();
+      } else if (targetId === 'studio-topic-input') {
+        studioUI.topic = value;
+      } else if (targetId === 'fc-topic-input') {
+        studioUI.fcTopicInput = value;
+      } else if (targetId === 'studio-fc-notes') {
+        studioUI.fcNotesInput = value;
+      }
+    }
+
+    function syncMicButtonsUI() {
+      document.querySelectorAll('[data-action="toggle-mic"]').forEach(function (btn) {
+        const tid = btn.getAttribute('data-mic-target') || '';
+        const on = micUI.active && micUI.targetId === tid;
+        btn.classList.toggle('listening', on);
+        btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        btn.title = on ? 'Stop microphone dictation' : 'Dictate text with microphone';
+        const lbl = btn.querySelector('.mic-label');
+        if (lbl) lbl.textContent = on ? 'Stop Mic' : 'Mic';
+      });
+      document.querySelectorAll('[data-mic-banner]').forEach(function (ban) {
+        const tid = ban.getAttribute('data-mic-banner') || '';
+        const on = micUI.active && micUI.targetId === tid;
+        ban.hidden = !on;
+        if (on) {
+          const span = ban.querySelector('span');
+          if (span) {
+            span.textContent = '● Listening… ' + (micUI.interim ? micUI.interim : 'Speak your claim or text clearly');
+          }
+        }
+      });
+    }
+
+    function stopVoiceInput(silent) {
+      const rec = micUI.recognition;
+      micUI.recognition = null;
+      micUI.active = false;
+      micUI.targetId = '';
+      micUI.interim = '';
+      if (rec) {
+        try { rec.onresult = null; rec.onerror = null; rec.onend = null; rec.stop(); } catch (_e) {}
+      }
+      syncMicButtonsUI();
+      if (!silent) SFX.click();
+    }
+
+    function toggleVoiceInput(targetId) {
+      const tid = targetId || 'verify-input';
+      if (micUI.active && micUI.targetId === tid) {
+        stopVoiceInput(false);
+        toast('Microphone stopped.', 'good');
+        return;
+      }
+      if (micUI.active) {
+        stopVoiceInput(true);
+      }
+
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        toast('Voice input is not supported in this browser. Try Chrome or Edge.', 'warn');
+        return;
+      }
+
+      const targetEl = document.getElementById(tid);
+      const currentVal = targetEl ? targetEl.value : (tid === 'verify-input' ? verifyUI.input : '');
+      micUI.baseText = String(currentVal || '').trimEnd();
+      micUI.interim = '';
+      micUI.targetId = tid;
+      micUI.active = true;
+
+      const rec = new SpeechRec();
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.lang = 'en-US';
+      micUI.recognition = rec;
+
+      rec.onresult = function (ev) {
+        if (!micUI.active || micUI.recognition !== rec) return;
+        let finalChunk = '';
+        let interimChunk = '';
+        for (let i = 0; i < ev.results.length; i++) {
+          const item = ev.results[i];
+          const tr = (item && item[0] && item[0].transcript) ? String(item[0].transcript) : '';
+          if (item && item.isFinal) finalChunk += tr + ' ';
+          else interimChunk += tr + ' ';
+        }
+        const spoken = (finalChunk + interimChunk).replace(/\s+/g, ' ').trim();
+        const combined = micUI.baseText
+          ? (spoken ? (micUI.baseText + ' ' + spoken) : micUI.baseText)
+          : spoken;
+        micUI.interim = interimChunk.replace(/\s+/g, ' ').trim();
+        applyTextToTarget(tid, combined);
+        syncMicButtonsUI();
+      };
+
+      rec.onerror = function (ev) {
+        const errCode = ev && ev.error ? ev.error : 'error';
+        if (errCode === 'aborted') {
+          stopVoiceInput(true);
+          return;
+        }
+        stopVoiceInput(true);
+        if (errCode === 'not-allowed' || errCode === 'service-not-allowed') {
+          toast('Microphone access was blocked. Allow microphone permission in your browser.', 'warn');
+        } else if (errCode === 'audio-capture') {
+          toast('No microphone found. Connect a microphone and try again.', 'warn');
+        } else if (errCode === 'no-speech') {
+          toast('No speech detected. Please speak clearly and try again.', 'warn');
+        } else {
+          toast('Microphone error (' + errCode + '). Please try again.', 'warn');
+        }
+      };
+
+      rec.onend = function () {
+        if (micUI.recognition === rec) {
+          micUI.recognition = null;
+          micUI.active = false;
+          micUI.targetId = '';
+          micUI.interim = '';
+          syncMicButtonsUI();
+        }
+      };
+
+      try {
+        rec.start();
+        SFX.click();
+        syncMicButtonsUI();
+        if (targetEl && typeof targetEl.focus === 'function') targetEl.focus();
+        toast('Listening… speak into your microphone.', 'good');
+      } catch (err) {
+        stopVoiceInput(true);
+        toast((err && err.message) ? err.message : 'Unable to start microphone.', 'warn');
       }
     }
 
@@ -10246,28 +10540,27 @@
     }
 
     function applyTheme() {
-      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-      const mode = (state.theme === 'dark' || state.theme === 'light' || state.theme === 'auto') ? state.theme : 'auto';
-      const isDark = mode === 'dark' || (mode === 'auto' && prefersDark);
+      const mode = (state.theme === 'dark' || state.theme === 'light') ? state.theme : 'light';
+      const isDark = mode === 'dark';
       document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
       document.documentElement.setAttribute('data-futuristic', state.futuristicMode !== false ? 'on' : 'off');
       const ic = document.getElementById('theme-icon');
       const lbl = document.getElementById('theme-label');
       if (ic) ic.textContent = isDark ? '☀' : '☾';
       if (lbl) lbl.textContent = isDark ? 'Light' : 'Dark';
-      ['light', 'dark', 'auto'].forEach(function (t) {
+      ['light', 'dark'].forEach(function (t) {
         const el = document.getElementById('theme-opt-' + t);
         if (el) el.classList.toggle('active', mode === t);
       });
     }
 
     function setThemeMode(mode) {
-      if (mode !== 'light' && mode !== 'dark' && mode !== 'auto') mode = 'auto';
+      if (mode !== 'light' && mode !== 'dark') mode = 'light';
       state.theme = mode;
       saveState();
       applyTheme();
       SFX.click();
-      toast('Theme set to ' + (mode === 'auto' ? 'System Auto' : mode === 'dark' ? 'Dark Mode' : 'Light Mode') + '.', 'good');
+      toast('Theme set to ' + (mode === 'dark' ? 'Dark Mode' : 'Light Mode') + '.', 'good');
     }
 
     function toggleTheme() {
@@ -10360,7 +10653,6 @@
       { id: 'cmd-theme', label: 'Toggle Light / Dark theme', tag: 'Setting', run: function () { toggleTheme(); } },
       { id: 'cmd-theme-light', label: 'Switch to Light Mode palette', tag: 'Setting', run: function () { setThemeMode('light'); } },
       { id: 'cmd-theme-dark', label: 'Switch to Dark Mode palette', tag: 'Setting', run: function () { setThemeMode('dark'); } },
-      { id: 'cmd-theme-auto', label: 'Switch theme to System Auto', tag: 'Setting', run: function () { setThemeMode('auto'); } },
       { id: 'cmd-kids', label: 'Switch Age Mode: Kids (6–11)', tag: 'Age Mode', run: function () { setAgeMode('kids'); } },
       { id: 'cmd-teens', label: 'Switch Age Mode: Teens (12–17)', tag: 'Age Mode', run: function () { setAgeMode('teens'); } },
       { id: 'cmd-adults', label: 'Switch Age Mode: Adults (18+)', tag: 'Age Mode', run: function () { setAgeMode('adults'); } },
@@ -10418,7 +10710,8 @@
 
       // Shell & Global
       if (action === 'toggle-theme') { toggleTheme(); return; }
-      if (action === 'set-theme') { setThemeMode(btn.getAttribute('data-theme-val') || 'auto'); return; }
+      if (action === 'set-theme') { setThemeMode(btn.getAttribute('data-theme-val') || 'light'); return; }
+      if (action === 'toggle-mic') { toggleVoiceInput(btn.getAttribute('data-mic-target') || 'verify-input'); return; }
       if (action === 'toggle-futuristic') {
         state.futuristicMode = !(state.futuristicMode !== false);
         saveState();
@@ -10506,7 +10799,7 @@
         return;
       }
       if (action === 'toggle-vault-panel') { verifyUI.showVault = !verifyUI.showVault; renderCurrentRoute(); return; }
-      if (action === 'clear-verify') { verifyUI.input = ''; verifyUI.results = []; verifyUI.stage = -1; groundingUI.result = null; groundingUI.error = ''; renderCurrentRoute(); return; }
+      if (action === 'clear-verify') { stopVoiceInput(true); verifyUI.input = ''; verifyUI.results = []; verifyUI.stage = -1; groundingUI.result = null; groundingUI.error = ''; renderCurrentRoute(); return; }
       if (action === 'recheck-claim') {
         navigate('verify');
         runVerificationFromInput(btn.getAttribute('data-claim') || '');
@@ -10884,6 +11177,7 @@
 
       // AI Audit Actions (Catcher · Enhancer · Compare 2 Answers)
       if (action === 'audit-mode') {
+        stopVoiceInput(true);
         const nextMode = btn.getAttribute('data-mode');
         auditUI.mode = nextMode;
         if (nextMode === 'compare' && auditUI.textA === AUDIT_SAMPLES.cyber) {
@@ -10899,6 +11193,7 @@
         return;
       }
       if (action === 'audit-clear-single') {
+        stopVoiceInput(true);
         auditUI.textA = '';
         auditUI.resultA = null;
         auditUI.selectedIdx = 0;
@@ -11926,6 +12221,7 @@
     });
 
     window.addEventListener('hashchange', function () {
+      stopVoiceInput(true);
       hideHeatmapTooltip();
       clearQuizTimer();
       clearNewsTimer();
@@ -11963,7 +12259,13 @@
       buildArcadeStreakPayload: buildArcadeStreakPayload,
       getScientificKBFacts: getScientificKBFacts,
       getFactOfTheDay: getFactOfTheDay,
-      CURATED_KB: CURATED_KB
+      CURATED_KB: CURATED_KB,
+      micUI: micUI,
+      toggleVoiceInput: toggleVoiceInput,
+      stopVoiceInput: stopVoiceInput,
+      applyTextToTarget: applyTextToTarget,
+      setThemeMode: setThemeMode,
+      applyTheme: applyTheme
     };
 
     window.__VERITAS_GET_ARCADE_STREAK_PAYLOAD__ = function () {
@@ -11980,14 +12282,6 @@
     };
 
     /* Boot */
-    if (window.matchMedia) {
-      const mq = window.matchMedia('(prefers-color-scheme: dark)');
-      if (mq && typeof mq.addEventListener === 'function') {
-        mq.addEventListener('change', function () {
-          if (state.theme === 'auto') applyTheme();
-        });
-      }
-    }
     applyTheme();
     syncHeaderUI();
     renderCurrentRoute();
