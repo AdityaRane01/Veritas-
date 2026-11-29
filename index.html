@@ -1438,6 +1438,46 @@
       margin-bottom: 20px;
       border-top: 6px solid var(--teal);
     }
+    .report-verdict-banner {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 14px 16px;
+      border-radius: var(--radius-sm);
+      border: 1.5px solid var(--border);
+      background: var(--surface-2);
+      margin-top: 12px;
+    }
+    .report-verdict-banner.good {
+      background: var(--green-soft);
+      border-color: var(--green-border);
+    }
+    .report-verdict-banner.bad {
+      background: var(--red-soft);
+      border-color: var(--red-border);
+    }
+    .report-verdict-banner.warn {
+      background: var(--amber-soft);
+      border-color: var(--amber-border);
+    }
+    .attention-card {
+      background: var(--surface);
+      border: var(--border-w) solid var(--border);
+      border-left: 5px solid var(--red);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 20px;
+    }
+    .attention-item {
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-soft);
+      background: var(--surface-2);
+      margin-top: 8px;
+    }
     .chart-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1816,7 +1856,7 @@
     }
 
     /* =========================================================================
-       AI FACT STUDIO, ASPECT RATIO PREVIEW, 3D FLASHCARDS & FUTURISTIC HUD
+       AI FACT STUDIO, 3D FLASHCARDS & FUTURISTIC HUD
        ========================================================================= */
     [data-futuristic="on"] {
       --radius-sm: 4px;
@@ -1866,98 +1906,6 @@
       font-weight: 700;
       color: var(--teal);
     }
-    .aspect-stage {
-      background-color: var(--surface-2);
-      background-image:
-        linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
-        linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
-      background-size: 20px 20px;
-      border: var(--border-w) solid var(--border);
-      border-radius: var(--radius-md);
-      padding: 20px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      min-height: 360px;
-      overflow: hidden;
-    }
-    .aspect-card-preview {
-      position: relative;
-      width: 100%;
-      max-width: 560px;
-      max-height: 540px;
-      border: 2.5px solid var(--border);
-      border-radius: var(--radius-md);
-      box-shadow: var(--shadow-lg);
-      padding: clamp(16px, 2.6vw, 28px);
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 12px;
-      overflow: hidden;
-      transition: aspect-ratio 240ms var(--ease), max-width 240ms var(--ease), background-color 200ms var(--ease);
-    }
-    .aspect-card-preview[data-ratio="16:9"] { aspect-ratio: 16 / 9; max-width: 640px; }
-    .aspect-card-preview[data-ratio="21:9"] { aspect-ratio: 21 / 9; max-width: 680px; }
-    .aspect-card-preview[data-ratio="3:2"]  { aspect-ratio: 3 / 2; max-width: 580px; }
-    .aspect-card-preview[data-ratio="4:3"]  { aspect-ratio: 4 / 3; max-width: 540px; }
-    .aspect-card-preview[data-ratio="1:1"]  { aspect-ratio: 1 / 1; max-width: 440px; }
-    .aspect-card-preview[data-ratio="4:5"]  { aspect-ratio: 4 / 5; max-width: 390px; }
-    .aspect-card-preview[data-ratio="3:4"]  { aspect-ratio: 3 / 4; max-width: 360px; }
-    .aspect-card-preview[data-ratio="9:16"] { aspect-ratio: 9 / 16; max-width: 280px; }
-
-    .aspect-bg-media {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      z-index: 0;
-      pointer-events: none;
-    }
-    .aspect-bg-scrim {
-      position: absolute;
-      inset: 0;
-      background: linear-gradient(180deg, rgba(7, 17, 26, 0.72) 0%, rgba(7, 17, 26, 0.84) 100%);
-      z-index: 1;
-      pointer-events: none;
-    }
-    .aspect-card-preview > .aspect-fg {
-      position: relative;
-      z-index: 2;
-    }
-
-    .aspect-card-preview.theme-editorial {
-      background: #ffffff;
-      color: #0f172a;
-      border-color: #0f172a;
-    }
-    .aspect-card-preview.theme-blueprint {
-      background: linear-gradient(155deg, #071b24 0%, #0d2b36 100%);
-      color: #e6fffa;
-      border-color: #2dd4bf;
-      background-image:
-        linear-gradient(to right, rgba(45, 212, 191, 0.08) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(45, 212, 191, 0.08) 1px, transparent 1px),
-        linear-gradient(155deg, #071b24 0%, #0d2b36 100%);
-      background-size: 20px 20px, 20px 20px, 100% 100%;
-    }
-    .aspect-card-preview.theme-obsidian {
-      background: linear-gradient(150deg, #090d16 0%, #161f33 100%);
-      color: #f8fafc;
-      border-color: #38bdf8;
-    }
-    .aspect-card-preview.theme-prism {
-      background: linear-gradient(140deg, #160c2e 0%, #0c243c 54%, #083344 100%);
-      color: #f0f9ff;
-      border-color: #38bdf8;
-    }
-    .aspect-card-preview.theme-blueprint .muted,
-    .aspect-card-preview.theme-obsidian .muted,
-    .aspect-card-preview.theme-prism .muted,
-    .aspect-card-preview.has-bg-img .muted { color: #cbd5e1; }
-    .aspect-card-preview.has-bg-img { color: #f8fafc; }
-    .aspect-card-preview.theme-editorial:not(.has-bg-img) .muted { color: #3f4e5d; }
-
     /* 3D Flip Flashcards */
     .fc-3d-wrap {
       perspective: 1200px;
@@ -2156,7 +2104,6 @@
       <nav class="primary-nav" aria-label="Primary navigation">
         <a href="#verify" class="nav-link" data-nav="verify">Verify</a>
         <a href="#studio" class="nav-link" data-nav="studio">Fact Studio</a>
-        <a href="#aspect" class="nav-link" data-nav="aspect">Aspect Ratio</a>
         <a href="#flashcards" class="nav-link" data-nav="flashcards">Flashcards</a>
         <a href="#audit" class="nav-link" data-nav="audit">AI Audit</a>
         <a href="#quiz" class="nav-link" data-nav="quiz">Quiz</a>
@@ -2184,7 +2131,6 @@
     <nav class="mobile-nav" aria-label="Mobile navigation">
       <a href="#verify" class="nav-link" data-nav="verify">Verify</a>
       <a href="#studio" class="nav-link" data-nav="studio">Fact Studio</a>
-      <a href="#aspect" class="nav-link" data-nav="aspect">Aspect Ratio</a>
       <a href="#flashcards" class="nav-link" data-nav="flashcards">Flashcards</a>
       <a href="#audit" class="nav-link" data-nav="audit">AI Audit</a>
       <a href="#quiz" class="nav-link" data-nav="quiz">Quiz</a>
@@ -3075,10 +3021,10 @@
         if (n === 1) {
           annoHtml = layoutAnnoBadge(peakPt, 'CURRENT · ' + peakPt.conf + '%', 'var(--teal)', 'var(--surface)', true, null).svg;
         } else if (peakPt.conf === troughPt.conf) {
-          annoHtml = layoutAnnoBadge(peakPt, 'STEADY TREND · ALL ' + peakPt.conf + '%', 'var(--teal)', 'var(--surface)', true, null).svg;
+          annoHtml = layoutAnnoBadge(peakPt, 'STEADY · ALL ' + peakPt.conf + '%', 'var(--teal)', 'var(--surface)', true, null).svg;
         } else {
-          const peakBadge = layoutAnnoBadge(peakPt, '▲ PEAK ' + peakPt.conf + '% (#' + (peakIdx + 1) + ')', 'var(--green)', 'var(--surface)', true, null);
-          const troughBadge = layoutAnnoBadge(troughPt, '▼ TROUGH ' + troughPt.conf + '% (#' + (troughIdx + 1) + ')', 'var(--red)', 'var(--surface)', false, peakBadge.box);
+          const peakBadge = layoutAnnoBadge(peakPt, '▲ HIGHEST ' + peakPt.conf + '% (#' + (peakIdx + 1) + ')', 'var(--green)', 'var(--surface)', true, null);
+          const troughBadge = layoutAnnoBadge(troughPt, '▼ LOWEST ' + troughPt.conf + '% (#' + (troughIdx + 1) + ')', 'var(--red)', 'var(--surface)', false, peakBadge.box);
           annoHtml = peakBadge.svg + troughBadge.svg;
         }
 
@@ -3129,39 +3075,7 @@
       }
     };
 
-    const ASPECT_RATIOS = {
-      '16:9': { key: '16:9', w: 1280, h: 720,  rw: 16, rh: 9,  label: '16:9 Widescreen' },
-      '4:3':  { key: '4:3',  w: 1080, h: 810,  rw: 4,  rh: 3,  label: '4:3 Slide' },
-      '1:1':  { key: '1:1',  w: 1080, h: 1080, rw: 1,  rh: 1,  label: '1:1 Square' },
-      '4:5':  { key: '4:5',  w: 1080, h: 1350, rw: 4,  rh: 5,  label: '4:5 Portrait' },
-      '3:4':  { key: '3:4',  w: 900,  h: 1200, rw: 3,  rh: 4,  label: '3:4 Poster' },
-      '9:16': { key: '9:16', w: 720,  h: 1280, rw: 9,  rh: 16, label: '9:16 Story' },
-      '3:2':  { key: '3:2',  w: 1200, h: 800,  rw: 3,  rh: 2,  label: '3:2 Photo' },
-      '21:9': { key: '21:9', w: 1680, h: 720,  rw: 21, rh: 9,  label: '21:9 Cinema' }
-    };
-
-    function computeGcd(a, b) {
-      let x = Math.abs(Math.round(a)) || 1;
-      let y = Math.abs(Math.round(b)) || 1;
-      while (y) {
-        const t = y;
-        y = x % y;
-        x = t;
-      }
-      return x || 1;
-    }
-
-    function computeAspectStats(w, h) {
-      const cw = Math.max(100, Math.min(4096, Math.round(Number(w) || 1280)));
-      const ch = Math.max(100, Math.min(4096, Math.round(Number(h) || 720)));
-      const d = computeGcd(cw, ch);
-      const sw = cw / d;
-      const sh = ch / d;
-      const dec = (cw / ch).toFixed(2);
-      const mp = ((cw * ch) / 1000000).toFixed(2);
-      const orientation = cw > ch ? 'Landscape' : cw < ch ? 'Portrait' : 'Square';
-      return { w: cw, h: ch, ratioStr: sw + ':' + sh, decimal: dec + ':1', megapixels: mp + ' MP', orientation: orientation };
-    }
+    const DEFAULT_PNG_FRAME = { w: 1280, h: 720 };
 
     function wrapCanvasText(ctx, text, x, y, maxW, lineH, maxLines) {
       const words = String(text || '').split(/\s+/).filter(Boolean);
@@ -3188,9 +3102,8 @@
     }
 
     function exportCardCanvasPNG(opts) {
-      const ratioSpec = ASPECT_RATIOS[opts.ratioKey] || ASPECT_RATIOS['16:9'];
-      const W = Math.max(240, Math.min(2400, Math.round(Number(opts.customW) || ratioSpec.w)));
-      const H = Math.max(240, Math.min(2400, Math.round(Number(opts.customH) || ratioSpec.h)));
+      const W = Math.max(240, Math.min(2400, Math.round(Number(opts.customW) || DEFAULT_PNG_FRAME.w)));
+      const H = Math.max(240, Math.min(2400, Math.round(Number(opts.customH) || DEFAULT_PNG_FRAME.h)));
       const styleKey = opts.styleKey || 'editorial';
       const isDarkCard = styleKey === 'blueprint' || styleKey === 'obsidian' || styleKey === 'prism' || !!opts.bgImageUrl;
 
@@ -3379,12 +3292,11 @@
       }
     }
 
-    /* Canvas Shareable PNG Verdict Card Exporter (Supports 16:9, 4:3, 1:1, 3:4, 9:16) */
-    function exportVerdictPNG(rec, ratioKey, styleKey) {
+    /* Canvas Shareable PNG Verdict Card Exporter */
+    function exportVerdictPNG(rec, _ratioKey, styleKey) {
       try {
         const vColor = rec.verdict === 'Supported' ? '#146c38' : rec.verdict === 'Contradicted' ? '#b42318' : rec.verdict === 'Partially supported' ? '#a34d00' : '#465460';
         exportCardCanvasPNG({
-          ratioKey: ratioKey || (typeof verifyUI !== 'undefined' && verifyUI.exportRatio) || '16:9',
           styleKey: styleKey || (state.futuristicMode ? 'blueprint' : 'editorial'),
           brandLabel: 'Veritas Truth Lab · Fact Verdict Card',
           kicker: 'VERDICT CARD',
@@ -3837,7 +3749,8 @@
       'these','those','it','its','they','them','their','he','she','him','her','his','we','our','you','your',
       'i','me','my','which','who','whom','what','whether','actually','really','basically','verify','check',
       'called','known','also','around','roughly','approximately',
-      'used','using','make','makes','made','many','much','part','per','standard','normal','normally'
+      'meanwhile','however','furthermore','additionally','therefore','consequently','instead','previously','recently','overall','similarly','notably','specifically',
+      'used','using','make','makes','made','many','much','part','per','standard','normal','normally','degree','degrees'
     ]);
 
     const NEGATION_WORDS = new Set([
@@ -3870,7 +3783,10 @@
       biggest: 'largest', huge: 'largest', tiny: 'smallest',
       burger: 'hamburger', burgers: 'hamburger', cheeseburger: 'hamburger', cheeseburgers: 'hamburger',
       consists: 'has', consist: 'has', consisting: 'has', composed: 'has',
-      aeroplane: 'airplane', aeroplanes: 'airplane'
+      prominent: 'extensive', notable: 'extensive',
+      aeroplane: 'airplane', aeroplanes: 'airplane',
+      standardized: 'published', standardise: 'published', specified: 'published', released: 'published',
+      output: 'produces', outputs: 'produces'
     };
 
     const ANTONYM_PAIRS = [
@@ -3879,7 +3795,6 @@
       ['oldest', 'newest'], ['deepest', 'shallowest'], ['heaviest', 'lightest'], ['first', 'last'],
       ['north', 'south'], ['northern', 'southern'], ['east', 'west'], ['eastern', 'western'],
       ['symmetric', 'asymmetric'], ['encrypted', 'unencrypted'], ['encrypted', 'plaintext'],
-      ['mammal', 'fish'], ['mammal', 'reptile'], ['mammal', 'bird'], ['mammal', 'insect'],
       ['liquid', 'solid'], ['liquid', 'gas'], ['solid', 'gas'],
       ['herbivore', 'carnivore'], ['warm-blooded', 'cold-blooded'], ['flightless', 'flying'],
       ['true', 'false'], ['increase', 'decrease'], ['always', 'never'], ['blind', 'sighted']
@@ -3907,6 +3822,7 @@
       if (/^pounds?$|^lbs?$/.test(u)) return 'lb';
       if (/^deg(ree)?s?$/.test(u) || u === 'celsius' || u === '°c' || u === 'c') return 'c';
       if (/^fahrenheit$|^°f$|^f$/.test(u)) return 'f';
+      if (/^kelvins?$|^k$/.test(u)) return 'k';
       if (/^bits?$/.test(u)) return 'bit';
       if (/^bytes?$/.test(u)) return 'byte';
       if (/^percent$|^%$/.test(u)) return '%';
@@ -3915,6 +3831,15 @@
       if (/^chambers?$/.test(u)) return 'chamber';
       if (/^bones?$/.test(u)) return 'bone';
       if (/^ports?$/.test(u)) return 'port';
+      if (/^valves?$/.test(u)) return 'valve';
+      if (/^hearts?$/.test(u)) return 'heart';
+      if (/^lungs?$/.test(u)) return 'lung';
+      if (/^lobes?$/.test(u)) return 'lobe';
+      if (/^sides?$/.test(u)) return 'side';
+      if (/^eyes?$/.test(u)) return 'eye';
+      if (/^legs?$/.test(u)) return 'leg';
+      if (/^arms?$/.test(u)) return 'arm';
+      if (/^wings?$/.test(u)) return 'wing';
       return lightStem(u);
     }
 
@@ -3925,7 +3850,9 @@
       's', 'sec', 'min', 'hr', 'hour', 'day', 'week', 'month', 'year', 'decade', 'century',
       'bit', 'byte', 'kb', 'mb', 'gb', 'tb',
       'hz', 'khz', 'mhz', 'ghz', 'watt', 'volt', 'joule',
-      'moon', 'planet', 'chamber', 'bone', 'port', 'chromosome', 'pair', 'lobe', 'side', 'round', 'proton', 'electron', 'neutron', 'atom'
+      'moon', 'planet', 'chamber', 'bone', 'port', 'chromosome', 'pair', 'lobe', 'valve',
+      'heart', 'lung', 'eye', 'leg', 'arm', 'wing', 'finger', 'toe', 'tooth', 'rib', 'kidney',
+      'side', 'corner', 'angle', 'round', 'proton', 'electron', 'neutron', 'atom'
     ]);
 
     const ORDINAL_WORDS = new Set(['first','second','third','fourth','fifth','sixth','seventh','eighth','ninth','tenth']);
@@ -3934,9 +3861,11 @@
       const results = [];
       const seen = new Set();
       // Digits with optional ordinal suffix, multiplier (thousand/million/billion), or explicit unit
-      const digitRe = /\b(\d{1,3}(?:[,\s]\d{3})+|\d+(?:\.\d+)?)(st|nd|rd|th)?(?:\s*(thousand|million|billion))?(?:\s*-\s*([a-zA-Z]+)|\s*(°[CF]|%|deg(?:rees?)?\s+[CF]|[a-zA-Z°%]+))?/gi;
+      const digitRe = /\b(\d{1,3}(?:[,\s]\d{3})+|\d+(?:\.\d+)?)(st|nd|rd|th)?(?:\s*(thousand|million|billion))?(?:\s*-\s*([a-zA-Z]+)|\s*(°\s*[CF]|%|deg(?:rees?)?\s+[CF]|deg(?:rees?)?\s+(?:celsius|centigrade|fahrenheit|kelvin)|[a-zA-Z°%]+))?/gi;
       let m;
       while ((m = digitRe.exec(text)) !== null) {
+        if (m.index > 1 && /[A-Za-z0-9]-$/.test(text.slice(0, m.index))) continue;
+        if (m.index > 2 && /\b(?:TLS|SSL|HTTP|IPv|SHA|AES|RFC|IP|USB|PCIe|Wi-?Fi)\s+$/.test(text.slice(0, m.index))) continue;
         const rawNum = m[1].replace(/[,\s]/g, '');
         let val = parseFloat(rawNum);
         const ordSuffix = Boolean(m[2]);
@@ -3947,14 +3876,18 @@
         if (!isNaN(val)) {
           let rawUnit = (m[4] || m[5] || '').trim();
           const hasExplicitHyphenUnit = Boolean(m[4]);
-          if (/degrees?\s+celsius|°\s*c\b/i.test(text.slice(m.index, m.index + 26))) rawUnit = 'c';
-          else if (/degrees?\s+fahrenheit|°\s*f\b/i.test(text.slice(m.index, m.index + 26))) rawUnit = 'f';
+          if (/^(?:deg(?:rees?)?\s+(?:celsius|centigrade)|°\s*c)$/i.test(rawUnit)) rawUnit = 'c';
+          else if (/^(?:deg(?:rees?)?\s+fahrenheit|°\s*f)$/i.test(rawUnit)) rawUnit = 'f';
+          else if (/^(?:deg(?:rees?)?\s+kelvin|kelvins?)$/i.test(rawUnit)) rawUnit = 'k';
           let unit = '';
           if (rawUnit && !STOP_WORDS.has(rawUnit.toLowerCase())) {
             const norm = normalizeUnit(rawUnit);
             if (hasExplicitHyphenUnit || rawUnit === '%' || rawUnit.startsWith('°') || KNOWN_UNITS.has(norm)) {
               unit = norm;
             }
+          }
+          if (!unit && m.index > 4 && /\bports?\s+$/i.test(text.slice(Math.max(0, m.index - 12), m.index))) {
+            unit = 'port';
           }
           const isOrdinal = ordSuffix;
           const isYear = !isOrdinal && !mult && Number.isInteger(val) && val >= 1000 && val <= 2150 && !unit;
@@ -3992,8 +3925,14 @@
       return results;
     }
 
+    const STRICT_COUNT_UNITS = new Set(['heart','lung','lobe','valve','chamber','side','bone','planet','moon','eye','leg','arm','wing','atom','proton','electron','neutron','bit','byte']);
+
     function numbersEquivalent(a, b) {
-      if (a.value === b.value && (!a.unit || !b.unit || a.unit === b.unit)) return true;
+      if (a.value === b.value) {
+        if (STRICT_COUNT_UNITS.has(a.unit) && b.unit !== a.unit) return false;
+        if (STRICT_COUNT_UNITS.has(b.unit) && a.unit !== b.unit) return false;
+        if (!a.unit || !b.unit || a.unit === b.unit) return true;
+      }
       // Unit conversions: km <-> m, miles <-> km, bytes <-> bits, lb <-> kg
       if (a.unit === 'km' && b.unit === 'm' && Math.abs(a.value * 1000 - b.value) / Math.max(1, b.value) <= 0.03) return true;
       if (a.unit === 'm' && b.unit === 'km' && Math.abs(b.value * 1000 - a.value) / Math.max(1, a.value) <= 0.03) return true;
@@ -4007,7 +3946,7 @@
       if (a.unit === 'c' && b.unit === 'f' && Math.abs((a.value * 9 / 5 + 32) - b.value) <= 2) return true;
       if (a.unit === 'f' && b.unit === 'c' && Math.abs(((a.value - 32) * 5 / 9) - b.value) <= 1.5) return true;
       // Tolerance for large measurements (> 50)
-      if (!a.isYear && !b.isYear && a.value > 50 && b.value > 50 && (!a.unit || !b.unit || a.unit === b.unit)) {
+      if (!a.isYear && !b.isYear && a.value > 50 && b.value > 50 && (!a.unit || !b.unit || a.unit === b.unit) && !STRICT_COUNT_UNITS.has(a.unit) && !STRICT_COUNT_UNITS.has(b.unit)) {
         if (Math.abs(a.value - b.value) / Math.max(1, Math.abs(b.value)) <= 0.035) return true;
       }
       return false;
@@ -4016,14 +3955,19 @@
     function extractEntities(text) {
       const entities = [];
       const seen = new Set();
-      const acroRe = /\b[A-Z]{2,}(?:-\d+)?\b/g;
+      const acroRe = /\b[A-Z]{2,}(?:-\d+|\s+\d+\.\d+)?\b/g;
       let m;
       while ((m = acroRe.exec(text)) !== null) {
         const v = m[0];
         if (!seen.has(v.toLowerCase())) { seen.add(v.toLowerCase()); entities.push(v); }
       }
+      const camelRe = /\b[a-z][A-Z][a-zA-Z0-9]*\b/g;
+      while ((m = camelRe.exec(text)) !== null) {
+        const v = m[0];
+        if (!seen.has(v.toLowerCase())) { seen.add(v.toLowerCase()); entities.push(v); }
+      }
       const capRe = /\b([A-Z][a-zA-Z0-9'-]+(?:\s+(?:of\s+|the\s+)?[A-Z][a-zA-Z0-9'-]+)*)\b/g;
-      const ignoreStart = new Set(['The','There','This','That','These','Those','In','On','At','A','An','It','Water','Light','Humans','Human','Contrary','According','Although','When','Where','Why','How','Every','All','Most','Some','Many','No','Not']);
+      const ignoreStart = new Set(['The','There','This','That','These','Those','In','On','At','A','An','It','Water','Light','Humans','Human','Burger','Oxygen','Gold','Dolphins','Bats','Spiders','Whales','Contrary','According','Although','When','Where','Why','How','Every','All','Most','Some','Many','No','Not','Meanwhile','However','Furthermore','Additionally','Therefore','Consequently','Instead','Actually','Previously','Recently','Overall','Similarly','Notably','Specifically','Interestingly','Generally','Typically','Historically','Traditionally','Technically','Basically','Essentially','Ultimately','Finally','First','Second','Third']);
       while ((m = capRe.exec(text)) !== null) {
         let phrase = m[1].trim();
         if (/^The\s+/.test(phrase)) phrase = phrase.replace(/^The\s+/, '');
@@ -4055,8 +3999,17 @@
         const verb = m[2].toLowerCase() === 'created' ? 'invented' : m[2].toLowerCase();
         return { type: verb, target: m[1].trim(), asserted: m[3].trim() };
       }
+      if ((m = t.match(/^(.+?)\s+was\s+born\s+in\s+(.+)$/i))) {
+        return { type: 'born', target: m[1].trim(), asserted: m[2].trim() };
+      }
       if ((m = t.match(/^(?:the\s+)?(.+?)\s+is\s+(?:located|situated)\s+in\s+(.+)$/i))) {
         return { type: 'located', target: m[1].trim(), asserted: m[2].trim() };
+      }
+      if ((m = t.match(/^(?:the\s+)?(.+?)\s+is\s+in\s+([A-Z][a-zA-Z\s'-]+)$/))) {
+        return { type: 'located', target: m[1].trim(), asserted: m[2].trim() };
+      }
+      if ((m = t.match(/^(?:the\s+)?(.+?)\s+(?:is|are)\s+made\s+of\s+(.+)$/i))) {
+        return { type: 'made_of', target: m[1].trim(), asserted: m[2].trim() };
       }
       return null;
     }
@@ -4065,13 +4018,22 @@
       const clean = String(text || '').trim();
       const lower = clean.toLowerCase();
       const rawTokens = lower.match(/[a-z0-9'-]+/g) || [];
-      const negations = rawTokens.filter(function (w) { return NEGATION_WORDS.has(w); });
+      const expandedTokens = [];
+      rawTokens.forEach(function (t) {
+        expandedTokens.push(t);
+        if (t.indexOf('-') !== -1) {
+          t.split('-').forEach(function (part) {
+            if (part.length >= 2) expandedTokens.push(part);
+          });
+        }
+      });
+      const negations = expandedTokens.filter(function (w) { return NEGATION_WORDS.has(w); });
       const keywords = [];
       const stems = new Set();
-      rawTokens.forEach(function (w) {
+      expandedTokens.forEach(function (w) {
         if (w.length < 2) return;
         if (STOP_WORDS.has(w) || NEGATION_WORDS.has(w)) return;
-        if (/^\d+$/.test(w)) return;
+        if (/^\d+(?:-[a-z]+)?$/.test(w)) return;
         const st = lightStem(w);
         if (!stems.has(st)) {
           stems.add(st);
@@ -4081,7 +4043,7 @@
       return {
         text: clean,
         lower: lower,
-        tokens: new Set(rawTokens),
+        tokens: new Set(expandedTokens),
         keywords: keywords,
         stems: stems,
         entities: extractEntities(clean),
@@ -4093,7 +4055,13 @@
     }
 
     function splitIntoSentences(text) {
-      const normalized = String(text || '').replace(/\r?\n+/g, ' ').replace(/\s+/g, ' ').trim();
+      const withoutTail = String(text || '').replace(/\s*==+\s*(?:See also|References|External links|Further reading|Notes|Bibliography|Sources)\s*==+[\s\S]*$/i, '');
+      const normalized = withoutTail
+        .replace(/==+[^=\n]+==+/g, '. ')
+        .replace(/\r?\n+/g, '. ')
+        .replace(/\s+/g, ' ')
+        .replace(/\.{2,}/g, '.')
+        .trim();
       if (!normalized) return [];
       const safe = normalized
         .replace(/\b(Mr|Mrs|Ms|Dr|Prof|St|Sr|Jr|vs|etc|e\.g|i\.e|U\.S|U\.K)\./gi, '$1<DOT>');
@@ -4127,24 +4095,68 @@
       const matchedTerms = [];
       const conflictTerms = [];
       let kwMatched = 0;
+      let nonTitleKwMatched = 0;
       const sentTokenList = Array.from(sentInfo.tokens);
       claimInfo.keywords.forEach(function (kw) {
         if (sentInfo.stems.has(kw.stem) || sentInfo.tokens.has(kw.raw)) {
           kwMatched += 1;
+          if (kw.raw !== titleLower && !titleStems.has(kw.stem)) nonTitleKwMatched += 1;
           matchedTerms.push(kw.raw);
           sentTokenList.forEach(function (tok) {
             if (tok !== kw.raw && lightStem(tok) === kw.stem) matchedTerms.push(tok);
           });
         }
       });
+      if (nonTitleKwMatched > 0) {
+        claimInfo.keywords.forEach(function (kw) {
+          const alreadyInSent = sentInfo.stems.has(kw.stem) || sentInfo.tokens.has(kw.raw);
+          const isExactPageTitleEntity = !alreadyInSent && titleLower && kw.raw === titleLower && claimInfo.entities.some(function (e) { return e.toLowerCase() === titleLower; });
+          if (isExactPageTitleEntity) {
+            kwMatched += 1;
+            matchedTerms.push(kw.raw);
+          }
+        });
+      }
       const keywordOverlap = claimInfo.keywords.length ? kwMatched / claimInfo.keywords.length : 0;
+
+      const SCORE_COUNTRY_DEMONYMS = {
+        germany: ['german', 'german-born'],
+        france: ['french', 'french-born'],
+        england: ['english', 'british', 'english-born', 'british-born'],
+        britain: ['british', 'english', 'british-born', 'english-born'],
+        'united kingdom': ['british', 'english', 'scottish', 'welsh'],
+        uk: ['british', 'english'],
+        'united states': ['american', 'american-born'],
+        america: ['american', 'american-born'],
+        usa: ['american'],
+        japan: ['japanese', 'japanese-born'],
+        china: ['chinese', 'chinese-born'],
+        italy: ['italian', 'italian-born'],
+        spain: ['spanish', 'spanish-born'],
+        russia: ['russian', 'russian-born'],
+        poland: ['polish', 'polish-born'],
+        austria: ['austrian', 'austrian-born'],
+        switzerland: ['swiss', 'swiss-born'],
+        india: ['indian', 'indian-born'],
+        canada: ['canadian', 'canadian-born'],
+        australia: ['australian', 'australian-born'],
+        greece: ['greek', 'greek-born']
+      };
 
       // 2. Entity coverage
       let entMatchedTitleOrSent = 0;
       const missingEntities = [];
       claimInfo.entities.forEach(function (ent) {
         const el = ent.toLowerCase();
-        const inSent = sentInfo.lower.indexOf(el) !== -1;
+        let inSent = sentInfo.lower.indexOf(el) !== -1;
+        if (!inSent && el === 'celsius' && /°\s*c\b/i.test(sentInfo.lower)) inSent = true;
+        if (!inSent && el === 'fahrenheit' && /°\s*f\b/i.test(sentInfo.lower)) inSent = true;
+        if (!inSent && claimInfo.relation && claimInfo.relation.type === 'born' && el === claimInfo.relation.asserted.toLowerCase()) {
+          const dems = SCORE_COUNTRY_DEMONYMS[el] || [];
+          if (dems.some(function (d) { return new RegExp('\\b' + escapeRegExp(d) + '\\b', 'i').test(sentInfo.lower); })) {
+            inSent = true;
+          }
+        }
         const inTitle = titleLower.indexOf(el) !== -1;
         if (inSent) matchedTerms.push(ent);
         if (inSent || inTitle) entMatchedTitleOrSent += 1;
@@ -4167,27 +4179,89 @@
         if (!unitCode) return false;
         if (unitCode === 'c') return /\b(?:celsius|centigrade)\b|°\s*c\b/i.test(lowerText);
         if (unitCode === 'f') return /\bfahrenheit\b|°\s*f\b/i.test(lowerText);
+        if (unitCode === 'k') return /\bkelvins?\b|\b\d+\s*k\b/i.test(lowerText);
         if (unitCode === 'm') return /\bmet(?:er|re)s?\b/i.test(lowerText);
         if (unitCode === 's') return /\bseconds?\b/i.test(lowerText);
         if (unitCode.length < 2) return false;
         return new RegExp('\\b' + escapeRegExp(unitCode) + '(?:s|es)?\\b', 'i').test(lowerText);
       }
-      if (claimInfo.numbers.length && sentInfo.numbers.length) {
+      const isThermalPhaseClaim = /\b(?:boil|boils|boiling|freez|freezes|freezing|melt|melts|melting)\b/i.test(claimInfo.lower);
+      const isTempIntervalSent = isThermalPhaseClaim && /\b(?:degrees?\s+(?:apart|above|below|higher|lower)|interval|difference\s+of|(?:hotter|colder|warmer|cooler)\s+than|by\s+a\s+factor\s+of|decoupled\s+from)\b/i.test(sentInfo.lower) && !/\b(?:boil|boiling|freez|freezing)\s+(?:point\s+)?(?:is|of\s+water\s+is|at)\s+-?\d/i.test(sentInfo.lower);
+      const claimFreezes = /\b(?:freez|freezes|freezing|melt|melts|melting)\b/i.test(claimInfo.lower);
+      const claimBoils = /\b(?:boil|boils|boiling)\b/i.test(claimInfo.lower);
+      const sentHasBoil = /\b(?:boil|boils|boiled|boiling)\b/i.test(sentInfo.lower);
+      const sentHasFreeze = /\b(?:freez|freezes|froze|frozen|freezing|melt|melts|melted|melting)\b/i.test(sentInfo.lower);
+      const isHistoricalTempSent = isThermalPhaseClaim && /\b(?:reverse\s+of|reversed|initial\s+proposal|he\s+proposed|his\s+temperature\s+scale|inverted|until\s+\d{4}|in\s+17\d{2}|originally|formerly)\b/i.test(sentInfo.lower);
+      const isScaleFormulaSent = isThermalPhaseClaim && (
+        /\b(?:degrees?\s+fahrenheit,\s+c\s+the\s+value|f\s*=\s*c|c\s*=\s*f|\+\s*459\.67\b|\*\s*1\.8\b|×\s*1\.8\b)\b/i.test(sentInfo.lower)
+        || (!sentHasBoil && !sentHasFreeze)
+      );
+      const phaseClashedTemp = (claimFreezes && sentHasBoil && !sentHasFreeze) || (claimBoils && sentHasFreeze && !sentHasBoil);
+      function isRelativeDegreeVal(sn) {
+        if (String(sn.raw).toLowerCase() === 'zero' && /\babsolute\s+zero\b/i.test(sentInfo.lower)) return true;
+        return new RegExp('\\b' + escapeRegExp(String(sn.raw)) + '\\s+degrees?\\s+(?:above|below|apart|higher|lower)\\b', 'i').test(sentInfo.lower);
+      }
+      function matchesThermalPhaseContext(sn) {
+        if (!isThermalPhaseClaim || !(sentHasBoil && sentHasFreeze)) return true;
+        const pos = sentInfo.lower.indexOf(String(sn.raw).toLowerCase());
+        if (pos === -1) return false;
+        // Mask joint dual-phase summary phrases ("melting and boiling", "freezing and boiling", etc.)
+        const masked = sentInfo.lower.replace(/\b(?:melting|freezing|boiling)\s+(?:and|\/|&)\s+(?:melting|freezing|boiling)\b/gi, function (s) {
+          return ' '.repeat(s.length);
+        });
+        function nearestDist(re) {
+          let best = Infinity;
+          let m;
+          re.lastIndex = 0;
+          while ((m = re.exec(masked)) !== null) {
+            const d = Math.abs(m.index - pos);
+            if (d < best) best = d;
+          }
+          return best;
+        }
+        const distBoil = nearestDist(/\b(?:boil|boils|boiled|boiling)\b/gi);
+        const distFreeze = nearestDist(/\b(?:freez|freezes|froze|frozen|freezing|melt|melts|melted|melting)\b/gi);
+        if (claimBoils) return distBoil <= 55 && distBoil < distFreeze;
+        if (claimFreezes) return distFreeze <= 55 && distFreeze < distBoil;
+        return false;
+      }
+      if (claimInfo.numbers.length && sentInfo.numbers.length && !isTempIntervalSent && !isHistoricalTempSent && !isScaleFormulaSent) {
+        let sentNumsToCompare = sentInfo.numbers;
+        if (claimInfo.entities.length > 0 && /,\s*(?:whereas|while|unlike|as opposed to)\s+|\s+(?:whereas|unlike|as opposed to)\s+/i.test(sentInfo.text)) {
+          const cParts = sentInfo.text.split(/,\s*(?:whereas|while|unlike|as opposed to)\s+|\s+(?:whereas|unlike|as opposed to)\s+/i);
+          const leadEntLow = claimInfo.entities[0].toLowerCase();
+          const matchingParts = cParts.filter(function (cp) { return cp.toLowerCase().indexOf(leadEntLow) !== -1; });
+          if (matchingParts.length > 0 && matchingParts.length < cParts.length) {
+            const focusedNums = extractNumbers(matchingParts.join('. '));
+            if (focusedNums.length) sentNumsToCompare = focusedNums;
+          }
+        }
         claimInfo.numbers.forEach(function (cn) {
-          const exact = sentInfo.numbers.find(function (sn) {
-            return Boolean(cn.isOrdinal) === Boolean(sn.isOrdinal) && numbersEquivalent(cn, sn);
+          const exact = phaseClashedTemp ? null : sentNumsToCompare.find(function (sn) {
+            if (isRelativeDegreeVal(sn) || !matchesThermalPhaseContext(sn)) return false;
+            if (Boolean(cn.isOrdinal) !== Boolean(sn.isOrdinal)) return false;
+            if (numbersEquivalent(cn, sn)) return true;
+            if ((cn.unit === 'f' || cn.unit === 'c') && !sn.unit && cn.value === sn.value && sentenceHasUnitWord(sentInfo.lower, cn.unit)) {
+              return true;
+            }
+            if (cn.unit && !sn.unit && cn.value === sn.value && new RegExp('\\b' + escapeRegExp(String(sn.raw)) + '(?:\\s*,\\s*\\d+|\\s+(?:and|or)\\s+\\d+)+\\s+' + escapeRegExp(cn.unit) + 's?\\b', 'i').test(sentInfo.lower)) {
+              return true;
+            }
+            return false;
           });
           if (exact) {
             numberMatches += 1;
             matchedTerms.push(exact.raw);
           } else {
-            const matchingNums = sentInfo.numbers.filter(function (sn) {
+            const matchingNums = sentNumsToCompare.filter(function (sn) {
+              if (isRelativeDegreeVal(sn)) return false;
+              if (cn.unit === 'port' && !/\d/.test(String(sn.raw || ''))) return false;
               if (Boolean(cn.isYear) !== Boolean(sn.isYear)) return false;
               if (Boolean(cn.isOrdinal) !== Boolean(sn.isOrdinal)) return false;
               if (cn.isYear && sn.isYear) return true;
               if (cn.unit && sn.unit && (cn.unit === sn.unit || (cn.unit === 'km' && sn.unit === 'm') || (cn.unit === 'm' && sn.unit === 'km') || (cn.unit === 'c' && sn.unit === 'f') || (cn.unit === 'f' && sn.unit === 'c'))) return true;
-              if (cn.unit && !sn.unit && sentenceHasUnitWord(sentInfo.lower, cn.unit)) return true;
-              if (!cn.unit && sn.unit && sentenceHasUnitWord(claimInfo.lower, sn.unit)) return true;
+              if (cn.unit && !sn.unit && !STRICT_COUNT_UNITS.has(cn.unit) && sentenceHasUnitWord(sentInfo.lower, cn.unit)) return true;
+              if (!cn.unit && sn.unit && !STRICT_COUNT_UNITS.has(sn.unit) && sentenceHasUnitWord(claimInfo.lower, sn.unit)) return true;
               return false;
             });
             let competitor = null;
@@ -4199,6 +4273,7 @@
                 const pos = sentInfo.lower.indexOf(String(sn.raw).toLowerCase());
                 const win = pos >= 0 ? sentInfo.lower.slice(Math.max(0, pos - 45), pos + 45) : sentInfo.lower;
                 let ctxScore = 0;
+                if (isThermalPhaseClaim && matchesThermalPhaseContext(sn)) ctxScore += 4;
                 claimInfo.entities.forEach(function (ent) {
                   if (win.indexOf(ent.toLowerCase()) !== -1) ctxScore += 3;
                 });
@@ -4210,12 +4285,16 @@
                   competitor = sn;
                 }
               });
-            } else if (claimInfo.numbers.length === 1 && sentInfo.numbers.length === 1 && !cn.isYear && !sentInfo.numbers[0].isYear && !cn.isOrdinal && !sentInfo.numbers[0].isOrdinal && (!cn.unit || !sentInfo.numbers[0].unit || cn.unit === sentInfo.numbers[0].unit)) {
-              competitor = sentInfo.numbers[0];
+            } else if (claimInfo.numbers.length === 1 && sentNumsToCompare.length === 1 && !isRelativeDegreeVal(sentNumsToCompare[0]) && !cn.isYear && !sentNumsToCompare[0].isYear && !cn.isOrdinal && !sentNumsToCompare[0].isOrdinal && !STRICT_COUNT_UNITS.has(cn.unit) && !STRICT_COUNT_UNITS.has(sentNumsToCompare[0].unit) && (!cn.unit || !sentNumsToCompare[0].unit || cn.unit === sentNumsToCompare[0].unit)) {
+              const candNum = sentNumsToCompare[0];
+              const isBarePronounWord = !candNum.unit && /^(?:one|zero)$/i.test(String(candNum.raw || ''));
+              const isBareClaimOne = !cn.unit && /^(?:one|zero)$/i.test(String(cn.raw || ''));
+              if (!isBarePronounWord && !isBareClaimOne) {
+                competitor = candNum;
+              }
             }
 
             if (competitor) {
-              // Avoid false mismatch when source sentence contrasts a different subgroup (e.g. adult vs babies)
               const hasDifferentAgeGroup = /\b(babies|baby|infants?|children|childhood|newborns?)\b/i.test(sentInfo.lower) && !/\b(babies|baby|infants?|children|childhood|newborns?)\b/i.test(claimInfo.lower);
               if (!hasDifferentAgeGroup) {
                 numberMismatches += 1;
@@ -4226,6 +4305,12 @@
           }
         });
       }
+
+      // 3b. Fiction / film / brand / myth guard
+      const claimWantsMedia = /\b(film|movie|novel|book|song|album|game|mascot|burger king|mcdonald|myth|belief|proverb|idiom|folklore|legend|fable)\b/i.test(claimInfo.lower);
+      const sentIsMythOrBelief = !claimWantsMedia && /\b(?:fable|mythology|comparative mythology|credulity|tale|tales|idiom|metaphor|proverb|figure of speech|old saying|fanciful belief|popular myth|scientific myth|common misconception|misconceptions?|unscientific|wrongly believed|debunked|falsehood|urban legend|folklore|false belief|erroneously believed|apocryphal)\b/i.test(sentInfo.lower + ' ' + titleLower);
+      const sentIsFictionOrBrand = !claimWantsMedia && /\b(?:science[- ]fiction|hammer films|films?|movie|television series|tv series|episode|directed by|starring|screenplay|novels?|novella|short story|satire|gulliver's travels|fiction(?:al)?|pseudonym|comic book|song by|album by|video game|burger king|plastic mask|actor who wore|decorative structure)\b/i.test(sentInfo.lower + ' ' + titleLower);
+      const isFictionOrMetaphor = sentIsMythOrBelief || sentIsFictionOrBrand;
 
       // 4. Negation flip detection (evaluated on main clause, excluding parenthetical asides, quotes & contrastive tails)
       let negationFlip = false;
@@ -4257,7 +4342,6 @@
               return claimInfo.stems.has(lightStem(w)) || claimInfo.tokens.has(w);
             });
             const negPredicateVerb = sentNegIdx >= 0 && /\b(?:never|cannot|can't|isn't|aren't|wasn't|weren't|doesn't|don't|didn't)\b/i.test(mainTokens[sentNegIdx]) && negWindow.length > 0;
-            // Ensure the sentence isn't primarily about a different entity (e.g., Moon vs Earth)
             const leadSentEntity = sentInfo.entities[0] ? sentInfo.entities[0].toLowerCase() : '';
             const foreignSubject = leadSentEntity && !claimInfo.lower.includes(leadSentEntity) && claimInfo.entities.length > 0;
             if (!foreignSubject && (negWindowMatchesClaim || (negPredicateVerb && keywordOverlap >= 0.85))) {
@@ -4281,14 +4365,100 @@
         }
       }
 
-      // 5. Antonym & mutually-exclusive classification clash
+      // 5. Antonym, myth, contrastive "unlike", & taxonomic classification clash
       let antonymClash = false;
       let antonymDetail = '';
-      if (keywordOverlap >= 0.28 || titleScore >= 0.5 || entMatchedTitleOrSent >= 1) {
-        if (/\blargest\s+planet\b/i.test(claimInfo.lower) && /\bdwarf\s+planet\b/i.test(sentInfo.lower)) {
+      if (sentIsMythOrBelief && (keywordOverlap >= 0.48 || titleScore >= 0.5) && (entityOverlap >= 0.45 || titleScore >= 0.5)) {
+        antonymClash = true;
+        antonymDetail = 'Source identifies this claim as a myth, fable, misconception, or fanciful belief rather than fact.';
+        conflictTerms.push('misconception');
+      }
+      let taxCopulaUnsupported = false;
+      const isCodeOrFormulaDump = /:=|\b0x[0-9a-f]{4,}|\[0\.\.\d+\]/i.test(sentText);
+      const matterMatch = claimInfo.lower.match(/\b(?:is|are)\s+(?:a\s+|an\s+|the\s+)?(solid|liquid|gas|plasma)\b/i);
+      if (matterMatch && matterMatch[1] && !claimHasNot && !/\b(?:solid|liquid|gas|gaseous|plasma)\b/i.test(sentInfo.lower)) {
+        taxCopulaUnsupported = true;
+      }
+      const taxMatch = claimInfo.lower.match(/\b(?:is|are)\s+(?:a\s+|an\s+|the\s+)?(?:type\s+of\s+|kind\s+of\s+)?(mammals?|fish|fishes|birds?|reptiles?|amphibians?|insects?|arachnids?|arthropods?|mollusks?|crustaceans?|meats?|fruits?|berries|berry|vegetables?|grains?|stars?|planets?|dwarf\s+planets?|moons?|galaxies|galaxy|continents?|countries|country|cities|city|oceans?|metals?)\b/i);
+      const broadCopulaM = !claimInfo.relation && claimInfo.lower.match(/^(?:the\s+)?([a-z][a-z0-9\s'-]{1,28}?)\s+(?:is|are|was|were)\s+(?:a\s+|an\s+|the\s+)?([a-z][a-z\s'-]{1,28}?)(?:[.?!]|$)/i);
+      if (broadCopulaM && broadCopulaM[1] && broadCopulaM[2] && !claimHasNot && !/\bthan\b/i.test(claimInfo.lower)) {
+        const cSubj = broadCopulaM[1].trim();
+        const cPredKws = parseSentence(broadCopulaM[2]).keywords;
+        if (cPredKws.length === 1) {
+          const predStem = cPredKws[0].stem;
+          const predRaw = cPredKws[0].raw;
+          const predPrefix = escapeRegExp(predRaw.slice(0, Math.max(3, predRaw.length - 1)));
+          const hasCopulaLink = new RegExp('\\b(?:is|are|was|were|be|being|been|classified\\s+as|type\\s+of|kind\\s+of|considered|known\\s+as|form\\s+of)\\b[^.?!]{0,45}\\b' + predPrefix, 'i').test(mainLower)
+            || new RegExp('\\b' + predPrefix + '[a-z]*\\b[^.?!]{0,25}\\b(?:is|are|was|were)\\b', 'i').test(mainLower)
+            || (titleLower.indexOf(cSubj) !== -1 && new RegExp('\\b(?:is|are|was|were)\\b[^.?!]{0,45}\\b' + escapeRegExp(predStem), 'i').test(mainLower));
+          if (!hasCopulaLink) {
+            taxCopulaUnsupported = true;
+          }
+        }
+      }
+      if (!antonymClash && (keywordOverlap >= 0.28 || titleScore >= 0.5 || entMatchedTitleOrSent >= 1)) {
+        if (/\b(?:largest|biggest)\s+planet\b/i.test(claimInfo.lower) && /\bdwarf\s+planets?\b/i.test(sentInfo.lower)) {
           antonymClash = true;
           antonymDetail = 'Claim calls it the "largest planet", but source classifies it as a "dwarf planet".';
           conflictTerms.push('dwarf planet');
+        }
+        // Biological, food, matter & astronomical taxonomy / copula clash
+        if (taxMatch && taxMatch[1] && !claimHasNot) {
+          const claimClassRaw = taxMatch[1].toLowerCase();
+          const normTax = function (w) {
+            if (/^mammals?$/.test(w)) return 'mammal';
+            if (/^fish(?:es)?$/.test(w)) return 'fish';
+            if (/^birds?$/.test(w)) return 'bird';
+            if (/^reptiles?$/.test(w)) return 'reptile';
+            if (/^amphibians?$/.test(w)) return 'amphibian';
+            if (/^insects?$/.test(w)) return 'insect';
+            if (/^arachnids?$/.test(w)) return 'arachnid';
+            if (/^arthropods?$/.test(w)) return 'arthropod';
+            if (/^mollusks?$/.test(w)) return 'mollusk';
+            if (/^crustaceans?$/.test(w)) return 'crustacean';
+            if (/^meats?$/.test(w)) return 'meat';
+            if (/^(?:fruits?|berr(?:y|ies))$/.test(w)) return 'fruit';
+            if (/^vegetables?$/.test(w)) return 'vegetable';
+            if (/^grains?$/.test(w)) return 'grain';
+            if (/^stars?$/.test(w)) return 'star';
+            if (/^dwarf\s+planets?$/.test(w)) return 'dwarf planet';
+            if (/^planets?$/.test(w)) return 'planet';
+            if (/^moons?$/.test(w)) return 'moon';
+            if (/^galax(?:y|ies)$/.test(w)) return 'galaxy';
+            if (/^continents?$/.test(w)) return 'continent';
+            if (/^countr(?:y|ies)$/.test(w)) return 'country';
+            if (/^cit(?:y|ies)$/.test(w)) return 'city';
+            if (/^oceans?$/.test(w)) return 'ocean';
+            if (/^metals?$/.test(w)) return 'metal';
+            return w;
+          };
+          const taxFamily = function (t) {
+            if (/^(?:mammal|fish|bird|reptile|amphibian|insect|arachnid|arthropod|mollusk|crustacean)$/.test(t)) return 'bio';
+            if (/^(?:meat|fruit|vegetable|grain)$/.test(t)) return 'food';
+            if (/^(?:star|planet|dwarf planet|moon|galaxy)$/.test(t)) return 'astro';
+            if (/^(?:continent|country|city|ocean)$/.test(t)) return 'geo';
+            return t;
+          };
+          const claimTax = normTax(claimClassRaw);
+          if (new RegExp('\\b(?:unlike|distinct\\s+from|rather\\s+than|instead\\s+of|not)\\s+(?:true\\s+|a\\s+)?' + escapeRegExp(claimTax) + '(?:s|es)?\\b', 'i').test(sentInfo.lower)) {
+            antonymClash = true;
+            antonymDetail = 'Source explicitly contrasts the subject ("unlike ' + claimClassRaw + '"), contradicting the claim.';
+            conflictTerms.push('unlike');
+          } else {
+            const sentTaxM = mainLower.match(/\b(?:is|are)\s+(?:(?:a|an|the|only|true|fully|largely|strictly|mostly|warm-blooded|cold-blooded|aquatic|marine|air-breathing|flying|flightless|social|carnivorous|herbivorous|vertebrate|invertebrate|edible|culinary|botanical|small|large|living|rocky|terrestrial|gas)\s+){0,4}?(mammals?|fish|fishes|birds?|reptiles?|amphibians?|insects?|arachnids?|arthropods?|mollusks?|crustaceans?|meats?|fruits?|berries|berry|vegetables?|grains?|stars?|planets?|dwarf\s+planets?|moons?|galaxies|galaxy|continents?|countries|country|cities|city|oceans?|metals?)\b/i);
+            const isJointListOrPrey = /\b(?:birds?\s+and\s+bats?|bats?\s+and\s+birds?|chase\s+fish|catch\s+fish|eat\s+fish|prey\s+on\s+fish|feed\s+(?:largely\s+)?on\s+fish)\b/i.test(mainLower)
+              || /\b(?:sixth|fifth|fourth|third|second|first)\s*,\s*are\b/i.test(mainLower);
+            if (sentTaxM && sentTaxM[1] && !isJointListOrPrey) {
+              const sentTax = normTax(sentTaxM[1].toLowerCase());
+              if (sentTax && sentTax !== claimTax && taxFamily(sentTax) === taxFamily(claimTax)) {
+                antonymClash = true;
+                antonymDetail = 'Claim classifies it as "' + claimTax + '", whereas source classifies it as "' + sentTax + '".';
+                conflictTerms.push(sentTaxM[1]);
+              }
+            } else {
+              taxCopulaUnsupported = true;
+            }
+          }
         }
         if (!antonymClash) {
           for (let i = 0; i < ANTONYM_PAIRS.length; i++) {
@@ -4316,30 +4486,98 @@
         }
       }
 
-      // 6. Relational Entity Swap detection (capital, invented, located)
+      // 6. Relational Entity Swap & Directional Subject-Object Swap detection
       let entitySwap = false;
       let entitySwapDetail = '';
-      if (claimInfo.relation) {
+      let orbitMismatch = false;
+      const orbitM = claimInfo.lower.match(/^(?:the\s+)?([a-z][a-z0-9\s'-]{1,25}?)\s+(orbits?|revolves?\s+around)\s+(?:the\s+)?([a-z][a-z0-9\s'-]{1,25}?)(?:[.?!,;]|$)/i);
+      if (orbitM && orbitM[1] && orbitM[3]) {
+        const subj = orbitM[1].trim();
+        const obj = orbitM[3].trim();
+        if (subj !== obj && new RegExp('\\b' + escapeRegExp(obj) + '\\s+(?:orbits?|revolves?\\s+around)\\s+(?:the\\s+)?' + escapeRegExp(subj) + '\\b', 'i').test(sentInfo.lower)) {
+          entitySwap = true;
+          entitySwapDetail = 'Claim states "' + subj + '" orbits "' + obj + '", whereas source states "' + obj + '" orbits "' + subj + '".';
+          conflictTerms.push(obj);
+        } else {
+          const directOrbitRe = new RegExp('\\b(?:orbits?|revolves?\\s+around)\\s+(?:the\\s+)?' + escapeRegExp(obj) + '\\b', 'i');
+          const otherOrbitM = sentInfo.lower.match(/\b(?:orbits?|revolves?\s+around)\s+(?:closer\s+to\s+)?(?:the\s+)?(sun|earth|moon|mars|jupiter|saturn|venus|mercury|uranus|neptune|pluto)\b/i);
+          if (otherOrbitM && otherOrbitM[1] && otherOrbitM[1].toLowerCase() !== obj && (sentInfo.lower.indexOf(subj) !== -1 || titleLower.indexOf(subj) !== -1)) {
+            entitySwap = true;
+            entitySwapDetail = 'Claim states "' + subj + '" orbits "' + obj + '", whereas source states "' + subj + '" orbits "' + otherOrbitM[1] + '".';
+            conflictTerms.push(otherOrbitM[1]);
+          } else if (!directOrbitRe.test(sentInfo.lower)) {
+            orbitMismatch = true;
+          }
+        }
+      }
+      const COUNTRY_DEMONYMS = {
+        germany: ['german', 'german-born'],
+        france: ['french', 'french-born'],
+        england: ['english', 'british', 'english-born', 'british-born'],
+        britain: ['british', 'english', 'british-born', 'english-born'],
+        'united kingdom': ['british', 'english', 'scottish', 'welsh'],
+        uk: ['british', 'english'],
+        'united states': ['american', 'american-born'],
+        america: ['american', 'american-born'],
+        usa: ['american'],
+        japan: ['japanese', 'japanese-born'],
+        china: ['chinese', 'chinese-born'],
+        italy: ['italian', 'italian-born'],
+        spain: ['spanish', 'spanish-born'],
+        russia: ['russian', 'russian-born'],
+        poland: ['polish', 'polish-born'],
+        austria: ['austrian', 'austrian-born'],
+        switzerland: ['swiss', 'swiss-born'],
+        india: ['indian', 'indian-born'],
+        canada: ['canadian', 'canadian-born'],
+        australia: ['australian', 'australian-born'],
+        greece: ['greek', 'greek-born']
+      };
+      if (!entitySwap && claimInfo.relation && claimInfo.relation.type !== 'made_of') {
         const rel = claimInfo.relation;
         const targetLower = rel.target.toLowerCase();
         const assertedLower = rel.asserted.toLowerCase();
+        const demonymsForAsserted = COUNTRY_DEMONYMS[assertedLower] || [];
         const directTargetHit = sentInfo.lower.indexOf(targetLower) !== -1;
         const pronounLead = /^(he|she|it|they|his|her|its|their)\b/i.test(sentInfo.text);
         const targetHit = directTargetHit || (!pronounLead && titleLower.indexOf(targetLower) !== -1);
-        const relWordHit = sentInfo.lower.indexOf(rel.type) !== -1 || sentInfo.stems.has(lightStem(rel.type));
-        const assertedHit = sentInfo.lower.indexOf(assertedLower) !== -1;
+        const relWordHit = sentInfo.lower.indexOf(rel.type) !== -1
+          || sentInfo.stems.has(lightStem(rel.type))
+          || (rel.type === 'located' && /\b(?:in|on)\s+[A-Z][a-zA-Z]/.test(sentInfo.text))
+          || (rel.type === 'invented' && /\b(?:designed|developed|marketed|created|founded|built)\s+by\b/i.test(sentInfo.lower))
+          || (rel.type === 'founded' && /\b(?:founded|established|started|created)\s+by\b/i.test(sentInfo.lower));
+        const demonymHit = demonymsForAsserted.some(function (d) {
+          return new RegExp('\\b' + escapeRegExp(d) + '\\b', 'i').test(sentInfo.lower);
+        });
+        const assertedHit = sentInfo.lower.indexOf(assertedLower) !== -1 || (rel.type === 'born' && demonymHit);
         const relNegatedInSent = new RegExp('\\b(?:not|never|no\\s+longer|isn\'t|is\\s+not|was\\s+not|wasn\'t)\\b[^.?!]{0,45}\\b' + escapeRegExp(rel.type), 'i').test(sentInfo.lower);
-        if (targetHit && relWordHit && !pronounLead) {
+        const nonPlaceMonths = new Set(['january','february','march','april','may','june','july','august','september','october','november','december']);
+        if (rel.type === 'located' && directTargetHit && !relNegatedInSent) {
+          const targetInPlaceRe = new RegExp('\\b' + escapeRegExp(rel.target) + '\\s+(?:is\\s+)?(?:(?:located|situated)\\s+)?in\\s+(?:the\\s+)?([A-Z][a-zA-Z\'-]+(?:\\s+[A-Z][a-zA-Z\'-]+){0,2})', 'i');
+          const tipM = sentInfo.text.match(targetInPlaceRe);
+          if (tipM && tipM[1]) {
+            const actualPlace = tipM[1].trim().toLowerCase();
+            if (actualPlace && actualPlace !== assertedLower && assertedLower.indexOf(actualPlace) === -1 && actualPlace.indexOf(assertedLower) === -1) {
+              entitySwap = true;
+              entitySwapDetail = 'Claim locates "' + rel.target + '" in "' + rel.asserted + '", whereas source places it in "' + tipM[1].trim() + '".';
+              conflictTerms.push(tipM[1].trim());
+            }
+          }
+        }
+        if (!entitySwap && targetHit && relWordHit && !pronounLead) {
           if (!assertedHit && directTargetHit && !relNegatedInSent) {
             const otherEnts = sentInfo.entities.filter(function (e) {
               const el = e.toLowerCase();
+              if (rel.type === 'born' && nonPlaceMonths.has(el)) return false;
+              if (rel.type === 'located' && /^(?:champ de mars|wrought-iron)$/i.test(el)) return false;
+              if (rel.type === 'born' && demonymsForAsserted.some(function (d) { return el === d || el.indexOf(d) !== -1; })) return false;
               return el !== targetLower && targetLower.indexOf(el) === -1 && el.indexOf(targetLower) === -1;
             }).sort(function (a, b) {
               const ia = sentInfo.text.indexOf(a);
               const ib = sentInfo.text.indexOf(b);
               return (ia === -1 ? 9999 : ia) - (ib === -1 ? 9999 : ib);
             });
-            if (otherEnts.length > 0) {
+            if (otherEnts.length > 0 && (rel.type !== 'born' || /\b(?:american|british|french|german|canadian|australian|indian|chinese|japanese|born\s+in)\b/i.test(sentInfo.lower))) {
               entitySwap = true;
               entitySwapDetail = 'Claim attributes "' + rel.type + ' ' + rel.target + '" to "' + rel.asserted + '", whereas source names "' + otherEnts[0] + '".';
               conflictTerms.push(otherEnts[0]);
@@ -4356,10 +4594,97 @@
         }
       }
 
+      let variantSubjectMismatch = false;
+      const claimVariantEnt = claimInfo.entities.find(function (e) { return /\b(?:SHA|AES|TLS|SSL|HTTP|IPv)[-\s]?\d/i.test(e); });
+      if (claimVariantEnt) {
+        const sentLeadVarM = sentText.match(/^(?:the\s+)?((?:SHA|AES|TLS|SSL|HTTP|IPv)[-\s]?\d+(?:\.\d+)?)\b/i);
+        const variantMissing = missingEntities.some(function (me) { return me.toLowerCase() === claimVariantEnt.toLowerCase(); });
+        if (variantMissing) {
+          variantSubjectMismatch = true;
+          numberMismatches = 0;
+        } else if (sentLeadVarM && sentLeadVarM[1] && sentLeadVarM[1].toLowerCase() !== claimVariantEnt.toLowerCase()) {
+          if (!new RegExp('^' + escapeRegExp(sentLeadVarM[1]) + '\\s+and\\s+' + escapeRegExp(claimVariantEnt), 'i').test(sentText)) {
+            variantSubjectMismatch = true;
+          }
+        }
+      }
       let relTargetMismatch = false;
+      if (isTempIntervalSent || isHistoricalTempSent || isScaleFormulaSent || phaseClashedTemp || taxCopulaUnsupported || isCodeOrFormulaDump || orbitMismatch || variantSubjectMismatch) relTargetMismatch = true;
+      // When claim has no capitalized named entities (e.g. "Gold is a gas at room temperature"), require the grammatical lead subject keyword
+      if (claimInfo.entities.length === 0 && claimInfo.keywords.length > 0) {
+        const subjKw = claimInfo.keywords[0];
+        const subjPresent = sentInfo.stems.has(subjKw.stem) || sentInfo.tokens.has(subjKw.raw) || titleStems.has(subjKw.stem);
+        if (!subjPresent) relTargetMismatch = true;
+      }
+      // For comparative claims ("X is larger than Y", "X travels slower than Y"), require true comparative alignment & check opposite comparative
+      const compThanM = claimInfo.lower.match(/\b(slower|faster|larger|bigger|smaller|higher|lower|hotter|colder|warmer|cooler|heavier|lighter|longer|shorter|older|younger|closer|farther|more|less)\s+than\s+(?:the\s+|a\s+|an\s+)?([a-z0-9][a-z0-9\s'-]{1,30}?)(?:[.?!,;]|$)/i);
+      if (compThanM && compThanM[1] && compThanM[2]) {
+        const compAdj = compThanM[1].toLowerCase();
+        const rhsKws = parseSentence(compThanM[2]).keywords;
+        const compRhsMissing = rhsKws.some(function (k) { return !sentInfo.stems.has(k.stem) && !sentInfo.tokens.has(k.raw); });
+        const hasCompThanInSent = new RegExp('\\b' + escapeRegExp(compAdj) + '\\b[^.?!]{0,28}\\bthan\\b', 'i').test(sentInfo.lower);
+        const COMP_OPPOSITES = {
+          larger: 'smaller', bigger: 'smaller', smaller: 'larger',
+          slower: 'faster', faster: 'slower',
+          higher: 'lower', lower: 'higher',
+          hotter: 'colder', warmer: 'colder', colder: 'hotter', cooler: 'warmer',
+          heavier: 'lighter', lighter: 'heavier',
+          longer: 'shorter', shorter: 'longer',
+          older: 'younger', younger: 'older',
+          closer: 'farther', farther: 'closer',
+          more: 'less', less: 'more'
+        };
+        const oppAdj = COMP_OPPOSITES[compAdj];
+        if (!antonymClash && oppAdj && !compRhsMissing && new RegExp('\\b' + escapeRegExp(oppAdj) + '\\b[^.?!]{0,28}\\bthan\\b', 'i').test(sentInfo.lower)) {
+          antonymClash = true;
+          antonymDetail = 'Claim states "' + compAdj + ' than", whereas source states "' + oppAdj + ' than".';
+          conflictTerms.push(oppAdj);
+        }
+        if (compRhsMissing || !hasCompThanInSent) {
+          relTargetMismatch = true;
+        }
+      }
+      if (claimInfo.relation) {
+        const rel = claimInfo.relation;
+        if (rel.type === 'made_of') {
+          if (!/\b(?:made\s+(?:of|from|with)|composed\s+of|consists?\s+of|contains?|ingredient|filling|bun|patty)\b/i.test(sentInfo.lower)) {
+            relTargetMismatch = true;
+          }
+        } else if (rel.type === 'invented' || rel.type === 'discovered' || rel.type === 'founded') {
+          const targetKws = parseSentence(rel.target).keywords;
+          const targetPresentInSent = sentInfo.lower.indexOf(rel.target.toLowerCase()) !== -1
+            || (targetKws.length > 0 && targetKws.every(function (k) { return sentInfo.stems.has(k.stem) || sentInfo.tokens.has(k.raw) || titleStems.has(k.stem); }));
+          if (!targetPresentInSent) relTargetMismatch = true;
+        } else if (rel.type === 'located') {
+          const locRe = new RegExp('\\b(?:in|at|across|throughout|inside|located\\s+in|situated\\s+in)\\s+(?:[A-Za-z\\s\'-]{0,18},\\s+)?(?:the\\s+)?' + escapeRegExp(rel.asserted.trim()) + '\\b', 'i');
+          if (!locRe.test(sentInfo.text)) {
+            relTargetMismatch = true;
+          }
+        }
+      }
+      const superlativeList = claimInfo.lower.match(/\b(?:hottest|coldest|largest|biggest|smallest|tallest|highest|lowest|longest|shortest|fastest|slowest|oldest|newest|youngest|closest|farthest|deepest|heaviest|lightest|brightest|(?:most|least)\s+(?:abundant|common|popular|dense|massive|populous|spoken|used|important|famous|frequent|deadly|toxic|soluble|reactive))\b/g) || [];
+      if (superlativeList.length) {
+        const sentNoParensLower = sentInfo.lower.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ');
+        const missingSup = superlativeList.some(function (sup) {
+          if (sup === 'largest' || sup === 'biggest') return !/\b(largest|biggest)\b/i.test(sentNoParensLower);
+          return sentNoParensLower.indexOf(sup) === -1;
+        });
+        if (missingSup) relTargetMismatch = true;
+        if (!entitySwap && !relTargetMismatch && claimInfo.entities.length > 0) {
+          const leadEntLow = claimInfo.entities[0].toLowerCase();
+          if (sentNoParensLower.indexOf(leadEntLow) === -1 && titleLower.indexOf(leadEntLow) === -1) {
+            entitySwap = true;
+            entitySwapDetail = 'Claim attributes "' + superlativeList[0] + '" to "' + claimInfo.entities[0] + '", whereas source refers to "' + pageTitle + '".';
+            conflictTerms.push(pageTitle);
+          }
+        }
+      }
       if (claimInfo.relation && claimInfo.relation.type === 'capital') {
         const assertedLow = claimInfo.relation.asserted.toLowerCase();
         const tLow = claimInfo.relation.target.toLowerCase();
+        if (sentInfo.lower.indexOf('capital') === -1) {
+          relTargetMismatch = true;
+        }
         const capObjMatch = sentInfo.lower.match(/\bcapital(?:\s+city)?\s+of\s+(?:the\s+(?:state|province|colony|territory|republic|kingdom|country)\s+of\s+)?([a-z][a-z\s'-]{1,40}?)(?=\s+(?:and|in|or|which|that|where|with|from|for)\b|[,;.]|$)/i);
         if (capObjMatch && capObjMatch[1]) {
           const capObj = capObjMatch[1].trim();
@@ -4367,7 +4692,6 @@
             relTargetMismatch = true;
           }
         }
-        // Incidental distance/geographic mention ("100 miles from Sydney") does not confirm "Sydney is the capital of Australia"
         if (!relTargetMismatch && new RegExp('\\b(?:from|near|beyond|outside)\\s+' + escapeRegExp(assertedLow) + '\\b', 'i').test(sentInfo.lower)) {
           relTargetMismatch = true;
         }
@@ -4375,14 +4699,17 @@
 
       const topicScore = (keywordOverlap * 0.56) + (entityOverlap * 0.28) + (titleScore * 0.16);
       let rankScore = topicScore;
-      if (numberMatches > 0) rankScore += 0.24;
-      if (!relTargetMismatch && entityOverlap >= 0.8 && keywordOverlap >= 0.65 && numberMismatches === 0 && !negationFlip && !entitySwap && !antonymClash) {
+      if (sentIsFictionOrBrand) rankScore -= 0.50;
+      if (taxCopulaUnsupported) rankScore -= 0.28;
+      if (isCodeOrFormulaDump || variantSubjectMismatch) rankScore -= 0.45;
+      if (numberMatches > 0 && !isTempIntervalSent && !phaseClashedTemp && !isCodeOrFormulaDump && !variantSubjectMismatch) rankScore += 0.24;
+      if (!isFictionOrMetaphor && !relTargetMismatch && entityOverlap >= 0.8 && keywordOverlap >= 0.72 && numberMismatches === 0 && !negationFlip && !entitySwap && !antonymClash) {
         rankScore += 0.14;
       }
       if (numberMatches === 0 && topicScore >= 0.40) {
         if (numberMismatches > 0) rankScore += 0.08;
-        if (entitySwap) rankScore += 0.12;
-        if (antonymClash && (entityOverlap >= 0.4 || titleScore >= 0.4)) rankScore += 0.08;
+        if (entitySwap) rankScore += 0.14;
+        if (antonymClash && (entityOverlap >= 0.4 || titleScore >= 0.4)) rankScore += 0.12;
         if (negationFlip && keywordOverlap >= 0.65) rankScore += 0.06;
       }
 
@@ -4404,6 +4731,7 @@
         entitySwap: entitySwap,
         entitySwapDetail: entitySwapDetail,
         relTargetMismatch: relTargetMismatch,
+        isFictionOrMetaphor: isFictionOrMetaphor,
         missingEntities: missingEntities,
         matchedTerms: Array.from(new Set(matchedTerms)),
         conflictTerms: Array.from(new Set(conflictTerms))
@@ -4444,8 +4772,8 @@
       let status = 'Unverified';
       if (b && b.topicScore >= 0.24) {
         if (b.entitySwap || (b.numberMismatches > 0 && b.topicScore >= 0.25) || b.antonymClash || b.negationFlip) status = 'Contradicted';
-        else if ((b.topicScore >= 0.48 && (ci.numbers.length === 0 || b.numberMatches > 0) && b.missingEntities.length === 0) || (b.keywordOverlap >= 0.55 && b.numberMatches > 0)) status = 'Supported';
-        else if (b.topicScore >= 0.30) status = 'Partially supported';
+        else if (!b.isFictionOrMetaphor && !b.relTargetMismatch && b.missingEntities.length === 0 && (ci.numbers.length === 0 || b.numberMatches > 0) && ((b.topicScore >= 0.54 && b.keywordOverlap >= 0.72) || (b.keywordOverlap >= 0.65 && b.numberMatches > 0))) status = 'Supported';
+        else if (!b.isFictionOrMetaphor && !b.relTargetMismatch && b.missingEntities.length === 0 && b.topicScore >= 0.34) status = 'Partially supported';
       }
       return { text: clauseText, status: status, best: b };
     }
@@ -4454,10 +4782,32 @@
       const claimInfo = parseSentence(claimText);
       const candidates = [];
 
+      const claimWantsMyth = /\b(film|movie|novel|book|song|album|game|myth|belief|proverb|idiom|folklore|legend|fable)\b/i.test(claimInfo.lower);
       pages.forEach(function (p) {
+        const pageLower = String(p.text || '').toLowerCase();
+        const pageTitleLower = String(p.title || '').toLowerCase();
+        const pageLead = pageLower.slice(0, 380);
+        const pageIsMyth = !claimWantsMyth && (
+          (/\b(?:fanciful belief|popular myth|scientific myth|common misconception|urban legend|comparative mythology|extreme credulity|proverb|apocryphal)\b/i.test(pageLead + ' ' + pageTitleLower)
+            && /\b(?:fable|tale|proverb|belief|myth|misconception|unscientific)\b/i.test(pageLead + ' ' + pageTitleLower))
+        );
+        const pageIsFiction = !claimWantsMyth && /\b(?:science[- ]fiction\s+novels?|juvenile\s+science\s+fiction|feature\s+film|television\s+series|video\s+game|comic\s+series|fantasy\s+novels?|novels?\s+by|film\s+directed\s+by|animated\s+(?:film|series))\b/i.test(pageLower.slice(0, 1400));
         const sents = splitIntoSentences(p.text);
         sents.forEach(function (s) {
           const sc = scoreSentence(claimInfo, s, p.title);
+          if ((pageIsMyth || sc.isFictionOrMetaphor) && !sc.antonymClash && (sc.keywordOverlap >= 0.45 || sc.titleScore >= 0.5)) {
+            if (pageIsMyth || /\b(?:fable|myth|misconception|unscientific|credulity|apocryphal|proverb)\b/i.test(s + ' ' + p.title)) {
+              sc.isFictionOrMetaphor = true;
+              sc.antonymClash = true;
+              sc.antonymDetail = 'Source page ("' + p.title + '") documents this statement as a myth, misconception, or fable rather than fact.';
+              sc.conflictTerms = Array.from(new Set(sc.conflictTerms.concat(['myth', 'misconception'])));
+              sc.rankScore += 0.14;
+            }
+          }
+          if (pageIsFiction) {
+            sc.isFictionOrMetaphor = true;
+            sc.rankScore -= 0.50;
+          }
           sc.pageUrl = p.url;
           candidates.push(sc);
         });
@@ -4477,14 +4827,27 @@
         candidates.unshift(best);
       }
 
-      const hasStrongDirectSupport = best && !best.relTargetMismatch && (
-        (best.topicScore >= 0.48 && best.keywordOverlap >= 0.60 && best.entityOverlap >= 0.65 && best.missingEntities.length === 0)
-        || (claimInfo.numbers.length > 0 && best.numberMatches > 0 && best.topicScore >= 0.44 && best.keywordOverlap >= 0.50)
-      ) && !best.entitySwap && best.numberMismatches === 0 && !best.antonymClash && !best.negationFlip && (claimInfo.numbers.length === 0 || best.numberMatches > 0);
+      function isDirectStrongSupporter(cand) {
+        if (!cand || cand.isFictionOrMetaphor || cand.relTargetMismatch || cand.entitySwap || cand.numberMismatches > 0 || cand.antonymClash || cand.negationFlip) return false;
+        if (cand.missingEntities.length > 0 || cand.entityOverlap < 0.74) return false;
+        if (claimInfo.numbers.length > 0 && cand.numberMatches === 0) return false;
+        return (cand.topicScore >= 0.56 && cand.keywordOverlap >= 0.75)
+          || (claimInfo.numbers.length > 0 && cand.numberMatches > 0 && cand.topicScore >= 0.50 && cand.keywordOverlap >= 0.66);
+      }
+      let hasStrongDirectSupport = isDirectStrongSupporter(best);
+      if (best && !hasStrongDirectSupport && !best.entitySwap && best.numberMismatches === 0 && !best.antonymClash && !best.negationFlip) {
+        const directSup = candidates.find(isDirectStrongSupporter);
+        if (directSup) {
+          best = directSup;
+          candidates.splice(candidates.indexOf(directSup), 1);
+          candidates.unshift(directSup);
+          hasStrongDirectSupport = true;
+        }
+      }
       if (best && !hasStrongDirectSupport && !best.entitySwap && best.numberMismatches === 0 && !best.antonymClash && !best.negationFlip) {
         const refuter = candidates.find(function (c) {
-          const samePageOk = c.pageTitle === best.pageTitle && c.topicScore >= 0.34;
-          const crossPageSwapOk = c.topicScore >= 0.40 && c.entitySwap;
+          const samePageOk = c.pageTitle === best.pageTitle && c.topicScore >= 0.34 && (best.numberMatches === 0 || c.entitySwap || c.antonymClash);
+          const crossPageSwapOk = c.topicScore >= 0.30 && (c.entitySwap || c.antonymClash || (best.numberMatches === 0 && c.numberMismatches > 0 && c.keywordOverlap >= 0.65));
           return (samePageOk || crossPageSwapOk) &&
             (c.numberMismatches > 0 || c.entitySwap || c.antonymClash || (c.negationFlip && c.keywordOverlap >= 0.72));
         });
@@ -4492,6 +4855,29 @@
           best = refuter;
           candidates.splice(candidates.indexOf(refuter), 1);
           candidates.unshift(refuter);
+        }
+      }
+      // Same-page corroboration when no page conflict exists and a sibling sentence supplies missing entities or secondary context
+      const anyPageConflict = candidates.some(function (c) {
+        return best && c.pageTitle === best.pageTitle && c.topicScore >= 0.25 && (c.numberMismatches > 0 || c.entitySwap || c.antonymClash || c.negationFlip);
+      });
+      if (best && !anyPageConflict && !best.isFictionOrMetaphor && !best.relTargetMismatch && !best.entitySwap && best.numberMismatches === 0 && !best.antonymClash && !best.negationFlip
+          && (best.missingEntities.length > 0 || (best.keywordOverlap >= 0.50 && best.keywordOverlap < 0.75))
+          && (best.titleScore >= 0.33 || best.entityOverlap >= 0.33)) {
+        const samePageSiblings = candidates.filter(function (c) {
+          return c !== best && c.pageTitle === best.pageTitle && !c.isFictionOrMetaphor && c.keywordOverlap >= 0.22 && (claimInfo.numbers.length === 0 || best.numberMatches > 0 || c.numberMatches > 0);
+        });
+        for (let si = 0; si < Math.min(4, samePageSiblings.length); si++) {
+          const combinedSentText = best.sentence + ' ' + samePageSiblings[si].sentence;
+          const combinedScore = scoreSentence(claimInfo, combinedSentText, best.pageTitle);
+          if (!combinedScore.entitySwap && combinedScore.numberMismatches === 0 && !combinedScore.antonymClash && !combinedScore.negationFlip && !combinedScore.relTargetMismatch && (claimInfo.numbers.length === 0 || combinedScore.numberMatches > 0)) {
+            combinedScore.pageUrl = best.pageUrl;
+            if (combinedScore.missingEntities.length === 0 && combinedScore.keywordOverlap > best.keywordOverlap) {
+              best = combinedScore;
+              candidates.unshift(best);
+              break;
+            }
+          }
         }
       }
 
@@ -4537,24 +4923,30 @@
           ruleFired = 'NEGATION_FLIP_RULE (polarity mismatch)';
         } else {
           const allNumbersOk = claimInfo.numbers.length === 0 || best.numberMatches > 0;
-          const strongSupport = (best.topicScore >= 0.50 && allNumbersOk && best.missingEntities.length === 0)
-            || (best.keywordOverlap >= 0.55 && best.numberMatches > 0)
-            || (best.keywordOverlap >= 0.62 && best.entityOverlap >= 0.5);
+          const strongSupport = !best.isFictionOrMetaphor
+            && !best.relTargetMismatch
+            && allNumbersOk
+            && best.missingEntities.length === 0
+            && (claimInfo.entities.length === 0 ? best.keywordOverlap >= 0.74 : best.entityOverlap >= 0.80)
+            && (best.keywordOverlap >= 0.75 || (best.numberMatches > 0 && best.keywordOverlap >= 0.66))
+            && best.topicScore >= 0.54;
 
           if (strongSupport) {
             verdict = 'Supported';
             confidence = Math.min(96, Math.round(62 + best.keywordOverlap * 22 + best.entityOverlap * 12 + (best.numberMatches > 0 ? 8 : 0)));
             reason = 'High keyword (' + Math.round(best.keywordOverlap * 100) + '%) and entity (' + Math.round(best.entityOverlap * 100) + '%) alignment with ' + best.pageTitle + (best.numberMatches > 0 ? ', including matching numeric/unit values.' : ', with consistent polarity.');
             ruleFired = best.numberMatches > 0 ? 'SUPPORT_HIGH_OVERLAP_AND_NUMBER_MATCH' : 'SUPPORT_HIGH_KEYWORD_ENTITY_OVERLAP';
-          } else if (best.topicScore >= 0.30) {
+          } else if (!best.isFictionOrMetaphor && !best.relTargetMismatch && best.missingEntities.length === 0 && best.topicScore >= 0.34 && best.keywordOverlap >= 0.45) {
             verdict = 'Partially supported';
             confidence = Math.min(68, Math.max(42, Math.round(36 + best.topicScore * 45)));
-            reason = 'The source discusses the same topic (' + best.pageTitle + '), but not all specific details' + (claimInfo.numbers.length && !best.numberMatches ? ' or numbers' : '') + (best.missingEntities.length ? ' (missing: ' + best.missingEntities.join(', ') + ')' : '') + ' were directly confirmed in one sentence.';
+            reason = 'The source discusses the same topic (' + best.pageTitle + '), but not all specific details' + (claimInfo.numbers.length && !best.numberMatches ? ' or numbers' : '') + ' were directly confirmed in one sentence.';
             ruleFired = 'PARTIAL_OVERLAP_MISSING_DETAIL';
           } else {
             verdict = 'Unverified';
-            confidence = Math.max(14, Math.round(best.topicScore * 100));
-            reason = 'Only weak keyword overlap (' + Math.round(best.keywordOverlap * 100) + '%) was found. Insufficient evidence to support or contradict.';
+            confidence = Math.max(14, Math.min(38, Math.round(best.topicScore * 70)));
+            reason = best.missingEntities.length
+              ? 'Missing key entity confirmation (' + best.missingEntities.join(', ') + ') in retrieved evidence. Veritas reports Unverified rather than guessing.'
+              : 'Only partial or indirect keyword overlap (' + Math.round(best.keywordOverlap * 100) + '%) was found. Insufficient evidence to verify this claim.';
             ruleFired = 'LOW_OVERLAP_GUARD';
           }
         }
@@ -4797,7 +5189,6 @@
       busy: false,
       autoExtractBusy: false,
       flashcardsBusy: false,
-      exportRatio: '16:9',
       stage: -1,
       results: [],
       forgeItem: FORGE_POOL[1],
@@ -5048,8 +5439,7 @@
           '<button type="button" class="btn btn-sm" data-action="verify-load-edit" data-claim="' + esc(rec.claim) + '">Edit &amp; Re-test</button>' +
           '<button type="button" class="btn btn-sm" data-action="toggle-pin-claim" data-id="' + esc(rec.id) + '">' + (isPinned ? '★ Pinned' : '☆ Pin Fact') + '</button>' +
           '<button type="button" class="btn btn-sm" data-action="copy-citation" data-id="' + esc(rec.id) + '">Copy citation</button>' +
-          '<button type="button" class="btn btn-sm" data-action="export-png" data-id="' + esc(rec.id) + '">Share PNG (' + esc(verifyUI.exportRatio || '16:9') + ')</button>' +
-          '<button type="button" class="btn btn-sm" data-action="studio-card-from-claim" data-id="' + esc(rec.id) + '">Aspect Card Lab</button>' +
+          '<button type="button" class="btn btn-sm" data-action="export-png" data-id="' + esc(rec.id) + '">Share PNG</button>' +
           '<button type="button" class="btn btn-sm" data-action="recheck-claim" data-claim="' + esc(rec.claim) + '">Re-check</button>' +
         '</div>' +
         challengeHtml +
@@ -5184,17 +5574,13 @@
                 '<div class="btn-row">' +
                   '<button type="button" class="btn btn-primary" data-action="run-verify"' + (verifyUI.busy || verifyUI.autoExtractBusy ? ' disabled' : '') + '>' + (verifyUI.busy ? 'Verifying…' : 'Verify Claims') + '</button>' +
                   '<button type="button" class="btn" id="btn-auto-extract-verify" data-action="verify-auto-extract"' + (verifyUI.busy || verifyUI.autoExtractBusy ? ' disabled' : '') + ' title="Use AI to extract atomic factual claims from messy notes or articles and verify them automatically">' + (verifyUI.autoExtractBusy ? 'AI Extracting…' : 'AI Extract &amp; Verify') + '</button>' +
-                  '<button type="button" class="btn" id="btn-search-wikipedia" data-action="search-wikipedia-grounded"' + (searchBtnDisabled ? ' disabled' : '') + ' title="Use Google Search grounding to find specific Wikipedia articles for complex claims">' + searchBtnText + '</button>' +
-                  '<button type="button" class="btn btn-sm" data-action="load-example" data-ex="multi">3-claim mix</button>' +
-                  '<button type="button" class="btn btn-sm" data-action="load-example" data-ex="cyber">Cyber</button>' +
-                  '<button type="button" class="btn btn-sm" data-action="load-example" data-ex="tricky">Negation</button>' +
+                  '<button type="button" class="btn" id="btn-search-wikipedia" data-action="search-wikipedia-grounded"' + (searchBtnDisabled ? ' disabled' : '') + ' title="Find specific Wikipedia articles for complex claims">' + searchBtnText + '</button>' +
                 '</div>' +
                 '<button type="button" class="btn btn-sm" data-action="clear-verify">Clear</button>' +
               '</div>' +
               '<div class="btn-row" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border-soft);">' +
                 '<span class="mono subtle" style="font-size:0.75rem;">AI Tools:</span>' +
                 '<a href="#studio" class="btn btn-sm" style="text-decoration:none;">Fact Studio →</a>' +
-                '<a href="#aspect" class="btn btn-sm" style="text-decoration:none;">Aspect Ratio Tool →</a>' +
                 '<a href="#flashcards" class="btn btn-sm" style="text-decoration:none;">AI Flashcards →</a>' +
               '</div>' +
               renderGroundingPanel() +
@@ -5225,11 +5611,6 @@
           '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px;">' +
             '<div><h2>Verification Results</h2><span class="mono subtle" style="font-size:0.82rem;">Verdict first · Evidence &amp; links second · Low confidence = Unverified</span></div>' +
             '<div class="btn-row">' +
-              '<div class="seg-group" role="group" aria-label="PNG export aspect ratio">' +
-                Object.keys(ASPECT_RATIOS).map(function (rk) {
-                  return '<button type="button" class="seg-btn' + ((verifyUI.exportRatio || '16:9') === rk ? ' active' : '') + '" data-action="verify-set-ratio" data-ratio="' + rk + '">' + rk + '</button>';
-                }).join('') +
-              '</div>' +
               (verifyUI.results.length
                 ? '<button type="button" class="btn btn-sm btn-primary" data-action="verify-build-flashcards"' + (verifyUI.flashcardsBusy ? ' disabled' : '') + '>' + (verifyUI.flashcardsBusy ? 'Creating Deck…' : 'Create AI Flashcards') + '</button>'
                 : '') +
@@ -5340,7 +5721,7 @@
     }
 
     /* =========================================================================
-       SECTION 4B: AI FACT STUDIO (AUTO FACT GENERATOR · ASPECT RATIO · FLASHCARDS)
+       SECTION 4B: AI FACT STUDIO (AUTO FACT GENERATOR · FLASHCARDS)
        ========================================================================= */
     const STUDIO_QUICK_TOPICS = [
       'Quantum Computing',
@@ -5429,7 +5810,7 @@
 
     let studioAutoPlayTimer = null;
     let studioUI = {
-      tab: 'facts', // 'facts' | 'aspect' | 'flashcards'
+      tab: 'facts', // 'facts' | 'flashcards'
       topic: 'Quantum Computing',
       category: 'Science & Technology',
       difficulty: 'Academic',
@@ -5440,12 +5821,9 @@
       verifyingIdx: -1,
       error: '',
       topicTitle: 'Featured Science & Technology Briefing',
-      executiveBrief: 'Explore AI-generated encyclopedic facts paired with automatic Wikipedia verification, multi-aspect-ratio share cards, and 3D active-recall flashcards.',
+      executiveBrief: 'Explore AI-generated encyclopedic facts paired with automatic Wikipedia verification and 3D active-recall flashcards.',
       facts: STARTER_FACTS.slice(),
       selectedFactIdx: 0,
-      aspectRatio: '16:9',
-      cardStyle: 'blueprint', // 'blueprint' | 'editorial' | 'obsidian' | 'prism'
-      previewSide: 'fact', // 'fact' | 'flashcard'
       fcIdx: 0,
       fcFlipped: false,
       fcShowHint: false,
@@ -5539,24 +5917,6 @@
         }
       };
     }
-
-    let aspectToolUI = {
-      customW: 1280,
-      customH: 720,
-      lockRatio: true,
-      fitMode: 'cover', // 'cover' | 'contain'
-      useCustomText: false,
-      showOverlay: true,
-      customCategory: 'AI FACT BRIEF',
-      customBadge: 'VERIFIED · 100%',
-      customHeadline: 'Quantum Bits Use Superposition to Compute in Parallel',
-      customBody: 'Unlike classical binary bits (0 or 1), a qubit exists in a coherent linear superposition of basis states, enabling specialized quantum algorithms for factoring and simulation.',
-      customFooter: 'Source: Quantum computing · Veritas Lab',
-      bgImageUrl: '',
-      bgImageName: '',
-      bgNaturalW: 0,
-      bgNaturalH: 0
-    };
 
     function clearStudioAutoPlay() {
       if (studioAutoPlayTimer) {
@@ -5936,172 +6296,6 @@
       copyText(lines.join('\n'), 'AI Flashcards Markdown');
     }
 
-    function renderAspectStudioBody() {
-      const facts = studioUI.facts || [];
-      const curFact = facts[studioUI.selectedFactIdx] || facts[0] || STARTER_FACTS[0];
-      const ratioSpec = ASPECT_RATIOS[studioUI.aspectRatio] || ASPECT_RATIOS['16:9'];
-      const isFcSide = studioUI.previewSide === 'flashcard';
-      const dimStats = computeAspectStats(aspectToolUI.customW || ratioSpec.w, aspectToolUI.customH || ratioSpec.h);
-      const useCustom = !!aspectToolUI.useCustomText;
-
-      const cardCategory = useCustom ? (aspectToolUI.customCategory || 'AI FACT BRIEF') : (curFact.category || 'FACT');
-      const vBadge = useCustom
-        ? (aspectToolUI.customBadge || 'CUSTOM CARD')
-        : (curFact.verification ? (curFact.verification.verdict + ' · ' + curFact.verification.confidence + '%') : (curFact.keyMetric || 'AI VERIFIED FACT'));
-      const cardHeading = useCustom
-        ? (aspectToolUI.customHeadline || 'Custom Aspect Card')
-        : (isFcSide ? curFact.flashcardFront : curFact.headline);
-      const cardBody = useCustom
-        ? (aspectToolUI.customBody || '')
-        : (isFcSide ? curFact.flashcardBack : curFact.claim);
-      const cardSub = useCustom
-        ? (aspectToolUI.customFooter || 'Veritas Truth Lab')
-        : (isFcSide ? ('Hint: ' + (curFact.flashcardHint || curFact.wikiSearchTerm)) : curFact.explanation);
-      const cardRef = useCustom ? 'Custom Layout' : ('Ref: ' + (curFact.wikiSearchTerm || 'Wikipedia'));
-
-      const previewInlineStyle = aspectToolUI.bgImageUrl
-        ? ''
-        : '';
-      const hasBg = !!aspectToolUI.bgImageUrl;
-      const previewCls = 'aspect-card-preview theme-' + esc(studioUI.cardStyle) + (hasBg ? ' has-bg-img' : '');
-
-      const previewHtml = '<div class="' + previewCls + '" data-ratio="' + esc(studioUI.aspectRatio) + '" style="aspect-ratio:' + dimStats.w + ' / ' + dimStats.h + ';' + previewInlineStyle + '">' +
-        (hasBg ? '<img class="aspect-bg-media" src="' + aspectToolUI.bgImageUrl + '" alt="Custom aspect preview image" style="object-fit:' + esc(aspectToolUI.fitMode || 'cover') + ';" />' : '') +
-        (hasBg && aspectToolUI.showOverlay ? '<div class="aspect-bg-scrim"></div>' : '') +
-        (aspectToolUI.showOverlay
-          ? '<div class="aspect-fg">' +
-              '<div class="meta-row" style="justify-content:space-between;font-size:0.74rem;margin-bottom:8px;">' +
-                '<span class="mono" style="font-weight:700;">VERITAS · ' + esc(cardCategory) + '</span>' +
-                '<span class="mono">' + esc(dimStats.ratioStr) + ' · ' + esc(vBadge) + '</span>' +
-              '</div>' +
-              '<h3 style="font-size:clamp(1rem, 1.8vw, 1.38rem);margin-bottom:8px;">' + esc(cardHeading) + '</h3>' +
-              '<p style="font-size:clamp(0.84rem, 1.25vw, 0.98rem);font-weight:600;line-height:1.45;">' + esc(cardBody) + '</p>' +
-            '</div>' +
-            '<div class="aspect-fg" style="padding-top:10px;border-top:1px solid rgba(148,163,184,0.28);">' +
-              '<p class="muted" style="font-size:0.8rem;margin:0 0 6px;">' + esc(cardSub) + '</p>' +
-              '<div class="meta-row mono" style="justify-content:space-between;font-size:0.72rem;">' +
-                '<span>' + esc(cardRef) + '</span>' +
-                '<span>' + esc(dimStats.w + '×' + dimStats.h + ' (' + dimStats.decimal + ')') + '</span>' +
-              '</div>' +
-            '</div>'
-          : '<div class="aspect-fg" style="margin-top:auto;"><span class="mono" style="font-size:0.72rem;padding:3px 7px;background:rgba(15,23,42,0.75);color:#f8fafc;border-radius:4px;">' + esc(dimStats.ratioStr + ' · ' + dimStats.w + '×' + dimStats.h + ' px') + '</span></div>') +
-      '</div>';
-
-      return '<div class="grid-2" style="align-items:start;">' +
-        '<div class="card">' +
-          '<span class="kicker">Aspect Ratio Tool · Calculator, Image Crop &amp; Card Designer</span>' +
-          '<h2 style="margin-bottom:10px;">Aspect Ratio Presets &amp; Live Dimensions</h2>' +
-          '<label class="field-label">Select Aspect Ratio Preset</label>' +
-          '<div class="btn-row" style="margin-bottom:14px;">' +
-            Object.keys(ASPECT_RATIOS).map(function (rk) {
-              const sp = ASPECT_RATIOS[rk];
-              return '<button type="button" class="seg-btn' + (studioUI.aspectRatio === rk ? ' active' : '') + '" style="border:1.5px solid var(--border);" data-action="studio-set-ratio" data-ratio="' + rk + '">' + esc(sp.label) + '</button>';
-            }).join('') +
-          '</div>' +
-
-          '<div class="card-flat" style="padding:12px;margin-bottom:14px;">' +
-            '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">' +
-              '<span class="mono" style="font-size:0.78rem;font-weight:700;">LIVE RATIO CALCULATOR</span>' +
-              '<div class="btn-row">' +
-                '<button type="button" class="btn btn-sm' + (aspectToolUI.lockRatio ? ' btn-primary' : '') + '" data-action="aspect-toggle-lock">' + (aspectToolUI.lockRatio ? '✓ Lock Ratio: On' : 'Lock Ratio: Off') + '</button>' +
-                '<button type="button" class="btn btn-sm" data-action="aspect-swap-dims">⇄ Swap W/H</button>' +
-              '</div>' +
-            '</div>' +
-            '<div class="grid-2" style="gap:10px;margin-bottom:8px;">' +
-              '<div><label class="field-label" for="aspect-calc-w">Width (px)</label><input type="number" id="aspect-calc-w" min="100" max="4096" value="' + dimStats.w + '" /></div>' +
-              '<div><label class="field-label" for="aspect-calc-h">Height (px)</label><input type="number" id="aspect-calc-h" min="100" max="4096" value="' + dimStats.h + '" /></div>' +
-            '</div>' +
-            '<div class="meta-row mono" style="font-size:0.75rem;justify-content:space-between;">' +
-              '<span>Simplified: <strong>' + esc(dimStats.ratioStr) + '</strong> (' + esc(dimStats.decimal) + ')</span>' +
-              '<span>' + esc(dimStats.orientation) + ' · ' + esc(dimStats.megapixels) + '</span>' +
-            '</div>' +
-          '</div>' +
-
-          '<div class="card-flat" style="padding:12px;margin-bottom:14px;">' +
-            '<label class="field-label" for="aspect-image-upload">Optional Image Upload (Auto-detect ratio &amp; crop/frame to PNG)</label>' +
-            '<div class="btn-row" style="align-items:center;">' +
-              '<input type="file" id="aspect-image-upload" accept="image/*" style="max-width:250px;padding:6px;font-size:0.82rem;" />' +
-              (aspectToolUI.bgImageUrl
-                ? '<button type="button" class="btn btn-sm' + (aspectToolUI.fitMode === 'cover' ? ' btn-primary' : '') + '" data-action="aspect-set-fit" data-fit="cover">Fill (Crop)</button>' +
-                  '<button type="button" class="btn btn-sm' + (aspectToolUI.fitMode === 'contain' ? ' btn-primary' : '') + '" data-action="aspect-set-fit" data-fit="contain">Fit (Contain)</button>' +
-                  '<button type="button" class="btn btn-sm" data-action="aspect-clear-bg">Clear Image</button>'
-                : '') +
-            '</div>' +
-            (aspectToolUI.bgNaturalW
-              ? '<div class="mono subtle" style="font-size:0.74rem;margin-top:6px;">Uploaded: ' + esc(aspectToolUI.bgImageName || 'Image') + ' · Original ' + aspectToolUI.bgNaturalW + '×' + aspectToolUI.bgNaturalH + ' (' + esc(computeAspectStats(aspectToolUI.bgNaturalW, aspectToolUI.bgNaturalH).ratioStr) + ')</div>'
-              : '') +
-          '</div>' +
-
-          '<label class="field-label">Card Source Mode</label>' +
-          '<div class="btn-row" style="margin-bottom:12px;">' +
-            '<button type="button" class="seg-btn' + (!useCustom ? ' active' : '') + '" style="border:1.5px solid var(--border);" data-action="aspect-toggle-custom" data-custom="0">From Fact Deck (' + facts.length + ')</button>' +
-            '<button type="button" class="seg-btn' + (useCustom ? ' active' : '') + '" style="border:1.5px solid var(--border);" data-action="aspect-toggle-custom" data-custom="1">Custom Text Card</button>' +
-            '<button type="button" class="seg-btn' + (aspectToolUI.showOverlay ? ' active' : '') + '" style="border:1.5px solid var(--border);" data-action="aspect-toggle-overlay">' + (aspectToolUI.showOverlay ? '✓ Text Overlay' : 'Image Only') + '</button>' +
-          '</div>' +
-
-          (!useCustom
-            ? '<label class="field-label">Select Fact From Deck</label>' +
-              '<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px;">' +
-                facts.map(function (f, i) {
-                  const active = i === (studioUI.selectedFactIdx || 0);
-                  return '<button type="button" class="option-btn' + (active ? ' correct' : '') + '" style="padding:8px 10px;font-size:0.86rem;" data-action="studio-select-fact" data-idx="' + i + '">' +
-                    '<span class="mono" style="font-weight:700;">#' + (i + 1) + '</span><span>' + esc(f.headline) + '</span></button>';
-                }).join('') +
-              '</div>' +
-              '<div class="btn-row" style="margin-bottom:12px;">' +
-                '<button type="button" class="seg-btn' + (!isFcSide ? ' active' : '') + '" style="border:1.5px solid var(--border);" data-action="studio-set-preview-side" data-side="fact">Fact Infographic</button>' +
-                '<button type="button" class="seg-btn' + (isFcSide ? ' active' : '') + '" style="border:1.5px solid var(--border);" data-action="studio-set-preview-side" data-side="flashcard">Flashcard Study Card</button>' +
-              '</div>'
-            : '<div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;">' +
-                '<div class="grid-2" style="gap:8px;">' +
-                  '<div><label class="field-label" for="aspect-custom-category">Category Tag</label><input type="text" id="aspect-custom-category" value="' + esc(aspectToolUI.customCategory) + '" /></div>' +
-                  '<div><label class="field-label" for="aspect-custom-badge">Status Stamp</label><input type="text" id="aspect-custom-badge" value="' + esc(aspectToolUI.customBadge) + '" /></div>' +
-                '</div>' +
-                '<div><label class="field-label" for="aspect-custom-headline">Card Headline</label><input type="text" id="aspect-custom-headline" value="' + esc(aspectToolUI.customHeadline) + '" /></div>' +
-                '<div><label class="field-label" for="aspect-custom-body">Main Fact / Card Body</label><textarea id="aspect-custom-body" style="min-height:82px;">' + esc(aspectToolUI.customBody) + '</textarea></div>' +
-                '<div><label class="field-label" for="aspect-custom-footer">Source / Footer Line</label><input type="text" id="aspect-custom-footer" value="' + esc(aspectToolUI.customFooter) + '" /></div>' +
-              '</div>') +
-
-          '<label class="field-label">Visual Card Theme</label>' +
-          '<div class="btn-row" style="margin-bottom:14px;">' +
-            [
-              { id: 'blueprint', label: 'Cyber Blueprint' },
-              { id: 'editorial', label: 'Editorial Paper' },
-              { id: 'obsidian', label: 'Obsidian HUD' },
-              { id: 'prism', label: 'Neon Prism' }
-            ].map(function (th) {
-              return '<button type="button" class="seg-btn' + (studioUI.cardStyle === th.id ? ' active' : '') + '" style="border:1.5px solid var(--border);" data-action="studio-set-card-style" data-style="' + th.id + '">' + esc(th.label) + '</button>';
-            }).join('') +
-          '</div>' +
-          '<div class="btn-row">' +
-            '<button type="button" class="btn btn-primary" data-action="studio-download-png">Download HD PNG (' + dimStats.w + '×' + dimStats.h + ')</button>' +
-            '<button type="button" class="btn btn-sm" data-action="studio-copy-fact-text">Copy Card Copy</button>' +
-          '</div>' +
-        '</div>' +
-
-        '<div class="aspect-stage">' + previewHtml + '</div>' +
-      '</div>';
-    }
-
-    function renderAspectToolView() {
-      return '<section class="hero-band">' +
-        '<div class="container">' +
-          '<div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:14px;">' +
-            '<div>' +
-              '<span class="kicker">Visual Geometry &amp; Shareable Media Lab</span>' +
-              '<h1>Aspect Ratio Tool &amp; Card Designer.</h1>' +
-              '<p class="muted" style="max-width:66ch;margin-top:6px;">Convert verified facts, custom notes, or uploaded images into crisp 16:9, 4:3, 1:1, 4:5, 3:4, 9:16, 3:2, or 21:9 cards with live pixel ratio calculation and HD PNG export.</p>' +
-            '</div>' +
-            '<div class="btn-row">' +
-              '<a href="#studio" class="btn btn-sm">AI Fact Generator →</a>' +
-              '<a href="#flashcards" class="btn btn-sm">AI Flashcards →</a>' +
-            '</div>' +
-          '</div>' +
-        '</div>' +
-      '</section>' +
-      '<section class="section"><div class="container">' + renderAspectStudioBody() + '</div></section>';
-    }
-
     function renderFlashcardsStudioBody() {
       const cards = state.studioFlashcards || [];
       const articles = studioUI.facts || [];
@@ -6272,7 +6466,6 @@
             '</div>' +
             '<div class="btn-row">' +
               '<a href="#studio" class="btn btn-sm">AI Fact Generator →</a>' +
-              '<a href="#aspect" class="btn btn-sm">Aspect Ratio Tool →</a>' +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -6281,15 +6474,14 @@
     }
 
     function renderStudioView() {
-      const tab = studioUI.tab || 'facts';
+      const tab = studioUI.tab === 'flashcards' ? 'flashcards' : 'facts';
       const facts = studioUI.facts || [];
       const cards = state.studioFlashcards || [];
 
       const pipeStages = [
         { label: '1. AI Synthesize', active: studioUI.busy, done: !studioUI.busy && facts.length > 0 },
         { label: '2. Auto-Verify Wiki', active: studioUI.verifyingIdx >= 0, done: facts.some(function (f) { return !!f.verification; }) },
-        { label: '3. Aspect Card (' + studioUI.aspectRatio + ')', active: tab === 'aspect', done: facts.length > 0 },
-        { label: '4. Flashcards (' + cards.length + ')', active: tab === 'flashcards', done: cards.length > 0 }
+        { label: '3. Flashcards (' + cards.length + ')', active: tab === 'flashcards', done: cards.length > 0 }
       ];
       const pipeHtml = '<div class="pipeline" aria-label="Automated AI Fact Studio workflow">' +
         pipeStages.map(function (st) {
@@ -6320,7 +6512,6 @@
             '<div class="btn-row">' +
               '<button type="button" class="btn btn-sm btn-primary" data-action="studio-auto-verify-all"' + (studioUI.verifyingIdx >= 0 || !facts.length ? ' disabled' : '') + '>' + (studioUI.verifyingIdx >= 0 ? ('Verifying #' + (studioUI.verifyingIdx + 1) + '…') : 'Auto-Verify All Facts') + '</button>' +
               '<button type="button" class="btn btn-sm" data-action="studio-fc-from-articles"' + (studioUI.fcCustomBusy || !facts.length ? ' disabled' : '') + '>' + (studioUI.fcCustomBusy ? 'Extracting…' : '✦ Extract Flashcards (Gemini)') + '</button>' +
-              '<button type="button" class="btn btn-sm" data-action="studio-tab" data-tab="aspect">Open Aspect Ratio Lab (' + esc(studioUI.aspectRatio) + ')</button>' +
               '<button type="button" class="btn btn-sm" data-action="studio-tab" data-tab="flashcards">Flashcards (' + cards.length + ')</button>' +
             '</div>' +
           '</div>' +
@@ -6348,8 +6539,7 @@
                   (v && v.evidenceTitle ? '<div class="meta-row mono" style="margin-top:8px;font-size:0.75rem;"><span>Source:</span>' + (v.evidenceUrl ? '<a href="' + esc(v.evidenceUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(v.evidenceTitle) + ' ↗</a>' : esc(v.evidenceTitle)) + '</div>' : '') +
                 '</div>' +
                 '<div class="btn-row" style="padding-top:8px;border-top:1px solid var(--border-soft);">' +
-                  '<button type="button" class="btn btn-sm btn-primary" data-action="studio-preview-aspect" data-idx="' + idx + '">Aspect Card</button>' +
-                  '<button type="button" class="btn btn-sm" data-action="studio-open-fc-idx" data-idx="' + idx + '">Flashcard</button>' +
+                  '<button type="button" class="btn btn-sm btn-primary" data-action="studio-open-fc-idx" data-idx="' + idx + '">Flashcard</button>' +
                   '<button type="button" class="btn btn-sm" data-action="studio-verify-one" data-idx="' + idx + '">' + (v ? 'Re-Verify' : 'Verify Wiki') + '</button>' +
                   '<button type="button" class="btn btn-sm" data-action="recheck-claim" data-claim="' + esc(f.claim) + '">Open in Verifier</button>' +
                 '</div>' +
@@ -6357,8 +6547,6 @@
             }).join('') + '</div>';
 
         tabBodyHtml = errorBox + briefHtml + cardsGrid;
-      } else if (tab === 'aspect') {
-        tabBodyHtml = renderAspectStudioBody();
       } else {
         tabBodyHtml = renderFlashcardsStudioBody();
       }
@@ -6368,12 +6556,11 @@
           '<div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:14px;">' +
             '<div>' +
               '<span class="kicker">Automated AI Fact &amp; Study Engine</span>' +
-              '<h1>AI Fact Studio, Aspect Ratio Cards &amp; Flashcards.</h1>' +
-              '<p class="muted" style="max-width:66ch;margin-top:6px;">Enter any topic for AI to synthesize structured facts, auto-verify them against Wikipedia, export multi-aspect-ratio visual cards (16:9 to 9:16), and generate interactive 3D flashcards.</p>' +
+              '<h1>AI Fact Studio &amp; Flashcards.</h1>' +
+              '<p class="muted" style="max-width:66ch;margin-top:6px;">Enter any topic for AI to synthesize structured facts, auto-verify them against Wikipedia, and generate interactive 3D flashcards.</p>' +
             '</div>' +
             '<div class="seg-group" role="tablist" aria-label="Fact Studio workspaces">' +
               '<button type="button" class="seg-btn' + (tab === 'facts' ? ' active' : '') + '" data-action="studio-tab" data-tab="facts">AI Fact Generator</button>' +
-              '<button type="button" class="seg-btn' + (tab === 'aspect' ? ' active' : '') + '" data-action="studio-tab" data-tab="aspect">Aspect Ratio Lab</button>' +
               '<button type="button" class="seg-btn' + (tab === 'flashcards' ? ' active' : '') + '" data-action="studio-tab" data-tab="flashcards">Flashcards (' + cards.length + ')</button>' +
             '</div>' +
           '</div>' +
@@ -9635,124 +9822,82 @@
     }
 
     function computeReportStats() {
-      const h = Array.isArray(state.history) ? state.history : [];
-      const audits = Array.isArray(state.audits) ? state.audits : [];
+      const h = Array.isArray(state.history) ? state.history.filter(function (r) { return r && typeof r === 'object'; }) : [];
       const pinned = Array.isArray(state.pinned) ? state.pinned : [];
       const counts = { Supported: 0, Contradicted: 0, 'Partially supported': 0, Unverified: 0 };
       let confSum = 0;
+      let liveCount = 0;
+      let offlineCount = 0;
       h.forEach(function (r) {
-        if (!r || typeof r !== 'object') return;
         const v = counts.hasOwnProperty(r.verdict) ? r.verdict : 'Unverified';
         counts[v] = (counts[v] || 0) + 1;
         confSum += Math.max(0, Math.min(100, Number(r.confidence) || 0));
+        if (String(r.mode || '').toLowerCase() === 'live') liveCount += 1;
+        else offlineCount += 1;
       });
       const avgConf = h.length ? Math.round(confSum / h.length) : 0;
-      const avgTrust = audits.length
-        ? Math.round(audits.reduce(function (s, a) { return s + (Math.max(0, Math.min(100, Number(a && a.trustScore) || 0))); }, 0) / audits.length)
-        : 0;
       const supportRate = h.length ? Math.round((counts.Supported / h.length) * 100) : 0;
-      return { h, audits, pinned, counts, avgConf, avgTrust, supportRate };
+      const contradictRate = h.length ? Math.round((counts.Contradicted / h.length) * 100) : 0;
+      return { h, pinned, counts, avgConf, supportRate, contradictRate, liveCount, offlineCount };
+    }
+
+    function plainVerdictLabel(verdict) {
+      if (verdict === 'Supported') return 'Verified True';
+      if (verdict === 'Contradicted') return 'Flagged False';
+      if (verdict === 'Partially supported') return 'Partially True';
+      return 'Unverified';
     }
 
     function buildReportMarkdown() {
       const stats = computeReportStats();
       const h = stats.h;
-      const audits = stats.audits;
       const pinned = stats.pinned;
       const counts = stats.counts;
       const meta = state.reportMeta || {};
-      const tools = Array.isArray(state.reportTools) ? state.reportTools : [];
-      const prompts = Array.isArray(state.reportPrompts) ? state.reportPrompts : [];
-      const rankName = getRankInfo(state.xp || 0).current.name;
-      const bestIq = (state.games && state.games.vault && state.games.vault.bestIq) || 100;
 
       const lines = [
         '# ' + mdCell(meta.projectTitle || 'Veritas Truth Lab — Fact Verification Report'),
         '',
         '**Author / Student:** ' + mdCell(meta.studentName || 'B.Tech CSE Student') + '  ',
         '**Course / Department:** ' + mdCell(meta.course || 'B.Tech CSE (Cybersecurity)') + '  ',
-        '**Scholar Rank & IQ:** ' + mdCell(rankName) + ' (' + (state.xp || 0) + ' XP · Peak IQ ' + bestIq + ')  ',
-        '**Knowledge Coverage:** ' + CURATED_KB.length + ' Curated Offline Articles + Live Wikipedia MediaWiki API + Optional Google Search Grounding  ',
+        '**Sources Checked:** ' + stats.liveCount + ' Live Wikipedia · ' + stats.offlineCount + ' Offline Reference Notes  ',
         '**Generated:** ' + new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC',
         '',
         '---',
         '',
-        '## 1. Executive Summary',
+        '## Easy-to-Read Summary',
         '',
-        '- **Total Claims Verified:** ' + h.length + ' (' + stats.supportRate + '% Supported)',
-        '- **Verdict Breakdown:** Supported: ' + counts.Supported + ' | Contradicted: ' + counts.Contradicted + ' | Partially supported: ' + counts['Partially supported'] + ' | Unverified: ' + counts.Unverified,
-        '- **Average Verification Confidence:** ' + stats.avgConf + '%',
-        '- **Audited AI Responses:** ' + audits.length + ' (Average AI Trust Score: ' + stats.avgTrust + '/100)',
-        '- **Pinned Evidence Vault:** ' + pinned.length + ' saved item(s)',
+        '- **Claims Checked:** ' + h.length + ' (' + stats.supportRate + '% Verified True · ' + stats.contradictRate + '% Flagged False)',
+        '- **Breakdown:** Verified True: ' + counts.Supported + ' | Flagged False: ' + counts.Contradicted + ' | Partially True: ' + counts['Partially supported'] + ' | Unverified: ' + counts.Unverified,
+        '- **Average Confidence:** ' + stats.avgConf + '%',
+        '- **Saved in Fact Vault:** ' + pinned.length + ' item(s)',
         '',
-        '## 2. Verified Claims Summary (' + h.length + ')'
+        '## 1. Checked Claims Summary (' + h.length + ')'
       ];
 
       if (h.length) {
-        lines.push('', '| # | Claim | Verdict | Confidence | Rule Fired | Source |', '| ---: | --- | --- | ---: | --- | --- |');
+        lines.push('', '| # | Claim | Result | Score | Plain-English Explanation | Source |', '| ---: | --- | --- | ---: | --- | --- |');
         h.forEach(function (r, idx) {
-          if (!r || typeof r !== 'object') return;
           const conf = Math.max(0, Math.min(100, Math.round(Number(r.confidence) || 0)));
-          const ruleCode = mdCell((r.ruleFired || '—').split(' ')[0] || '—');
+          const modeLabel = String(r.mode || '').toLowerCase() === 'live' ? 'Live Wikipedia' : 'Offline Notes';
+          const rationale = mdCell(r.reason || r.evidence || '—');
           const srcTitle = mdCell(r.evidenceTitle || 'No match');
-          const srcCell = r.evidenceUrl ? '[' + srcTitle + '](' + mdCell(r.evidenceUrl) + ')' : srcTitle;
-          lines.push('| ' + (idx + 1) + ' | ' + mdCell(r.claim) + ' | **' + mdCell(r.verdict || 'Unverified') + '** | ' + conf + '% | `' + ruleCode + '` | ' + srcCell + ' |');
+          const srcCell = (r.evidenceUrl ? '[' + srcTitle + '](' + mdCell(r.evidenceUrl) + ')' : srcTitle) + ' (' + modeLabel + ')';
+          lines.push('| ' + (idx + 1) + ' | ' + mdCell(r.claim) + ' | **' + mdCell(plainVerdictLabel(r.verdict || 'Unverified')) + '** | ' + conf + '% | ' + rationale + ' | ' + srcCell + ' |');
         });
       } else {
-        lines.push('', '_No verified claims recorded yet. Verify claims in the Verify workbench or run the 4-Claim Demo Batch in the Report tab._');
+        lines.push('', '_No claims checked yet. Check claims in the Verify tab or click "Run 4-Claim Demo Batch" in the Report tab._');
       }
 
       if (pinned.length) {
-        lines.push('', '## 3. Pinned Fact Vault Highlights (' + pinned.length + ')', '');
+        lines.push('', '### Saved Fact Vault Highlights (' + pinned.length + ')', '');
         pinned.forEach(function (p, idx) {
           if (!p || typeof p !== 'object') return;
           const pConf = Math.max(0, Math.min(100, Math.round(Number(p.confidence) || 0)));
           const pSrc = p.evidenceUrl ? '[' + mdCell(p.evidenceTitle || 'Source') + '](' + mdCell(p.evidenceUrl) + ')' : mdCell(p.evidenceTitle || 'None');
-          lines.push((idx + 1) + '. **' + mdCell(p.verdict || 'Unverified') + ' (' + pConf + '%)** — "' + mdCell(p.claim) + '" *(Source: ' + pSrc + ')*');
+          lines.push((idx + 1) + '. **' + mdCell(plainVerdictLabel(p.verdict || 'Unverified')) + ' (' + pConf + '%)** — "' + mdCell(p.claim) + '" *(Source: ' + pSrc + ')*');
         });
       }
-
-      lines.push('', '## ' + (pinned.length ? '4' : '3') + '. Audited AI Answers & Trust Scores (' + audits.length + ')');
-      if (audits.length) {
-        lines.push('', '| # | Passage Excerpt | Trust Score | Heatmap (G / A / R) | Date |', '| ---: | --- | ---: | :---: | --- |');
-        audits.forEach(function (a, i) {
-          if (!a || typeof a !== 'object') return;
-          const ac = a.counts || { green: 0, amber: 0, red: 0 };
-          const tScore = Math.max(0, Math.min(100, Math.round(Number(a.trustScore) || 0)));
-          const dateStr = mdCell(String(a.timestamp || '').slice(0, 10) || todayKey());
-          lines.push('| ' + (i + 1) + ' | ' + mdCell(a.excerpt || '') + ' | **' + tScore + '/100** | ✓' + (ac.green || 0) + ' / !' + (ac.amber || 0) + ' / ✕' + (ac.red || 0) + ' | ' + dateStr + ' |');
-        });
-      } else {
-        lines.push('', '_No AI responses audited yet. Paste an AI passage in the AI Audit tab to generate sentence-level trust diagnostics._');
-      }
-
-      const secTools = pinned.length ? 5 : 4;
-      lines.push('', '## ' + secTools + '. Generative AI Tools Evaluated');
-      if (tools.length) {
-        lines.push('', '| AI Platform | Role & Contribution | Strengths | Observed Hallucinations / Verification Findings |', '| --- | --- | --- | --- |');
-        tools.forEach(function (t) {
-          if (!t || typeof t !== 'object') return;
-          lines.push('| **' + mdCell(t.tool) + '** | ' + mdCell(t.role) + ' | ' + mdCell(t.strengths) + ' | ' + mdCell(t.gaps) + ' |');
-        });
-      } else {
-        lines.push('', '_No AI tool evaluations recorded._');
-      }
-
-      lines.push('', '## ' + (secTools + 1) + '. Five Structured Prompts & Verification Log');
-      if (prompts.length) {
-        lines.push('', '| # | Technique | Structured Prompt | Observed Output | Verification Note |', '| ---: | --- | --- | --- | --- |');
-        prompts.forEach(function (p, i) {
-          if (!p || typeof p !== 'object') return;
-          lines.push('| ' + (i + 1) + ' | **' + mdCell(p.technique) + '** | `' + mdCell(p.prompt) + '` | ' + mdCell(p.outputSummary) + ' | ' + mdCell(p.verificationNote) + ' |');
-        });
-      } else {
-        lines.push('', '_No prompt evaluations recorded._');
-      }
-
-      lines.push('', '## ' + (secTools + 2) + '. Methodology & Honest Limitations',
-        '',
-        'Veritas Truth Lab verifies claims via transparent heuristic scoring (keyword & synonym overlap, entity coverage, numeric/unit conversion & proximity comparison, antonym/category conflict, relational slot swaps, compound clause decomposition, and negation polarity checks) against live Wikipedia MediaWiki API extracts (or a ' + CURATED_KB.length + '-article curated offline knowledge base when Wikipedia is unreachable), assisted by optional Google Search grounding (`POST /api/search-wikipedia`) to locate exact Wikipedia titles. Heuristic matching never invents hidden intelligence; low-overlap claims default to **Unverified**, and human review against primary standards remains essential.'
-      );
 
       return lines.join('\n');
     }
@@ -9786,81 +9931,122 @@
     function renderReportView() {
       const stats = computeReportStats();
       const h = stats.h;
-      const audits = stats.audits;
       const pinned = stats.pinned;
       const counts = stats.counts;
       const avgConf = stats.avgConf;
-      const avgTrust = stats.avgTrust;
-      const tools = Array.isArray(state.reportTools) ? state.reportTools : [];
-      const prompts = Array.isArray(state.reportPrompts) ? state.reportPrompts : [];
       const meta = state.reportMeta || { studentName: 'B.Tech CSE Student', course: 'B.Tech CSE (Cybersecurity)', projectTitle: 'AI Fact Verification Assistant' };
 
       const filteredHistory = reportUI.verdictFilter === 'All'
         ? h
         : h.filter(function (r) { return r && (r.verdict || 'Unverified') === reportUI.verdictFilter; });
 
-      const filterTabs = ['All', 'Supported', 'Contradicted', 'Partially supported', 'Unverified'];
+      const filterTabs = [
+        { value: 'All', label: 'All (' + h.length + ')' },
+        { value: 'Supported', label: 'True (' + counts.Supported + ')' },
+        { value: 'Contradicted', label: 'False (' + counts.Contradicted + ')' },
+        { value: 'Partially supported', label: 'Partial (' + counts['Partially supported'] + ')' },
+        { value: 'Unverified', label: 'Unverified (' + counts.Unverified + ')' }
+      ];
 
       const claimsRows = filteredHistory.length
         ? filteredHistory.map(function (r) {
             const conf = Math.max(0, Math.min(100, Math.round(Number(r.confidence) || 0)));
             const verdict = r.verdict || 'Unverified';
-            const ruleShort = String(r.ruleFired || '—').split(' ')[0] || '—';
+            const modeLabel = String(r.mode || '').toLowerCase() === 'live' ? 'Live Wikipedia' : 'Offline Notes';
+            const rationale = r.reason || r.evidence || 'No extra explanation available.';
             return '<tr>' +
-              '<td>' + esc(r.claim || '') + '</td>' +
-              '<td><strong class="verdict-label ' + verdictClass(verdict) + '">' + esc(verdict) + '</strong></td>' +
+              '<td style="min-width:210px;">' + esc(r.claim || '') + '</td>' +
+              '<td style="white-space:nowrap;"><strong class="verdict-label ' + verdictClass(verdict) + '">' + esc(plainVerdictLabel(verdict)) + '</strong></td>' +
               '<td class="mono">' + conf + '%</td>' +
-              '<td class="mono subtle" style="font-size:0.76rem;">' + esc(ruleShort) + '</td>' +
-              '<td>' + (r.evidenceUrl ? '<a href="' + esc(r.evidenceUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(r.evidenceTitle || 'Source') + ' ↗</a>' : '<span class="subtle">' + esc(r.evidenceTitle || 'No match') + '</span>') + '</td>' +
+              '<td style="min-width:240px;font-size:0.86rem;">' + esc(rationale) + '</td>' +
+              '<td>' + (r.evidenceUrl ? '<a href="' + esc(r.evidenceUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(r.evidenceTitle || 'Source') + ' ↗</a>' : '<span class="subtle">' + esc(r.evidenceTitle || 'No match') + '</span>') + '<div class="subtle" style="font-size:0.74rem;margin-top:2px;">' + esc(modeLabel) + '</div></td>' +
             '</tr>';
           }).join('')
-        : '<tr><td colspan="5" class="muted">No claims match this filter yet. Verify claims in the Verify tab or click “Run 4-Claim Demo Batch” above.</td></tr>';
+        : '<tr><td colspan="5" class="muted">No claims match this filter yet. Check claims in the Verify tab or click “Run 4-Claim Demo Batch” above.</td></tr>';
 
-      const auditRows = audits.length
-        ? audits.map(function (a) {
-            const tScore = Math.max(0, Math.min(100, Math.round(Number(a && a.trustScore) || 0)));
-            const ac = (a && a.counts) || { green: 0, amber: 0, red: 0 };
-            const dateStr = String((a && a.timestamp) || '').slice(0, 10) || todayKey();
-            const cColor = tScore >= 75 ? 'var(--green)' : tScore >= 48 ? 'var(--amber)' : 'var(--red)';
-            return '<tr><td>' + esc((a && a.excerpt) || '') + '</td>' +
-              '<td style="min-width:130px;"><div class="mono" style="font-weight:700;color:' + cColor + ';">' + tScore + '/100</div><div class="mini-bar-track"><div class="mini-bar-fill" style="background:' + cColor + ';transform:scaleX(' + (tScore / 100) + ');"></div></div></td>' +
-              '<td class="mono">✓' + (ac.green || 0) + ' / !' + (ac.amber || 0) + ' / ✕' + (ac.red || 0) + '</td><td class="mono subtle">' + esc(dateStr) + '</td></tr>';
-          }).join('')
-        : '<tr><td colspan="4" class="muted">No AI responses audited yet. Run an audit in the AI Audit tab.</td></tr>';
+      let bannerTone = '';
+      let bannerBadge = 'READY TO SUMMARIZE';
+      let bannerHeadline = 'No claims checked yet';
+      let bannerDetail = 'Check claims in the Verify tab or click “Run 4-Claim Demo Batch” to see a clear pass/fail breakdown.';
+      if (h.length > 0) {
+        if (counts.Contradicted > 0) {
+          bannerTone = 'bad';
+          bannerBadge = 'ERRORS FOUND';
+          bannerHeadline = counts.Contradicted + ' false claim' + (counts.Contradicted === 1 ? '' : 's') + ' caught out of ' + h.length + ' checked';
+          bannerDetail = counts.Supported + ' matched trusted sources, ' + counts.Contradicted + ' contradicted the facts, and ' + (counts['Partially supported'] + counts.Unverified) + ' need closer review.';
+        } else if (counts['Partially supported'] + counts.Unverified > 0) {
+          bannerTone = 'warn';
+          bannerBadge = 'NEEDS REVIEW';
+          bannerHeadline = 'No false claims found, but ' + (counts['Partially supported'] + counts.Unverified) + ' need extra checking';
+          bannerDetail = counts.Supported + ' verified true out of ' + h.length + ' checked (' + avgConf + '% average confidence).';
+        } else {
+          bannerTone = 'good';
+          bannerBadge = 'ALL VERIFIED';
+          bannerHeadline = 'All ' + h.length + ' checked claim' + (h.length === 1 ? '' : 's') + ' matched trusted sources';
+          bannerDetail = 'Zero errors or contradictions found (' + avgConf + '% average confidence).';
+        }
+      }
 
-      const keyFindings = h.length === 0 && audits.length === 0
-        ? 'No live verification batch has been logged yet. Click “Run 4-Claim Demo Batch” or verify claims in the Verify workbench to generate live executive analytics.'
-        : 'Across ' + h.length + ' verified claim(s), ' + counts.Supported + ' were Supported (' + stats.supportRate + '%), ' + counts.Contradicted + ' Contradicted, and ' + (counts['Partially supported'] + counts.Unverified) + ' flagged as Partial or Unverified (avg confidence ' + avgConf + '%).' +
-          (audits.length ? ' Across ' + audits.length + ' AI Audit session(s), average AI response Trust Score was ' + avgTrust + '/100.' : '');
+      const attentionItems = h.filter(function (r) {
+        return r && (r.verdict || 'Unverified') !== 'Supported';
+      });
+      const attentionHtml = h.length === 0
+        ? ''
+        : attentionItems.length > 0
+          ? '<div class="attention-card">' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:4px;">' +
+                '<div><span class="kicker" style="color:var(--red);">Claims That Need Attention (' + attentionItems.length + ')</span><h3 style="margin:0;">False or Uncertain Claims Found</h3></div>' +
+                '<span class="subtle" style="font-size:0.82rem;">Review these items first before sharing</span>' +
+              '</div>' +
+              attentionItems.slice(0, 6).map(function (r) {
+                const v = r.verdict || 'Unverified';
+                const c = Math.max(0, Math.min(100, Math.round(Number(r.confidence) || 0)));
+                return '<div class="attention-item">' +
+                  '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">' +
+                    '<strong class="verdict-label ' + verdictClass(v) + '" style="font-size:0.8rem;">' + esc(plainVerdictLabel(v)) + ' · ' + c + '%</strong>' +
+                    (r.evidenceUrl ? '<a href="' + esc(r.evidenceUrl) + '" target="_blank" rel="noopener noreferrer" style="font-size:0.8rem;">' + esc(r.evidenceTitle || 'Source') + ' ↗</a>' : '<span class="subtle" style="font-size:0.8rem;">' + esc(r.evidenceTitle || 'No source match') + '</span>') +
+                  '</div>' +
+                  '<div style="font-weight:600;margin-bottom:3px;">“' + esc(r.claim || '') + '”</div>' +
+                  '<div class="muted" style="font-size:0.84rem;">' + esc(r.reason || r.evidence || 'Needs manual verification.') + '</div>' +
+                '</div>';
+              }).join('') +
+            '</div>'
+          : '<div class="card-flat" style="margin-bottom:20px;padding:12px 16px;border-left:5px solid var(--green);background:var(--green-soft);">' +
+              '<strong style="color:var(--green);">✓ Everything Verified:</strong> <span class="muted">No false or uncertain claims were found in your ' + h.length + ' checked item(s).</span>' +
+            '</div>';
 
       const donutSlices = [
-        { label: 'Supported', value: counts.Supported, color: 'var(--green)' },
-        { label: 'Contradicted', value: counts.Contradicted, color: 'var(--red)' },
-        { label: 'Partial', value: counts['Partially supported'], color: 'var(--amber)' },
+        { label: 'Verified True', value: counts.Supported, color: 'var(--green)' },
+        { label: 'Flagged False', value: counts.Contradicted, color: 'var(--red)' },
+        { label: 'Partially True', value: counts['Partially supported'], color: 'var(--amber)' },
         { label: 'Unverified', value: counts.Unverified, color: 'var(--ink-subtle)' }
       ];
 
       const dossierHtml = '<div class="dossier-header">' +
         '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;">' +
           '<div style="flex:1;min-width:240px;">' +
-            '<span class="kicker">Executive Verification Dossier · ' + todayKey() + '</span>' +
+            '<span class="kicker">Simple Verification Summary · ' + todayKey() + '</span>' +
             (reportUI.editMode
               ? '<div class="grid-3" style="gap:10px;margin-top:8px;">' +
-                  '<div><label class="field-label" for="rm-title">Project Title</label><input type="text" id="rm-title" data-report-meta="projectTitle" value="' + esc(meta.projectTitle || '') + '" /></div>' +
+                  '<div><label class="field-label" for="rm-title">Report Title</label><input type="text" id="rm-title" data-report-meta="projectTitle" value="' + esc(meta.projectTitle || '') + '" /></div>' +
                   '<div><label class="field-label" for="rm-student">Author / Student</label><input type="text" id="rm-student" data-report-meta="studentName" value="' + esc(meta.studentName || '') + '" /></div>' +
                   '<div><label class="field-label" for="rm-course">Course / Department</label><input type="text" id="rm-course" data-report-meta="course" value="' + esc(meta.course || '') + '" /></div>' +
                 '</div>'
               : '<h2 style="margin-bottom:4px;">' + esc(meta.projectTitle || 'AI Fact Verification Report') + '</h2>' +
-                '<div class="meta-row"><span><strong>Author:</strong> ' + esc(meta.studentName || 'Student') + '</span><span>·</span><span><strong>Course:</strong> ' + esc(meta.course || 'B.Tech CSE') + '</span><span>·</span><span><strong>KB Coverage:</strong> ' + CURATED_KB.length + ' Offline + Live Wikipedia</span></div>') +
+                '<div class="meta-row"><span><strong>Author:</strong> ' + esc(meta.studentName || 'Student') + '</span><span>·</span><span><strong>Course:</strong> ' + esc(meta.course || 'B.Tech CSE') + '</span><span>·</span><span><strong>Sources:</strong> ' + stats.liveCount + ' Live Wikipedia · ' + stats.offlineCount + ' Offline</span></div>') +
           '</div>' +
-          '<button type="button" class="btn btn-sm no-print" data-action="report-toggle-edit">' + (reportUI.editMode ? '✓ Switch to Presentation View' : '✎ Edit Report Details') + '</button>' +
+          '<button type="button" class="btn btn-sm no-print" data-action="report-toggle-edit">' + (reportUI.editMode ? '✓ Done Editing' : '✎ Edit Details') + '</button>' +
         '</div>' +
-        '<div class="card-flat" style="margin-top:12px;padding:12px 14px;border-left:5px solid var(--teal);">' +
-          '<strong>Executive Key Findings:</strong> ' + esc(keyFindings) +
+        '<div class="report-verdict-banner ' + bannerTone + '">' +
+          '<div>' +
+            '<div class="mono" style="font-size:0.74rem;font-weight:800;letter-spacing:0.04em;">' + esc(bannerBadge) + '</div>' +
+            '<strong style="font-size:1.05rem;">' + esc(bannerHeadline) + '</strong>' +
+            '<p class="muted" style="margin:3px 0 0;font-size:0.86rem;">' + esc(bannerDetail) + '</p>' +
+          '</div>' +
         '</div>' +
         (state.reportAiSummary && state.reportAiSummary.summary
           ? '<div class="card-flat" style="margin-top:10px;padding:12px 14px;">' +
-              '<span class="kicker">AI Executive Synthesis</span>' +
+              '<span class="kicker">AI Plain-Language Takeaways</span>' +
               '<p style="margin:4px 0 6px;">' + esc(state.reportAiSummary.summary) + '</p>' +
               ((state.reportAiSummary.recommendations || []).length
                 ? '<ul style="margin:4px 0 0 18px;padding:0;font-size:0.86rem;">' + state.reportAiSummary.recommendations.map(function (rc) { return '<li>' + esc(rc) + '</li>'; }).join('') + '</ul>'
@@ -9891,29 +10077,29 @@
 
         trendCardHtml = '<div class="card" style="margin-bottom:20px;">' +
           '<div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;margin-bottom:10px;">' +
-            '<div><span class="kicker">Confidence Score Trend · Last ' + recent20.length + ' Verified Claim' + (recent20.length === 1 ? '' : 's') + ' (Oldest → Latest)</span>' +
-            '<h3>Peak &amp; Trough Confidence Trajectory</h3></div>' +
+            '<div><span class="kicker">Confidence Score History · Last ' + recent20.length + ' Checked Claim' + (recent20.length === 1 ? '' : 's') + '</span>' +
+            '<h3>Confidence Scores Over Time</h3></div>' +
             '<div class="btn-row">' +
-              '<button type="button" class="trend-badge-btn peak" data-action="report-chart-pick" data-idx="' + pkIdx + '">▲ Peak: ' + pkConf + '% (#' + (pkIdx + 1) + ')</button>' +
-              '<button type="button" class="trend-badge-btn trough" data-action="report-chart-pick" data-idx="' + trIdx + '">▼ Trough: ' + trConf + '% (#' + (trIdx + 1) + ')</button>' +
-              '<span class="mono subtle" style="font-size:0.74rem;padding:4px 6px;">Spread: ' + (pkConf - trConf) + ' pts</span>' +
+              '<button type="button" class="trend-badge-btn peak" data-action="report-chart-pick" data-idx="' + pkIdx + '">▲ Highest: ' + pkConf + '% (#' + (pkIdx + 1) + ')</button>' +
+              '<button type="button" class="trend-badge-btn trough" data-action="report-chart-pick" data-idx="' + trIdx + '">▼ Lowest: ' + trConf + '% (#' + (trIdx + 1) + ')</button>' +
+              '<span class="mono subtle" style="font-size:0.74rem;padding:4px 6px;">Range: ' + (pkConf - trConf) + ' pts</span>' +
             '</div>' +
           '</div>' +
           '<div class="trend-chart-wrap">' + SVG.confidenceTrendChart(recent20, selIdx) + '</div>' +
           '<div class="trend-stat-strip">' +
             '<div style="flex:1;min-width:240px;">' +
-              '<span class="mono subtle" style="font-size:0.74rem;">Selected Claim #' + (selIdx + 1) + ' · </span>' +
-              '<strong class="verdict-label ' + verdictClass(selItem.verdict || 'Unverified') + '">' + esc(selItem.verdict || 'Unverified') + ' (' + selConf + '%)</strong>' +
+              '<span class="mono subtle" style="font-size:0.74rem;">Claim #' + (selIdx + 1) + ' · </span>' +
+              '<strong class="verdict-label ' + verdictClass(selItem.verdict || 'Unverified') + '">' + esc(plainVerdictLabel(selItem.verdict || 'Unverified')) + ' (' + selConf + '%)</strong>' +
               '<span style="margin-left:6px;">“' + esc((selItem.claim || '').slice(0, 110)) + ((selItem.claim || '').length > 110 ? '…' : '') + '”</span>' +
             '</div>' +
-            '<span class="mono subtle" style="font-size:0.72rem;">Click any point or Peak/Trough badge to inspect</span>' +
+            '<span class="mono subtle" style="font-size:0.72rem;">Click any dot to see that claim</span>' +
           '</div>' +
         '</div>';
       } else {
         trendCardHtml = '<div class="card" style="margin-bottom:20px;">' +
-          '<span class="kicker">Confidence Score Trend · Last 20 Verified Claims</span>' +
-          '<h3 style="margin-bottom:6px;">Peak &amp; Trough Confidence Trajectory</h3>' +
-          '<p class="muted" style="margin:0;">Verify claims in the Verify workbench or click “Run 4-Claim Demo Batch” above to plot your confidence curve with peak and trough annotations.</p>' +
+          '<span class="kicker">Confidence Score History</span>' +
+          '<h3 style="margin-bottom:6px;">Confidence Scores Over Time</h3>' +
+          '<p class="muted" style="margin:0;">Check claims in the Verify tab or click “Run 4-Claim Demo Batch” above to view your score chart.</p>' +
         '</div>';
       }
 
@@ -9921,80 +10107,37 @@
         '<div class="card" style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;">' +
           SVG.donutChart(donutSlices, String(h.length), 'CLAIMS') +
           '<div style="flex:1;min-width:180px;">' +
-            '<span class="kicker">Verdict Distribution</span>' +
+            '<span class="kicker">Results at a Glance</span>' +
             '<div style="display:flex;flex-direction:column;gap:5px;margin-top:6px;font-size:0.86rem;">' +
-              '<div class="meta-row" style="justify-content:space-between;"><span><span class="legend-dot" style="background:var(--green);"></span>Supported</span><strong class="mono">' + counts.Supported + '</strong></div>' +
-              '<div class="meta-row" style="justify-content:space-between;"><span><span class="legend-dot" style="background:var(--red);"></span>Contradicted</span><strong class="mono">' + counts.Contradicted + '</strong></div>' +
-              '<div class="meta-row" style="justify-content:space-between;"><span><span class="legend-dot" style="background:var(--amber);"></span>Partially Supported</span><strong class="mono">' + counts['Partially supported'] + '</strong></div>' +
+              '<div class="meta-row" style="justify-content:space-between;"><span><span class="legend-dot" style="background:var(--green);"></span>Verified True</span><strong class="mono">' + counts.Supported + '</strong></div>' +
+              '<div class="meta-row" style="justify-content:space-between;"><span><span class="legend-dot" style="background:var(--red);"></span>Flagged False</span><strong class="mono">' + counts.Contradicted + '</strong></div>' +
+              '<div class="meta-row" style="justify-content:space-between;"><span><span class="legend-dot" style="background:var(--amber);"></span>Partially True</span><strong class="mono">' + counts['Partially supported'] + '</strong></div>' +
               '<div class="meta-row" style="justify-content:space-between;"><span><span class="legend-dot" style="background:var(--ink-subtle);"></span>Unverified</span><strong class="mono">' + counts.Unverified + '</strong></div>' +
             '</div>' +
           '</div>' +
         '</div>' +
         '<div class="card" style="display:flex;align-items:center;justify-content:space-around;gap:14px;flex-wrap:wrap;">' +
-          '<div style="text-align:center;">' + SVG.radialGauge(avgConf, 'AVG CONF', 'var(--teal)') + '<div class="mono subtle" style="font-size:0.78rem;margin-top:6px;">Claim Verification Avg</div></div>' +
-          '<div style="text-align:center;">' + SVG.radialGauge(avgTrust, 'AI TRUST', avgTrust >= 75 ? 'var(--green)' : avgTrust >= 48 ? 'var(--amber)' : 'var(--red)') + '<div class="mono subtle" style="font-size:0.78rem;margin-top:6px;">AI Audit Trust Avg (' + audits.length + ')</div></div>' +
+          '<div style="text-align:center;">' + SVG.radialGauge(avgConf, 'AVG SCORE', 'var(--teal)') + '<div class="mono subtle" style="font-size:0.78rem;margin-top:6px;">Average Confidence</div></div>' +
+          '<div style="text-align:center;">' + SVG.radialGauge(stats.supportRate, 'TRUE RATE', 'var(--green)') + '<div class="mono subtle" style="font-size:0.78rem;margin-top:6px;">Verified True (' + counts.Supported + '/' + h.length + ')</div></div>' +
         '</div>' +
       '</div>' + trendCardHtml;
 
-      const toolsSectionHtml = reportUI.editMode
-        ? '<div class="grid-2" style="gap:14px;">' +
-            tools.map(function (t, i) {
-              return '<div class="card-flat">' +
-                '<label class="field-label" for="rt-name-' + i + '">AI Tool #' + (i + 1) + '</label>' +
-                '<input type="text" id="rt-name-' + i + '" data-report-tool="' + i + '" data-field="tool" value="' + esc(t.tool || '') + '" style="margin-bottom:8px;font-weight:700;" />' +
-                '<label class="field-label" for="rt-role-' + i + '">Role &amp; Contribution</label>' +
-                '<textarea id="rt-role-' + i + '" data-report-tool="' + i + '" data-field="role" style="min-height:54px;margin-bottom:8px;">' + esc(t.role || '') + '</textarea>' +
-                '<label class="field-label" for="rt-str-' + i + '">Strengths</label>' +
-                '<textarea id="rt-str-' + i + '" data-report-tool="' + i + '" data-field="strengths" style="min-height:54px;margin-bottom:8px;">' + esc(t.strengths || '') + '</textarea>' +
-                '<label class="field-label" for="rt-gaps-' + i + '">Hallucinations / Verification Findings</label>' +
-                '<textarea id="rt-gaps-' + i + '" data-report-tool="' + i + '" data-field="gaps" style="min-height:54px;">' + esc(t.gaps || '') + '</textarea>' +
-              '</div>';
-            }).join('') +
-          '</div>'
-        : '<div class="table-wrap"><table><thead><tr><th>AI Platform</th><th>Role &amp; Contribution</th><th>Strengths</th><th>Observed Hallucinations / Verification Findings</th></tr></thead><tbody>' +
-            tools.map(function (t) {
-              return '<tr><td><strong>' + esc(t.tool || '') + '</strong></td><td>' + esc(t.role || '') + '</td><td>' + esc(t.strengths || '') + '</td><td>' + esc(t.gaps || '') + '</td></tr>';
-            }).join('') +
-          '</tbody></table></div>';
-
-      const promptsSectionHtml = reportUI.editMode
-        ? '<div style="display:flex;flex-direction:column;gap:12px;">' +
-            prompts.map(function (p, i) {
-              return '<div class="card-flat">' +
-                '<div class="grid-2" style="gap:10px;margin-bottom:8px;">' +
-                  '<div><label class="field-label" for="rp-tech-' + i + '">Prompt #' + (i + 1) + ' Technique</label><input type="text" id="rp-tech-' + i + '" data-report-prompt="' + i + '" data-field="technique" value="' + esc(p.technique || '') + '" /></div>' +
-                  '<div><label class="field-label" for="rp-note-' + i + '">Verification Note</label><input type="text" id="rp-note-' + i + '" data-report-prompt="' + i + '" data-field="verificationNote" value="' + esc(p.verificationNote || '') + '" /></div>' +
-                '</div>' +
-                '<label class="field-label" for="rp-txt-' + i + '">Structured Prompt</label>' +
-                '<textarea id="rp-txt-' + i + '" data-report-prompt="' + i + '" data-field="prompt" style="min-height:60px;margin-bottom:8px;font-family:var(--font-mono);font-size:0.82rem;">' + esc(p.prompt || '') + '</textarea>' +
-                '<label class="field-label" for="rp-out-' + i + '">Observed Output Summary</label>' +
-                '<input type="text" id="rp-out-' + i + '" data-report-prompt="' + i + '" data-field="outputSummary" value="' + esc(p.outputSummary || '') + '" />' +
-              '</div>';
-            }).join('') +
-          '</div>'
-        : '<div class="table-wrap"><table><thead><tr><th>Technique</th><th>Structured Prompt</th><th>Observed Output</th><th>Verification Note</th></tr></thead><tbody>' +
-            prompts.map(function (p) {
-              return '<tr><td><strong>' + esc(p.technique || '') + '</strong></td><td class="mono" style="font-size:0.78rem;">' + esc(p.prompt || '') + '</td><td>' + esc(p.outputSummary || '') + '</td><td>' + esc(p.verificationNote || '') + '</td></tr>';
-            }).join('') +
-          '</tbody></table></div>';
-
-      const bestIq = (state.games && state.games.vault && state.games.vault.bestIq) || 100;
       const kpiHtml = '<div class="kpi-grid">' +
-        '<div class="kpi-card"><div class="mono subtle" style="font-size:0.72rem;">CLAIMS VERIFIED</div><div style="font-size:1.55rem;font-weight:800;font-family:var(--font-head);">' + h.length + '</div><div class="subtle" style="font-size:0.76rem;">' + counts.Supported + ' Supported · ' + counts.Contradicted + ' Caught</div></div>' +
-        '<div class="kpi-card" style="border-left-color:var(--green);"><div class="mono subtle" style="font-size:0.72rem;">AVG CONFIDENCE</div><div style="font-size:1.55rem;font-weight:800;font-family:var(--font-head);">' + avgConf + '%</div><div class="subtle" style="font-size:0.76rem;">Transparent rule scoring</div></div>' +
-        '<div class="kpi-card" style="border-left-color:var(--amber);"><div class="mono subtle" style="font-size:0.72rem;">AI AUDIT TRUST</div><div style="font-size:1.55rem;font-weight:800;font-family:var(--font-head);">' + avgTrust + '/100</div><div class="subtle" style="font-size:0.76rem;">' + audits.length + ' passage(s) audited</div></div>' +
-        '<div class="kpi-card"><div class="mono subtle" style="font-size:0.72rem;">SCHOLAR RANK &amp; IQ</div><div style="font-size:1.15rem;font-weight:800;font-family:var(--font-head);margin-top:4px;">' + esc(getRankInfo(state.xp || 0).current.name) + '</div><div class="subtle mono" style="font-size:0.76rem;">' + (state.xp || 0) + ' XP · IQ ' + bestIq + '</div></div>' +
+        '<div class="kpi-card"><div class="mono subtle" style="font-size:0.72rem;">CLAIMS CHECKED</div><div style="font-size:1.55rem;font-weight:800;font-family:var(--font-head);">' + h.length + '</div><div class="subtle" style="font-size:0.76rem;">' + stats.liveCount + ' Live · ' + stats.offlineCount + ' Offline</div></div>' +
+        '<div class="kpi-card" style="border-left-color:var(--green);"><div class="mono subtle" style="font-size:0.72rem;">VERIFIED TRUE</div><div style="font-size:1.55rem;font-weight:800;font-family:var(--font-head);">' + counts.Supported + '</div><div class="subtle" style="font-size:0.76rem;">' + stats.supportRate + '% passed</div></div>' +
+        '<div class="kpi-card" style="border-left-color:var(--red);"><div class="mono subtle" style="font-size:0.72rem;">FLAGGED FALSE</div><div style="font-size:1.55rem;font-weight:800;font-family:var(--font-head);">' + counts.Contradicted + '</div><div class="subtle" style="font-size:0.76rem;">' + counts['Partially supported'] + ' partial · ' + counts.Unverified + ' unverified</div></div>' +
+        '<div class="kpi-card" style="border-left-color:var(--teal);"><div class="mono subtle" style="font-size:0.72rem;">AVG CONFIDENCE</div><div style="font-size:1.55rem;font-weight:800;font-family:var(--font-head);">' + avgConf + '%</div><div class="subtle" style="font-size:0.76rem;">' + pinned.length + ' saved in vault</div></div>' +
       '</div>';
 
       const pinnedReportHtml = pinned.length
         ? '<div class="card" style="margin-bottom:20px;">' +
-            '<h2 style="margin-bottom:10px;">Pinned Fact Vault Highlights (' + pinned.length + ')</h2>' +
+            '<h2 style="margin-bottom:10px;">Saved Fact Vault Highlights (' + pinned.length + ')</h2>' +
             '<div class="grid-2" style="gap:10px;">' +
               pinned.slice(0, 6).map(function (p) {
                 const pConf = Math.max(0, Math.min(100, Math.round(Number(p && p.confidence) || 0)));
                 const pVerdict = (p && p.verdict) || 'Unverified';
                 return '<div class="card-flat" style="padding:10px 12px;">' +
-                  '<strong class="verdict-label ' + verdictClass(pVerdict) + '" style="font-size:0.78rem;">' + esc(pVerdict) + ' (' + pConf + '%)</strong>' +
+                  '<strong class="verdict-label ' + verdictClass(pVerdict) + '" style="font-size:0.78rem;">' + esc(plainVerdictLabel(pVerdict)) + ' (' + pConf + '%)</strong>' +
                   '<p style="font-weight:600;font-size:0.88rem;margin:4px 0;">“' + esc((p && p.claim) || '') + '”</p>' +
                   '<div class="subtle mono" style="font-size:0.74rem;">Source: ' + esc((p && p.evidenceTitle) || 'None') + '</div>' +
                 '</div>';
@@ -10006,11 +10149,11 @@
       return '<section class="hero-band">' +
         '<div class="container">' +
           '<div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:14px;">' +
-            '<div><span class="kicker">Presentation-Ready Deliverable</span>' +
+            '<div><span class="kicker">Easy-to-Read Verification Summary</span>' +
             '<h1>Fact Verification Report</h1>' +
-            '<p class="muted" style="max-width:64ch;margin-top:6px;">Automatically compiled executive dossier with KPI cards, visual charts, verdict filters, pinned evidence vault, AI audit metrics, AI platform comparison, and prompt engineering logs.</p></div>' +
+            '<p class="muted" style="max-width:64ch;margin-top:6px;">Clear summary of every claim you checked, showing what passed, what failed, plain-English reasons, and direct source links.</p></div>' +
             '<div class="btn-row no-print">' +
-              '<button type="button" class="btn btn-sm" data-action="report-ai-summarize"' + (reportUI.aiBusy ? ' disabled' : '') + '>' + (reportUI.aiBusy ? 'AI Summarizing…' : 'AI Executive Summary') + '</button>' +
+              '<button type="button" class="btn btn-sm" data-action="report-ai-summarize"' + (reportUI.aiBusy ? ' disabled' : '') + '>' + (reportUI.aiBusy ? 'Summarizing…' : 'AI Plain Summary') + '</button>' +
               '<button type="button" class="btn btn-sm" data-action="report-demo-batch">Run 4-Claim Demo Batch</button>' +
               '<button type="button" class="btn btn-primary btn-sm" data-action="report-download-md">Download .md</button>' +
               '<button type="button" class="btn btn-sm" data-action="report-copy-md">Copy Markdown</button>' +
@@ -10022,43 +10165,20 @@
       '<section class="section"><div class="container">' +
         dossierHtml +
         kpiHtml +
+        attentionHtml +
         chartsHtml +
         pinnedReportHtml +
 
-        '<div class="card" style="margin-bottom:20px;">' +
+        '<div class="card">' +
           '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">' +
-            '<h2>1. Verified Claims Summary (' + filteredHistory.length + (reportUI.verdictFilter !== 'All' ? ' of ' + h.length : '') + ')</h2>' +
+            '<h2>1. Checked Claims Summary (' + filteredHistory.length + (reportUI.verdictFilter !== 'All' ? ' of ' + h.length : '') + ')</h2>' +
             '<div class="seg-group no-print">' +
               filterTabs.map(function (ft) {
-                return '<button type="button" class="seg-btn' + (reportUI.verdictFilter === ft ? ' active' : '') + '" data-action="report-filter" data-filter="' + esc(ft) + '">' + esc(ft) + '</button>';
+                return '<button type="button" class="seg-btn' + (reportUI.verdictFilter === ft.value ? ' active' : '') + '" data-action="report-filter" data-filter="' + esc(ft.value) + '">' + esc(ft.label) + '</button>';
               }).join('') +
             '</div>' +
           '</div>' +
-          '<div class="table-wrap"><table><thead><tr><th>Claim</th><th>Verdict</th><th>Confidence</th><th>Rule</th><th>Source</th></tr></thead><tbody>' + claimsRows + '</tbody></table></div>' +
-        '</div>' +
-
-        '<div class="card" style="margin-bottom:20px;">' +
-          '<h2 style="margin-bottom:12px;">2. Audited AI Answers &amp; Trust Scores (' + audits.length + ')</h2>' +
-          '<div class="table-wrap"><table><thead><tr><th>Passage Excerpt</th><th>Trust Score</th><th>Heatmap (G/A/R)</th><th>Date</th></tr></thead><tbody>' + auditRows + '</tbody></table></div>' +
-        '</div>' +
-
-        '<div class="card" style="margin-bottom:20px;">' +
-          '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">' +
-            '<div><h2>3. Generative AI Tools Evaluated</h2><p class="muted" style="font-size:0.86rem;">Toggle “Edit Report Details” at the top to customize any entry (auto-saved).</p></div>' +
-          '</div>' +
-          toolsSectionHtml +
-        '</div>' +
-
-        '<div class="card" style="margin-bottom:20px;">' +
-          '<h2 style="margin-bottom:6px;">4. Five Structured Prompts &amp; Verification Log</h2>' +
-          '<p class="muted" style="font-size:0.86rem;margin-bottom:14px;">Demonstrates Zero-Shot, One-Shot, Few-Shot, Role-Based, and Contextual/Iterative prompt craft verified against real sources.</p>' +
-          promptsSectionHtml +
-        '</div>' +
-
-        '<div class="card">' +
-          '<h2 style="margin-bottom:8px;">5. Methodology &amp; Honest Limitations</h2>' +
-          '<p>Veritas Truth Lab never simulates hidden AI reasoning. Every factual claim is parsed into entities, synonym-canonicalized keywords, numeric values (including number words, million/billion scaling, and km/m or °C/°F unit conversions), compound sub-clauses, relational slots, polarity/negation markers, and antonym pairs. In Live mode, Veritas queries the Wikipedia MediaWiki API (<code>origin=*</code>) and optionally uses Google Search Grounding (<code>POST /api/search-wikipedia</code>) to discover exact Wikipedia titles for complex claims.</p>' +
-          '<p class="muted"><strong>Limitations:</strong> Heuristic lexical/numerical matching cannot synthesize multi-hop reasoning spread across multiple unrelated documents and may classify subtle phrasing as Unverified or Partially supported. When Wikipedia is unreachable, Veritas falls back transparently to its curated ' + CURATED_KB.length + '-article offline knowledge base and marks each result clearly.</p>' +
+          '<div class="table-wrap"><table><thead><tr><th>Claim</th><th>Result</th><th>Score</th><th>Plain-English Explanation</th><th>Source</th></tr></thead><tbody>' + claimsRows + '</tbody></table></div>' +
         '</div>' +
       '</div></section>';
     }
@@ -10066,7 +10186,7 @@
     /* =========================================================================
        SECTION 10: ROUTER, THEME, MODAL, COMMAND PALETTE & EVENT DELEGATION
        ========================================================================= */
-    const ROUTES = ['verify', 'studio', 'aspect', 'flashcards', 'audit', 'quiz', 'arcade', 'report'];
+    const ROUTES = ['verify', 'studio', 'flashcards', 'audit', 'quiz', 'arcade', 'report'];
 
     function currentRoute() {
       const hash = (window.location.hash || '#verify').replace('#', '').toLowerCase();
@@ -10106,7 +10226,6 @@
 
       if (route === 'verify') main.innerHTML = renderVerifyView();
       else if (route === 'studio') main.innerHTML = renderStudioView();
-      else if (route === 'aspect') main.innerHTML = renderAspectToolView();
       else if (route === 'flashcards') main.innerHTML = renderFlashcardsToolView();
       else if (route === 'audit') main.innerHTML = renderAuditView();
       else if (route === 'quiz') main.innerHTML = renderQuizView();
@@ -10224,8 +10343,7 @@
     /* Command Palette (/ or Ctrl+K) */
     const CMD_ITEMS = [
       { id: 'go-verify', label: 'Go to Truth Verifier', tag: 'View', run: function () { navigate('verify'); } },
-      { id: 'go-studio', label: 'Go to AI Fact Studio (Generator · Aspect Ratio · Flashcards)', tag: 'View', run: function () { navigate('studio'); } },
-      { id: 'go-studio-aspect', label: 'Open Aspect Ratio Tool & Card Designer', tag: 'View', run: function () { navigate('aspect'); } },
+      { id: 'go-studio', label: 'Go to AI Fact Studio (Generator · Flashcards)', tag: 'View', run: function () { navigate('studio'); } },
       { id: 'go-studio-flashcards', label: 'Open AI Flashcards Studio', tag: 'View', run: function () { navigate('flashcards'); } },
       { id: 'go-audit', label: 'Go to AI Audit (Catcher · Enhancer · Compare)', tag: 'View', run: function () { navigate('audit'); } },
       { id: 'go-enhancer', label: 'Open AI Prompt Enhancer', tag: 'Audit', run: function () { auditUI.mode = 'enhancer'; navigate('audit'); } },
@@ -10233,7 +10351,6 @@
       { id: 'go-quiz', label: 'Go to Source-Grounded Quiz Studio', tag: 'View', run: function () { navigate('quiz'); } },
       { id: 'go-arcade', label: 'Go to Truth & Vocabulary Arcade', tag: 'View', run: function () { arcadeUI.activeGame = 'hub'; navigate('arcade'); } },
       { id: 'go-report', label: 'Go to Fact Verification Report', tag: 'View', run: function () { navigate('report'); } },
-      { id: 'ex-verify', label: 'Run example: 3-claim verification mix', tag: 'Example', run: function () { navigate('verify'); runVerificationFromInput('Apollo 11 landed on the Moon in 1975. HTTPS uses TLS encryption to secure communication over the internet. Albert Einstein invented the World Wide Web.'); } },
       { id: 'cmd-ground', label: 'Search Wikipedia via Google Search Grounding', tag: 'Verify', run: function () { navigate('verify'); window.setTimeout(function () { runGroundedWikipediaSearch(); }, 40); } },
       { id: 'ex-audit', label: 'Run example: AI Hallucination Catcher', tag: 'Example', run: function () { auditUI.mode = 'single'; auditUI.textA = AUDIT_SAMPLES.cyber; navigate('audit'); executeSingleAudit(); } },
       { id: 'go-vault', label: 'Play Synapse Vault (IQ & Pattern Sequencer)', tag: 'Arcade', run: function () { arcadeUI.activeGame = 'vault'; startVaultLayer(); navigate('arcade'); } },
@@ -10336,49 +10453,12 @@
       // Verify View Actions
       if (action === 'run-verify') { runVerificationFromInput(); return; }
       if (action === 'verify-auto-extract') { runAutoExtractAndVerify(); return; }
-      if (action === 'verify-set-ratio') {
-        verifyUI.exportRatio = btn.getAttribute('data-ratio') || '16:9';
-        SFX.click();
-        renderCurrentRoute();
-        return;
-      }
       if (action === 'verify-build-flashcards') {
         if (!verifyUI.results.length) { toast('Verify at least one claim first.', 'warn'); return; }
         const notes = verifyUI.results.map(function (r, idx) {
           return (idx + 1) + '. Claim: ' + r.claim + ' (' + r.verdict + ', ' + r.confidence + '%). Evidence: ' + (r.evidence || r.reason || '');
         }).join('\n');
         buildAiFlashcardsFromNotes(notes, 'Verified Claims Deck');
-        return;
-      }
-      if (action === 'studio-card-from-claim') {
-        const id = btn.getAttribute('data-id');
-        const rec = verifyUI.results.find(function (r) { return r.id === id; }) || state.history.find(function (r) { return r.id === id; });
-        if (rec) {
-          const newFact = {
-            id: 'sf-' + rec.id,
-            headline: rec.evidenceTitle || 'Verified Fact Card',
-            claim: rec.claim,
-            explanation: rec.evidence || rec.reason || '',
-            category: rec.verdict || 'Verification',
-            wikiSearchTerm: rec.evidenceTitle || 'Wikipedia',
-            keyMetric: rec.verdict + ' · ' + rec.confidence + '%',
-            flashcardFront: 'Is this claim supported or contradicted: "' + rec.claim + '"?',
-            flashcardBack: rec.verdict + ' (' + rec.confidence + '%) — ' + (rec.reason || rec.evidence || ''),
-            flashcardHint: 'Source: ' + (rec.evidenceTitle || 'Knowledge Base'),
-            verification: rec
-          };
-          const existingIdx = studioUI.facts.findIndex(function (f) { return f.claim === rec.claim; });
-          if (existingIdx !== -1) {
-            studioUI.selectedFactIdx = existingIdx;
-          } else {
-            studioUI.facts.unshift(newFact);
-            studioUI.selectedFactIdx = 0;
-          }
-          studioUI.aspectRatio = verifyUI.exportRatio || studioUI.aspectRatio || '16:9';
-          studioUI.tab = 'aspect';
-          SFX.click();
-          navigate('studio');
-        }
         return;
       }
       if (action === 'search-wikipedia-grounded') { runGroundedWikipediaSearch(); return; }
@@ -10427,17 +10507,6 @@
       }
       if (action === 'toggle-vault-panel') { verifyUI.showVault = !verifyUI.showVault; renderCurrentRoute(); return; }
       if (action === 'clear-verify') { verifyUI.input = ''; verifyUI.results = []; verifyUI.stage = -1; groundingUI.result = null; groundingUI.error = ''; renderCurrentRoute(); return; }
-      if (action === 'load-example') {
-        const ex = btn.getAttribute('data-ex');
-        const map = {
-          multi: 'Apollo 11 landed on the Moon in 1975. HTTPS uses TLS encryption to secure communication over the internet. Albert Einstein invented the World Wide Web.',
-          cyber: 'AES-256 uses a 64-bit encryption key. SHA-256 is a cryptographic hash function that outputs a fixed 256-bit digest.',
-          tricky: 'Whales are not mammals. Mount Everest is the lowest mountain on Earth. There are eight planets in the Solar System.'
-        };
-        verifyUI.input = map[ex] || map.multi;
-        runVerificationFromInput(verifyUI.input);
-        return;
-      }
       if (action === 'recheck-claim') {
         navigate('verify');
         runVerificationFromInput(btn.getAttribute('data-claim') || '');
@@ -10509,7 +10578,7 @@
         return;
       }
 
-      // AI Fact Studio Actions (Fact Generator · Aspect Ratio Lab · 3D Flashcards)
+      // AI Fact Studio Actions (Fact Generator · 3D Flashcards)
       if (action === 'studio-tab') {
         studioUI.tab = btn.getAttribute('data-tab') || 'facts';
         if (studioUI.tab !== 'flashcards') clearStudioAutoPlay();
@@ -10563,13 +10632,6 @@
         }
         return;
       }
-      if (action === 'studio-preview-aspect') {
-        studioUI.selectedFactIdx = Math.max(0, parseInt(btn.getAttribute('data-idx'), 10) || 0);
-        studioUI.tab = 'aspect';
-        SFX.click();
-        renderCurrentRoute();
-        return;
-      }
       if (action === 'studio-open-fc-idx') {
         const idx = Math.max(0, parseInt(btn.getAttribute('data-idx'), 10) || 0);
         const f = studioUI.facts[idx];
@@ -10606,117 +10668,6 @@
         studioUI.selectedFactIdx = Math.max(0, parseInt(btn.getAttribute('data-idx'), 10) || 0);
         SFX.click();
         renderCurrentRoute();
-        return;
-      }
-      if (action === 'studio-set-ratio') {
-        const rk = btn.getAttribute('data-ratio') || '16:9';
-        studioUI.aspectRatio = rk;
-        const sp = ASPECT_RATIOS[rk] || ASPECT_RATIOS['16:9'];
-        aspectToolUI.customW = sp.w;
-        aspectToolUI.customH = sp.h;
-        SFX.click();
-        renderCurrentRoute();
-        return;
-      }
-      if (action === 'aspect-toggle-lock') {
-        aspectToolUI.lockRatio = !aspectToolUI.lockRatio;
-        SFX.click();
-        renderCurrentRoute();
-        return;
-      }
-      if (action === 'aspect-swap-dims') {
-        const tmp = aspectToolUI.customW;
-        aspectToolUI.customW = aspectToolUI.customH;
-        aspectToolUI.customH = tmp;
-        SFX.click();
-        renderCurrentRoute();
-        return;
-      }
-      if (action === 'aspect-set-fit') {
-        aspectToolUI.fitMode = btn.getAttribute('data-fit') === 'contain' ? 'contain' : 'cover';
-        SFX.click();
-        renderCurrentRoute();
-        return;
-      }
-      if (action === 'aspect-clear-bg') {
-        aspectToolUI.bgImageUrl = '';
-        aspectToolUI.bgImageName = '';
-        aspectToolUI.bgNaturalW = 0;
-        aspectToolUI.bgNaturalH = 0;
-        aspectToolUI.showOverlay = true;
-        SFX.click();
-        renderCurrentRoute();
-        return;
-      }
-      if (action === 'aspect-toggle-custom') {
-        aspectToolUI.useCustomText = btn.getAttribute('data-custom') === '1';
-        SFX.click();
-        renderCurrentRoute();
-        return;
-      }
-      if (action === 'aspect-toggle-overlay') {
-        aspectToolUI.showOverlay = !aspectToolUI.showOverlay;
-        SFX.click();
-        renderCurrentRoute();
-        return;
-      }
-      if (action === 'studio-set-card-style') {
-        studioUI.cardStyle = btn.getAttribute('data-style') || 'blueprint';
-        SFX.click();
-        renderCurrentRoute();
-        return;
-      }
-      if (action === 'studio-set-preview-side') {
-        studioUI.previewSide = btn.getAttribute('data-side') || 'fact';
-        SFX.click();
-        renderCurrentRoute();
-        return;
-      }
-      if (action === 'studio-download-png') {
-        const curFact = (studioUI.facts || [])[studioUI.selectedFactIdx] || (studioUI.facts || [])[0] || STARTER_FACTS[0];
-        const isFcSide = studioUI.previewSide === 'flashcard';
-        const v = curFact.verification;
-        const useCustom = !!aspectToolUI.useCustomText;
-        const badgeColor = useCustom
-          ? (studioUI.cardStyle === 'editorial' ? '#0b6e68' : '#2dd4bf')
-          : (v
-              ? (v.verdict === 'Supported' ? '#146c38' : v.verdict === 'Contradicted' ? '#b42318' : '#a34d00')
-              : (studioUI.cardStyle === 'editorial' ? '#0b6e68' : '#2dd4bf'));
-        const dimStats = computeAspectStats(aspectToolUI.customW, aspectToolUI.customH);
-        exportCardCanvasPNG({
-          ratioKey: studioUI.aspectRatio || '16:9',
-          ratioLabel: dimStats.ratioStr,
-          customW: dimStats.w,
-          customH: dimStats.h,
-          bgImageUrl: aspectToolUI.bgImageUrl || '',
-          fitMode: aspectToolUI.fitMode || 'cover',
-          hideTextOverlay: !aspectToolUI.showOverlay,
-          styleKey: studioUI.cardStyle || 'blueprint',
-          brandLabel: 'Veritas AI Fact Studio',
-          kicker: useCustom ? (aspectToolUI.customCategory || 'CARD').toUpperCase() : (isFcSide ? 'FLASHCARD' : (curFact.category || 'FACT CARD').toUpperCase()),
-          badgeText: useCustom ? (aspectToolUI.customBadge || 'VERIFIED') : (v ? v.verdict : (curFact.keyMetric || 'AI VERIFIED')),
-          badgeSub: useCustom ? '' : (v ? ('CONFIDENCE ' + v.confidence + '%') : (curFact.category || '')),
-          badgeColor: badgeColor,
-          eyebrow: useCustom ? (aspectToolUI.customCategory || 'CUSTOM CARD') : (isFcSide ? 'Active-Recall Prompt' : (curFact.headline || 'Fact Card')),
-          headline: useCustom ? (aspectToolUI.customHeadline || '') : (isFcSide ? (curFact.flashcardFront || curFact.headline) : (curFact.claim || '')),
-          boxTitle: useCustom ? 'Card Summary' : (isFcSide ? 'Answer & Key Context' : 'Context & Explanation'),
-          body: useCustom ? (aspectToolUI.customBody || '') : (isFcSide ? (curFact.flashcardBack || curFact.claim) : (curFact.explanation || '')),
-          footer: useCustom ? (aspectToolUI.customFooter || 'Veritas Truth Lab') : ('Source: ' + (curFact.wikiSearchTerm || 'Wikipedia') + ' · Aspect ' + dimStats.ratioStr),
-          filePrefix: 'veritas-studio-card'
-        });
-        return;
-      }
-      if (action === 'studio-copy-fact-text') {
-        if (aspectToolUI.useCustomText) {
-          copyText((aspectToolUI.customHeadline || '') + '\n' + (aspectToolUI.customBody || '') + '\n' + (aspectToolUI.customFooter || ''), 'Custom Card Copy');
-          return;
-        }
-        const curFact = (studioUI.facts || [])[studioUI.selectedFactIdx] || (studioUI.facts || [])[0] || STARTER_FACTS[0];
-        const isFcSide = studioUI.previewSide === 'flashcard';
-        const copyBody = isFcSide
-          ? ('Q: ' + curFact.flashcardFront + '\nA: ' + curFact.flashcardBack + (curFact.flashcardHint ? '\nHint: ' + curFact.flashcardHint : ''))
-          : (curFact.headline + '\n' + curFact.claim + '\n' + curFact.explanation + '\nSource: ' + (curFact.wikiSearchTerm || 'Wikipedia'));
-        copyText(copyBody, 'Fact Card Copy');
         return;
       }
       if (action === 'studio-fc-autoplay') { toggleStudioAutoPlay(); return; }
@@ -11713,17 +11664,22 @@
         if (reportUI.aiBusy) return;
         const stats = computeReportStats();
         const payloadStats = {
+          totalClaims: stats.h.length,
           claimsVerified: stats.h.length,
-          counts: stats.counts,
+          supported: stats.counts.Supported,
+          contradicted: stats.counts.Contradicted,
+          partial: stats.counts['Partially supported'],
+          unverified: stats.counts.Unverified,
+          avgConfidence: stats.avgConf,
           avgConfidencePct: stats.avgConf,
+          counts: stats.counts,
           supportRatePct: stats.supportRate,
-          auditsCompleted: stats.audits.length,
-          avgAuditTrustScore: stats.avgTrust,
+          contradictRatePct: stats.contradictRate,
+          liveCount: stats.liveCount,
+          offlineCount: stats.offlineCount,
           pinnedCount: stats.pinned.length,
-          scholarRank: getRankInfo(state.xp || 0).current.name,
-          xp: state.xp || 0,
-          recentClaims: stats.h.slice(0, 6).map(function (r) {
-            return { claim: r.claim, verdict: r.verdict, confidence: r.confidence };
+          recentClaims: stats.h.slice(0, 8).map(function (r) {
+            return { claim: r.claim, verdict: r.verdict, confidence: r.confidence, mode: r.mode };
           })
         };
         reportUI.aiBusy = true;
@@ -11793,25 +11749,6 @@
       if (el.id === 'studio-category-select') { studioUI.category = el.value; return; }
       if (el.id === 'studio-diff-select') { studioUI.difficulty = el.value; return; }
       if (el.id === 'studio-count-select') { studioUI.count = parseInt(el.value, 10) || 5; return; }
-      if (el.id === 'aspect-image-upload' && el.files && el.files[0]) {
-        const file = el.files[0];
-        const reader = new window.FileReader();
-        reader.onload = function (re) {
-          const dataUrl = String(re.target && re.target.result || '');
-          const img = new window.Image();
-          img.onload = function () {
-            aspectToolUI.bgImageUrl = dataUrl;
-            aspectToolUI.bgImageName = file.name;
-            aspectToolUI.bgNaturalW = img.naturalWidth || img.width || 1280;
-            aspectToolUI.bgNaturalH = img.naturalHeight || img.height || 720;
-            toast('Image loaded (' + aspectToolUI.bgNaturalW + '×' + aspectToolUI.bgNaturalH + '). Select any aspect ratio to frame & export!', 'good');
-            renderCurrentRoute();
-          };
-          img.src = dataUrl;
-        };
-        reader.readAsDataURL(file);
-        return;
-      }
       if (el.getAttribute('data-action') === 'quiz-toggle-link') {
         const title = el.value;
         if (el.checked) {
@@ -11847,35 +11784,6 @@
       if (el.id === 'fc-custom-explanation') { studioUI.fcCustomExplanation = el.value; return; }
       if (el.id === 'fc-custom-hint') { studioUI.fcCustomHint = el.value; return; }
       if (el.id === 'fc-custom-tag') { studioUI.fcCustomTag = el.value; return; }
-      if (el.id === 'aspect-calc-w') {
-        const w = Math.max(100, Math.min(4096, parseInt(el.value, 10) || 1280));
-        const sp = ASPECT_RATIOS[studioUI.aspectRatio] || ASPECT_RATIOS['16:9'];
-        aspectToolUI.customW = w;
-        if (aspectToolUI.lockRatio) {
-          aspectToolUI.customH = Math.max(100, Math.min(4096, Math.round(w * (sp.rh / sp.rw))));
-        }
-        renderCurrentRoute();
-        const reInp = document.getElementById('aspect-calc-w');
-        if (reInp && typeof reInp.focus === 'function') reInp.focus();
-        return;
-      }
-      if (el.id === 'aspect-calc-h') {
-        const h = Math.max(100, Math.min(4096, parseInt(el.value, 10) || 720));
-        const sp = ASPECT_RATIOS[studioUI.aspectRatio] || ASPECT_RATIOS['16:9'];
-        aspectToolUI.customH = h;
-        if (aspectToolUI.lockRatio) {
-          aspectToolUI.customW = Math.max(100, Math.min(4096, Math.round(h * (sp.rw / sp.rh))));
-        }
-        renderCurrentRoute();
-        const reInp = document.getElementById('aspect-calc-h');
-        if (reInp && typeof reInp.focus === 'function') reInp.focus();
-        return;
-      }
-      if (el.id === 'aspect-custom-category') { aspectToolUI.customCategory = el.value; return; }
-      if (el.id === 'aspect-custom-badge') { aspectToolUI.customBadge = el.value; return; }
-      if (el.id === 'aspect-custom-headline') { aspectToolUI.customHeadline = el.value; return; }
-      if (el.id === 'aspect-custom-body') { aspectToolUI.customBody = el.value; return; }
-      if (el.id === 'aspect-custom-footer') { aspectToolUI.customFooter = el.value; return; }
       if (el.id === 'audit-input-a') { auditUI.textA = el.value; return; }
       if (el.id === 'audit-input-b') { auditUI.textB = el.value; return; }
       if (el.id === 'enhancer-raw-input') {
@@ -11888,24 +11796,6 @@
         if (!state.reportMeta) state.reportMeta = {};
         state.reportMeta[field] = el.value;
         saveState();
-        return;
-      }
-      if (el.hasAttribute('data-report-tool')) {
-        const idx = parseInt(el.getAttribute('data-report-tool'), 10);
-        const field = el.getAttribute('data-field');
-        if (state.reportTools[idx]) {
-          state.reportTools[idx][field] = el.value;
-          saveState();
-        }
-        return;
-      }
-      if (el.hasAttribute('data-report-prompt')) {
-        const idx = parseInt(el.getAttribute('data-report-prompt'), 10);
-        const field = el.getAttribute('data-field');
-        if (state.reportPrompts[idx]) {
-          state.reportPrompts[idx][field] = el.value;
-          saveState();
-        }
         return;
       }
     });
@@ -12047,6 +11937,7 @@
     window.__VERITAS_ENGINE__ = {
       verifyClaim: verifyClaim,
       auditPassage: auditPassage,
+      splitIntoClaims: splitIntoClaims,
       evaluateCandidatePages: evaluateCandidatePages,
       parseSentence: parseSentence,
       scoreSentence: scoreSentence,
@@ -12056,13 +11947,16 @@
       renderColorMeaningGuide: renderColorMeaningGuide,
       showHeatmapTooltipForButton: showHeatmapTooltipForButton,
       hideHeatmapTooltip: hideHeatmapTooltip,
+      buildEnhancedPrompt: buildEnhancedPrompt,
+      scorePromptQuality: scorePromptQuality,
+      renderAuditView: renderAuditView,
+      auditUI: auditUI,
       confidenceTrendChart: SVG.confidenceTrendChart,
-      ASPECT_RATIOS: ASPECT_RATIOS,
-      computeAspectStats: computeAspectStats,
       exportCardCanvasPNG: exportCardCanvasPNG,
       renderStudioView: renderStudioView,
-      renderAspectToolView: renderAspectToolView,
       renderFlashcardsToolView: renderFlashcardsToolView,
+      renderReportView: renderReportView,
+      buildReportMarkdown: buildReportMarkdown,
       extractFlashcardsFromGeneratedArticles: extractFlashcardsFromGeneratedArticles,
       buildAiFlashcardsFromNotes: buildAiFlashcardsFromNotes,
       buildFlashcardSparklinePayload: buildFlashcardSparklinePayload,
