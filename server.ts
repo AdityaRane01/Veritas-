@@ -2,9 +2,11 @@ import 'dotenv/config';
 import express from 'express';
 import type { Request, Response } from 'express';
 import http from 'node:http';
+import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GoogleGenAI, Type } from '@google/genai';
+import { buildProjectPresentationBuffer } from './pptGenerator.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -1197,6 +1199,53 @@ async function fetchWikiIntrosBatch(titles: string[]): Promise<Record<string, st
     }
   });
 
+  let cachedPptBuffer: Buffer | null = null;
+  const staticPptPath = path.resolve(__dirname, 'public', 'Veritas_Truth_Lab_Report.pptx');
+
+  async function ensurePptBuffer(): Promise<Buffer> {
+    if (cachedPptBuffer) return cachedPptBuffer;
+    const buffer = await buildProjectPresentationBuffer();
+    cachedPptBuffer = buffer;
+    try {
+      await fs.mkdir(path.dirname(staticPptPath), { recursive: true });
+      await fs.writeFile(staticPptPath, buffer);
+    } catch {
+      // Non-fatal if filesystem is read-only
+    }
+    return buffer;
+  }
+
+  async function sendPptResponse(res: Response, filename: string): Promise<void> {
+    const buffer = await ensurePptBuffer();
+    res.setHeader(
+      'Content-Type',
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+    );
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('Content-Length', String(buffer.length));
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.end(buffer);
+  }
+
+  app.get('/api/project-ppt', async (_req: Request, res: Response) => {
+    try {
+      await sendPptResponse(res, 'Veritas_Truth_Lab_Report.pptx');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to generate PowerPoint presentation.';
+      res.status(500).json({ error: msg });
+    }
+  });
+
+  app.get('/Veritas_Truth_Lab_Report.pptx', async (_req: Request, res: Response) => {
+    try {
+      await sendPptResponse(res, 'Veritas_Truth_Lab_Report.pptx');
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to serve PowerPoint presentation.';
+      res.status(500).json({ error: msg });
+    }
+  });
+
   if (!isProd) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
@@ -1217,6 +1266,7 @@ async function fetchWikiIntrosBatch(titles: string[]): Promise<Record<string, st
 
   httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`Veritas Truth Lab server listening on http://0.0.0.0:${PORT}`);
+    ensurePptBuffer().catch(() => {});
   });
 }
 
