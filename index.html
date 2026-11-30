@@ -10035,63 +10035,6 @@
       }
     }
 
-    async function downloadProjectPpt(triggerBtn) {
-      if (triggerBtn && triggerBtn.disabled) return;
-      const prevLabel = triggerBtn ? triggerBtn.textContent : '';
-      if (triggerBtn) {
-        triggerBtn.disabled = true;
-        triggerBtn.textContent = 'Preparing .pptx…';
-      }
-      try {
-        const resp = await fetch('/api/project-ppt');
-        if (!resp.ok) {
-          throw new Error('HTTP ' + resp.status);
-        }
-        const blob = await resp.blob();
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.style.display = 'none';
-        a.rel = 'noopener noreferrer';
-        a.href = url;
-        a.download = 'Veritas_Truth_Lab_Report.pptx';
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(function () {
-          try { URL.revokeObjectURL(url); } catch (_e) {}
-        }, 2500);
-        SFX.good();
-        toast('PPTX ready! If blocked by preview iframe, click the New Tab button in the popup.', 'good');
-        openModal(
-          'Download Veritas 10-Page Project PPT (.pptx)',
-          '<p>Your 10-page Gamma-style report deck (<strong>Veritas_Truth_Lab_Report.pptx</strong>) has been generated.</p>' +
-          '<p class="muted" style="margin-top:8px;">If the preview frame blocked automatic saving, click either button below to download directly in a new browser tab:</p>' +
-          '<div class="btn-row" style="margin-top:14px;">' +
-            '<a class="btn btn-primary btn-sm" href="/Veritas_Truth_Lab_Report.pptx" download="Veritas_Truth_Lab_Report.pptx" target="_blank" rel="noopener noreferrer">Download .pptx (New Tab)</a>' +
-            '<a class="btn btn-sm" href="/api/project-ppt" download="Veritas_Truth_Lab_Report.pptx" target="_blank" rel="noopener noreferrer">Direct API Download</a>' +
-          '</div>',
-          [{ label: 'Close', cls: '' }]
-        );
-      } catch (err) {
-        SFX.bad();
-        toast('Could not download automatically — use the direct download link in the popup.', 'warn');
-        openModal(
-          'Direct PPT Download Link',
-          '<p>Automatic fetch encountered an error (' + esc(err && err.message ? err.message : 'Network error') + '). Click below to download directly in a new tab:</p>' +
-          '<div class="btn-row" style="margin-top:14px;">' +
-            '<a class="btn btn-primary btn-sm" href="/Veritas_Truth_Lab_Report.pptx" download="Veritas_Truth_Lab_Report.pptx" target="_blank" rel="noopener noreferrer">Download .pptx (New Tab)</a>' +
-            '<a class="btn btn-sm" href="/api/project-ppt" download="Veritas_Truth_Lab_Report.pptx" target="_blank" rel="noopener noreferrer">Direct API Download</a>' +
-          '</div>',
-          [{ label: 'Close', cls: '' }]
-        );
-      } finally {
-        if (triggerBtn) {
-          triggerBtn.disabled = false;
-          triggerBtn.textContent = prevLabel || 'Download Project PPT (.pptx)';
-        }
-      }
-    }
-
     function renderReportView() {
       const stats = computeReportStats();
       const h = stats.h;
@@ -10320,9 +10263,6 @@
               '<button type="button" class="btn btn-sm" data-action="report-ai-summarize"' + (reportUI.aiBusy ? ' disabled' : '') + '>' + (reportUI.aiBusy ? 'Summarizing…' : 'AI Plain Summary') + '</button>' +
               '<button type="button" class="btn btn-sm" data-action="report-demo-batch">Run 4-Claim Demo Batch</button>' +
               '<button type="button" class="btn btn-primary btn-sm" data-action="report-download-md">Download .md</button>' +
-              '<button type="button" class="btn btn-sm" data-action="download-project-ppt">Download Project PPT (.pptx)</button>' +
-              '<button type="button" class="btn btn-sm" data-action="report-copy-md">Copy Markdown</button>' +
-              '<button type="button" class="btn btn-sm" data-action="print-page">Print / Save PDF</button>' +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -12006,8 +11946,6 @@
       if (action === 'report-filter') { reportUI.verdictFilter = btn.getAttribute('data-filter') || 'All'; SFX.click(); renderCurrentRoute(); return; }
       if (action === 'report-toggle-edit') { reportUI.editMode = !reportUI.editMode; SFX.click(); renderCurrentRoute(); return; }
       if (action === 'report-download-md') { downloadReportMarkdown(); return; }
-      if (action === 'download-project-ppt') { downloadProjectPpt(btn); return; }
-      if (action === 'report-copy-md') { copyText(buildReportMarkdown(), 'Fact Verification Report (Markdown)'); return; }
       if (action === 'report-chart-pick') {
         reportUI.selectedChartIdx = parseInt(btn.getAttribute('data-idx'), 10);
         SFX.click();
