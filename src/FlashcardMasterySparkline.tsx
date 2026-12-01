@@ -46,15 +46,15 @@ function readSparkPalette(): SparkPalette {
 
   return isDark
     ? {
-        teal: '#32dfff',
-        green: '#4dffb5',
-        amber: '#fbbf24',
-        ink: '#ecf5ff',
-        inkMuted: '#8ca5be',
-        surface: 'rgba(11, 18, 34, 0.94)',
-        surface2: 'rgba(8, 14, 28, 0.72)',
-        border: 'rgba(50, 223, 255, 0.34)',
-        grid: 'rgba(50, 223, 255, 0.14)',
+        teal: '#22d3ee',
+        green: '#22d3ee',
+        amber: '#f59e0b',
+        ink: '#f1f5f9',
+        inkMuted: '#94a3b8',
+        surface: 'rgba(9, 12, 20, 0.94)',
+        surface2: 'rgba(5, 7, 13, 0.78)',
+        border: 'rgba(255, 255, 255, 0.12)',
+        grid: 'rgba(255, 255, 255, 0.08)',
       }
     : {
         teal: '#0891b2',

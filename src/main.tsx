@@ -1,3 +1,4 @@
+import './index.css';
 import { createRoot, type Root } from 'react-dom/client';
 import {
   ArcadeStreakChart,
@@ -9,6 +10,19 @@ import {
   type MasteryPoint,
   type MasterySparklineSummary,
 } from './FlashcardMasterySparkline.tsx';
+import { HolographicCoreCanvas } from './spatial/HolographicCoreCanvas.tsx';
+import { SpatialShell } from './spatial/SpatialShell.tsx';
+import {
+  spatialStore,
+  verdictToCoreStatus,
+  type CoreStatus,
+  type SpatialModule,
+  type SpatialTelemetry,
+} from './spatial/spatialStore.ts';
+import {
+  InvestigationWorkspace,
+  type InvestigationRoute,
+} from './investigations/InvestigationWorkspace.tsx';
 
 declare global {
   interface Window {
@@ -30,9 +44,98 @@ declare global {
       data: MasteryPoint[];
       summary: MasterySparklineSummary;
     } | null;
+    __VERITAS_MOUNT_INVESTIGATION__?: (tab: InvestigationRoute, initialText?: string) => void;
+    __VERITAS_UNMOUNT_INVESTIGATION__?: () => void;
+    __VERITAS_HANDOFF_TEXT__?: string;
+    __VERITAS_SPATIAL__?: {
+      setModule: (mod: SpatialModule) => void;
+      setCoreStatus: (status: CoreStatus, label?: string, autoResetMs?: number) => void;
+      setVerdictStatus: (verdict?: string, autoResetMs?: number) => void;
+      updateTelemetry: (partial: Partial<SpatialTelemetry>) => void;
+      toggleReducedMotion: () => void;
+      getState: () => ReturnType<typeof spatialStore.getSnapshot>;
+    };
+    __VERITAS_SYNC_SPATIAL__?: () => void;
   }
 }
 
+// Expose global spatial bridge for index.html verification engine & router
+window.__VERITAS_SPATIAL__ = {
+  setModule: (mod) => spatialStore.setModule(mod),
+  setCoreStatus: (status, label, autoResetMs) =>
+    spatialStore.setCoreStatus(status, label, autoResetMs),
+  setVerdictStatus: (verdict, autoResetMs = 8500) =>
+    spatialStore.setCoreStatus(verdictToCoreStatus(verdict), undefined, autoResetMs),
+  updateTelemetry: (partial) => spatialStore.updateTelemetry(partial),
+  toggleReducedMotion: () => spatialStore.toggleReducedMotion(),
+  getState: () => spatialStore.getSnapshot(),
+};
+
+// Mount persistent 3D WebGL Holographic Intelligence Core ONCE behind the app
+const spatialBgHost = document.getElementById('veritas-spatial-bg');
+if (spatialBgHost) {
+  createRoot(spatialBgHost).render(<HolographicCoreCanvas />);
+}
+
+// Mount Top Telemetry Bar & Bottom Floating Orbital Dock ONCE
+const spatialChromeHost = document.getElementById('veritas-spatial-chrome');
+if (spatialChromeHost) {
+  createRoot(spatialChromeHost).render(<SpatialShell />);
+}
+
+// =========================================================================
+// INVESTIGATION LAB WORKSPACE MOUNTING (6 Advanced Forensic Modules)
+// =========================================================================
+let activeInvRoot: Root | null = null;
+let activeInvContainer: HTMLElement | null = null;
+
+function unmountInvestigation() {
+  if (activeInvRoot) {
+    try {
+      activeInvRoot.unmount();
+    } catch (_err) {
+      // ignore unmount race during DOM swap
+    }
+    activeInvRoot = null;
+  }
+  activeInvContainer = null;
+  spatialStore.setForeground3DActive(false);
+}
+
+function mountInvestigation(tab: InvestigationRoute, initialText?: string) {
+  const main = document.getElementById('app-main');
+  if (!main) {
+    unmountInvestigation();
+    return;
+  }
+  let host = main.querySelector<HTMLElement>('#veritas-investigation-host');
+  if (!host) {
+    unmountInvestigation();
+    main.innerHTML = '<div id="veritas-investigation-host"></div>';
+    host = main.querySelector<HTMLElement>('#veritas-investigation-host');
+  }
+  if (!host) return;
+
+  if (activeInvContainer !== host) {
+    unmountInvestigation();
+    activeInvRoot = createRoot(host);
+    activeInvContainer = host;
+  }
+
+  activeInvRoot?.render(
+    <InvestigationWorkspace
+      activeRoute={tab}
+      initialSharedText={initialText || window.__VERITAS_HANDOFF_TEXT__ || ''}
+    />
+  );
+}
+
+window.__VERITAS_MOUNT_INVESTIGATION__ = mountInvestigation;
+window.__VERITAS_UNMOUNT_INVESTIGATION__ = unmountInvestigation;
+
+// =========================================================================
+// EXISTING RECHARTS ISLANDS (Arcade Streak Chart & Flashcard Sparkline)
+// =========================================================================
 let activeRoot: Root | null = null;
 let activeContainer: HTMLElement | null = null;
 
@@ -95,6 +198,22 @@ window.__VERITAS_MOUNT_ARCADE_STREAK_CHART__ = mountArcadeStreakChart;
 window.__VERITAS_UNMOUNT_ARCADE_STREAK_CHART__ = unmountArcadeStreakChart;
 window.__VERITAS_MOUNT_FC_SPARKLINE__ = mountFcSparkline;
 window.__VERITAS_UNMOUNT_FC_SPARKLINE__ = unmountFcSparkline;
+
+// Sync initial route and live telemetry from index.html state
+if (typeof window.__VERITAS_SYNC_SPATIAL__ === 'function') {
+  window.__VERITAS_SYNC_SPATIAL__();
+}
+
+// If initial route was an investigation hash rendered before module script executed, mount it now
+const pendingInv = document
+  .getElementById('app-main')
+  ?.querySelector<HTMLElement>('[data-pending-investigation]');
+if (pendingInv) {
+  const pendingTab = pendingInv.getAttribute('data-pending-investigation') as InvestigationRoute | null;
+  if (pendingTab) {
+    mountInvestigation(pendingTab, window.__VERITAS_HANDOFF_TEXT__ || '');
+  }
+}
 
 if (typeof window.__VERITAS_GET_ARCADE_STREAK_PAYLOAD__ === 'function') {
   const payload = window.__VERITAS_GET_ARCADE_STREAK_PAYLOAD__();
