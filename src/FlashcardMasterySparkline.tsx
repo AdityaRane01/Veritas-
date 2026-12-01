@@ -41,30 +41,30 @@ interface SparkPalette {
 
 function readSparkPalette(): SparkPalette {
   const isDark =
-    typeof document !== 'undefined' &&
-    document.documentElement.getAttribute('data-theme') === 'dark';
+    typeof document === 'undefined' ||
+    document.documentElement.getAttribute('data-theme') !== 'light';
 
   return isDark
     ? {
-        teal: '#2dd4bf',
-        green: '#4ade80',
+        teal: '#32dfff',
+        green: '#4dffb5',
         amber: '#fbbf24',
-        ink: '#eef4f7',
-        inkMuted: '#8ca1b0',
-        surface: '#111b22',
-        surface2: '#18252f',
-        border: '#9db4c4',
-        grid: 'rgba(157, 180, 196, 0.16)',
+        ink: '#ecf5ff',
+        inkMuted: '#8ca5be',
+        surface: 'rgba(11, 18, 34, 0.94)',
+        surface2: 'rgba(8, 14, 28, 0.72)',
+        border: 'rgba(50, 223, 255, 0.34)',
+        grid: 'rgba(50, 223, 255, 0.14)',
       }
     : {
-        teal: '#0b6e68',
-        green: '#146c38',
-        amber: '#c96a09',
-        ink: '#0f172a',
-        inkMuted: '#5a6a79',
-        surface: '#ffffff',
-        surface2: '#eaf0ec',
-        border: '#0f172a',
+        teal: '#0891b2',
+        green: '#059669',
+        amber: '#d97706',
+        ink: '#0a1324',
+        inkMuted: '#475569',
+        surface: 'rgba(255, 255, 255, 0.96)',
+        surface2: 'rgba(241, 246, 250, 0.85)',
+        border: 'rgba(8, 145, 178, 0.28)',
         grid: 'rgba(15, 23, 42, 0.12)',
       };
 }
@@ -91,10 +91,11 @@ function SparkTooltip({ active, payload, palette }: SparkTooltipProps) {
     <div
       style={{
         background: palette.surface,
-        border: `2px solid ${palette.border}`,
-        borderRadius: '8px',
+        backdropFilter: 'blur(14px)',
+        border: `1px solid ${palette.border}`,
+        borderRadius: '10px',
         padding: '8px 10px',
-        boxShadow: `3px 3px 0 ${palette.border}`,
+        boxShadow: '0 10px 24px rgba(0, 0, 0, 0.36)',
         color: palette.ink,
         fontFamily: 'var(--font-body, sans-serif)',
         minWidth: '155px',

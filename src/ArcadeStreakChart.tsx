@@ -42,30 +42,30 @@ interface ChartPalette {
 
 function readThemePalette(): ChartPalette {
   const isDark =
-    typeof document !== 'undefined' &&
-    document.documentElement.getAttribute('data-theme') === 'dark';
+    typeof document === 'undefined' ||
+    document.documentElement.getAttribute('data-theme') !== 'light';
 
   return isDark
     ? {
-        teal: '#2dd4bf',
+        teal: '#4dffb5',
         amber: '#fbbf24',
-        green: '#4ade80',
-        ink: '#eef4f7',
-        inkMuted: '#8ca1b0',
-        surface: '#111b22',
-        surface2: '#18252f',
-        border: '#9db4c4',
-        grid: 'rgba(157, 180, 196, 0.16)',
+        green: '#32dfff',
+        ink: '#ecf5ff',
+        inkMuted: '#8ca5be',
+        surface: 'rgba(11, 18, 34, 0.94)',
+        surface2: 'rgba(8, 14, 28, 0.72)',
+        border: 'rgba(50, 223, 255, 0.34)',
+        grid: 'rgba(50, 223, 255, 0.14)',
       }
     : {
-        teal: '#0b6e68',
-        amber: '#c96a09',
-        green: '#146c38',
-        ink: '#0f172a',
-        inkMuted: '#5a6a79',
-        surface: '#ffffff',
-        surface2: '#eaf0ec',
-        border: '#0f172a',
+        teal: '#059669',
+        amber: '#d97706',
+        green: '#0891b2',
+        ink: '#0a1324',
+        inkMuted: '#475569',
+        surface: 'rgba(255, 255, 255, 0.96)',
+        surface2: 'rgba(241, 246, 250, 0.85)',
+        border: 'rgba(8, 145, 178, 0.28)',
         grid: 'rgba(15, 23, 42, 0.10)',
       };
 }
@@ -93,10 +93,11 @@ function StreakTooltip({ active, payload, palette }: CustomTooltipProps) {
     <div
       style={{
         background: palette.surface,
-        border: `2px solid ${palette.border}`,
-        borderRadius: '8px',
+        backdropFilter: 'blur(14px)',
+        border: `1px solid ${palette.border}`,
+        borderRadius: '10px',
         padding: '10px 12px',
-        boxShadow: `3px 3px 0 ${palette.border}`,
+        boxShadow: '0 12px 28px rgba(0, 0, 0, 0.36)',
         color: palette.ink,
         fontFamily: 'var(--font-body, sans-serif)',
         minWidth: '185px',
@@ -219,14 +220,14 @@ export const ArcadeStreakChart: React.FC<ArcadeStreakChartProps> = ({ data, summ
             <XAxis
               dataKey="shortDate"
               interval={4}
-              tick={{ fill: palette.inkMuted, fontSize: 11, fontFamily: 'IBM Plex Mono, monospace' }}
+              tick={{ fill: palette.inkMuted, fontSize: 11, fontFamily: 'JetBrains Mono, monospace' }}
               tickLine={false}
               axisLine={{ stroke: palette.grid }}
             />
             <YAxis
               domain={[0, yMax]}
               allowDecimals={false}
-              tick={{ fill: palette.inkMuted, fontSize: 11, fontFamily: 'IBM Plex Mono, monospace' }}
+              tick={{ fill: palette.inkMuted, fontSize: 11, fontFamily: 'JetBrains Mono, monospace' }}
               tickLine={false}
               axisLine={false}
               width={40}
@@ -245,7 +246,7 @@ export const ArcadeStreakChart: React.FC<ArcadeStreakChartProps> = ({ data, summ
                 position: 'insideTopRight',
                 fill: palette.amber,
                 fontSize: 11,
-                fontFamily: 'IBM Plex Mono, monospace',
+                fontFamily: 'JetBrains Mono, monospace',
               }}
             />
             <Area
