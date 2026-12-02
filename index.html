@@ -6425,7 +6425,8 @@
                 '<button type="button" class="btn btn-sm" data-action="clear-verify">Clear</button>' +
               '</div>' +
               '<div class="btn-row" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border-soft);">' +
-                '<span class="mono subtle" style="font-size:0.75rem;">AI Tools:</span>' +
+                '<span class="mono subtle" style="font-size:0.75rem;">Verification Tools:</span>' +
+                '<a href="#paper-verifier" class="btn btn-sm" style="text-decoration:none;border-color:rgba(34,211,238,0.45);">URL &amp; PDF Paper Verifier →</a>' +
                 '<a href="#studio" class="btn btn-sm" style="text-decoration:none;">Fact Studio →</a>' +
                 '<a href="#flashcards" class="btn btn-sm" style="text-decoration:none;">AI Flashcards →</a>' +
               '</div>' +
@@ -11819,10 +11820,11 @@
        SECTION 10: ROUTER, HOME OBSERVATORY, THEME, MODAL & COMMAND PALETTE
        ========================================================================= */
     const INVESTIGATION_ROUTES = ['claim-dna', 'manipulation', 'source-dna', 'tribunal', 'image-forensics', 'rumor-time'];
-    const ROUTES = ['home', 'verify', 'claim-dna', 'manipulation', 'source-dna', 'tribunal', 'image-forensics', 'rumor-time', 'studio', 'flashcards', 'audit', 'quiz', 'arcade', 'report'];
+    const ROUTES = ['home', 'verify', 'paper-verifier', 'claim-dna', 'manipulation', 'source-dna', 'tribunal', 'image-forensics', 'rumor-time', 'studio', 'flashcards', 'audit', 'quiz', 'arcade', 'report'];
     const ROUTE_LABELS = {
       home: 'OBSERVATORY CORE',
       verify: 'CLAIM VERIFIER',
+      'paper-verifier': 'PAPER & CITATION VERIFIER',
       'claim-dna': 'CLAIM DNA · 3D GALAXY',
       manipulation: 'MANIPULATION RADAR',
       'source-dna': 'SOURCE DNA · 3D GALAXY',
@@ -12071,8 +12073,12 @@
       }
       const route = currentRoute();
       const isInvRoute = INVESTIGATION_ROUTES.indexOf(route) !== -1;
+      const isPaperRoute = route === 'paper-verifier';
       if (!isInvRoute && typeof window.__VERITAS_UNMOUNT_INVESTIGATION__ === 'function') {
         window.__VERITAS_UNMOUNT_INVESTIGATION__();
+      }
+      if (!isPaperRoute && typeof window.__VERITAS_UNMOUNT_PAPER_VERIFIER__ === 'function') {
+        window.__VERITAS_UNMOUNT_PAPER_VERIFIER__();
       }
       const main = document.getElementById('app-main');
       if (!main) return;
@@ -12096,6 +12102,12 @@
           window.__VERITAS_MOUNT_INVESTIGATION__(route, window.__VERITAS_HANDOFF_TEXT__ || verifyUI.input || '');
         } else {
           main.innerHTML = '<div data-pending-investigation="' + esc(route) + '" class="container" style="padding:40px 20px;"><p class="mono subtle">Initializing Investigation Lab…</p></div>';
+        }
+      } else if (isPaperRoute) {
+        if (typeof window.__VERITAS_MOUNT_PAPER_VERIFIER__ === 'function') {
+          window.__VERITAS_MOUNT_PAPER_VERIFIER__('');
+        } else {
+          main.innerHTML = '<div data-pending-paper-verifier="1" class="container" style="padding:40px 20px;"><p class="mono subtle">Initializing Paper &amp; Citation Verifier…</p></div>';
         }
       } else if (route === 'home') main.innerHTML = renderHomeView();
       else if (route === 'verify') main.innerHTML = renderVerifyView();
@@ -12211,7 +12223,8 @@
     /* Command Palette (/ or Ctrl+K) */
     const CMD_ITEMS = [
       { id: 'go-home', label: 'Go to Home Observatory (3D Core)', tag: 'Sector 01', run: function () { navigate('home'); } },
-      { id: 'go-verify', label: 'Go to Truth Verifier', tag: 'Sector 02', run: function () { navigate('verify'); } },
+      { id: 'go-verify', label: 'Go to Claim Verifier', tag: 'Sector 02A', run: function () { navigate('verify'); } },
+      { id: 'go-paper-verifier', label: 'Open URL & PDF Paper Verifier (Citation Checker)', tag: 'Sector 02B', run: function () { navigate('paper-verifier'); } },
       { id: 'go-claim-dna', label: 'Open Claim DNA (Atomic Assertions & 3D Evidence Galaxy)', tag: 'Sector 03A', run: function () { navigate('claim-dna'); } },
       { id: 'go-manipulation', label: 'Open Manipulation Radar (8 Propaganda & Framing Vectors)', tag: 'Sector 03B', run: function () { navigate('manipulation'); } },
       { id: 'go-source-dna', label: 'Open Source DNA (3D Source Galaxy & Citation Clusters)', tag: 'Sector 03C', run: function () { navigate('source-dna'); } },

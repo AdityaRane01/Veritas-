@@ -12,6 +12,7 @@ import {
   registerInvestigationRoutes,
   sanitizeUntrustedText,
 } from './serverInvestigations.ts';
+import { registerPaperVerifierRoutes } from './serverPaperVerifier.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -823,6 +824,8 @@ async function startServer(): Promise<void> {
 
   // Register all 6 advanced investigation & forensics API routes
   registerInvestigationRoutes(app, createGeminiClient, sendGeminiError);
+  // Register URL & PDF/DOCX paper & citation verifier route
+  registerPaperVerifierRoutes(app, createGeminiClient, sendGeminiError);
 
 function extractWikiSubQueries(rawClaim: string): string[] {
   const stop = new Set([

@@ -54,7 +54,13 @@ const INVESTIGATION_SUB_ITEMS: Array<{ id: SpatialModule; label: string }> = [
 
 const DOCK_ITEMS: DockItem[] = [
   { id: 'home', label: 'Home', shortLabel: 'Home', matches: ['home'], Icon: Orbit },
-  { id: 'verify', label: 'Verify', shortLabel: 'Verify', matches: ['verify'], Icon: ShieldCheck },
+  {
+    id: 'verify',
+    label: 'Verify',
+    shortLabel: 'Verify',
+    matches: ['verify', 'paper-verifier'],
+    Icon: ShieldCheck,
+  },
   {
     id: 'claim-dna',
     label: 'Investigate',
@@ -123,6 +129,7 @@ export function SpatialShell() {
     };
   }, [settingsOpen]);
 
+  const isVerifyOrPaper = spatial.activeModule === 'verify' || spatial.activeModule === 'paper-verifier';
   const isQuizOrArcade = spatial.activeModule === 'quiz' || spatial.activeModule === 'arcade';
   const isInvestigation = INVESTIGATION_MODULES.includes(spatial.activeModule);
 
@@ -377,6 +384,37 @@ export function SpatialShell() {
         aria-label="Orbital Navigation Dock"
       >
         <AnimatePresence>
+          {isVerifyOrPaper && !spatial.dockCollapsed && (
+            <motion.div
+              key="verify-paper-subswitch"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 6 }}
+              transition={{ duration: 0.18 }}
+              className="orbital-subswitch"
+              role="tablist"
+              aria-label="Switch between Claim Verifier and URL & PDF Paper Verifier"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={spatial.activeModule === 'verify'}
+                className={`orbital-sub-btn${spatial.activeModule === 'verify' ? ' is-active' : ''}`}
+                onClick={() => navigateHash('verify')}
+              >
+                Claim Verifier
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={spatial.activeModule === 'paper-verifier'}
+                className={`orbital-sub-btn${spatial.activeModule === 'paper-verifier' ? ' is-active' : ''}`}
+                onClick={() => navigateHash('paper-verifier')}
+              >
+                URL &amp; PDF Paper Verifier
+              </button>
+            </motion.div>
+          )}
           {isQuizOrArcade && !spatial.dockCollapsed && (
             <motion.div
               key="quiz-arcade-subswitch"

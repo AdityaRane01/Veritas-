@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 export type SpatialModule =
   | 'home'
   | 'verify'
+  | 'paper-verifier'
   | 'studio'
   | 'flashcards'
   | 'audit'
@@ -65,13 +66,23 @@ export const MODULE_META: Record<SpatialModule, ModuleMeta> = {
   },
   verify: {
     id: 'verify',
-    sectorCode: '02',
+    sectorCode: '02A',
     sectorName: 'Claim Verifier',
     shortLabel: 'Verify',
     cameraPos: [1.55, 0.45, 6.2],
     cameraTarget: [0.35, 0.05, 0],
     coreOffset: [0.75, 0.1, -0.4],
     coreScale: 0.96,
+  },
+  'paper-verifier': {
+    id: 'paper-verifier',
+    sectorCode: '02B',
+    sectorName: 'Paper & Citation Verifier',
+    shortLabel: 'Paper Audit',
+    cameraPos: [1.25, 0.65, 6.25],
+    cameraTarget: [0.25, 0.08, 0],
+    coreOffset: [0.65, 0.14, -0.42],
+    coreScale: 0.94,
   },
   'claim-dna': {
     id: 'claim-dna',

@@ -279,7 +279,7 @@ function buildWikiSearchQueries(queryText: string): string[] {
  * Fetches real English Wikipedia articles, extracts, creation dates, and external links
  * using multi-query entity decomposition to anchor investigations in real documentation.
  */
-async function fetchWikipediaContextBundle(queryText: string, limit = 4): Promise<WikiContextDoc[]> {
+export async function fetchWikipediaContextBundle(queryText: string, limit = 4): Promise<WikiContextDoc[]> {
   try {
     const queries = buildWikiSearchQueries(queryText);
     if (!queries.length) return [];

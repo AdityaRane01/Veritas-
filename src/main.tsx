@@ -23,6 +23,7 @@ import {
   InvestigationWorkspace,
   type InvestigationRoute,
 } from './investigations/InvestigationWorkspace.tsx';
+import { PaperVerifierModule } from './investigations/PaperVerifierModule.tsx';
 
 declare global {
   interface Window {
@@ -46,6 +47,8 @@ declare global {
     } | null;
     __VERITAS_MOUNT_INVESTIGATION__?: (tab: InvestigationRoute, initialText?: string) => void;
     __VERITAS_UNMOUNT_INVESTIGATION__?: () => void;
+    __VERITAS_MOUNT_PAPER_VERIFIER__?: (initialText?: string) => void;
+    __VERITAS_UNMOUNT_PAPER_VERIFIER__?: () => void;
     __VERITAS_HANDOFF_TEXT__?: string;
     __VERITAS_SPATIAL__?: {
       setModule: (mod: SpatialModule) => void;
@@ -134,6 +137,52 @@ window.__VERITAS_MOUNT_INVESTIGATION__ = mountInvestigation;
 window.__VERITAS_UNMOUNT_INVESTIGATION__ = unmountInvestigation;
 
 // =========================================================================
+// URL & PDF PAPER VERIFIER (CITATION CHECKER) MOUNTING
+// =========================================================================
+let activePaperRoot: Root | null = null;
+let activePaperContainer: HTMLElement | null = null;
+
+function unmountPaperVerifier() {
+  if (activePaperRoot) {
+    try {
+      activePaperRoot.unmount();
+    } catch (_err) {
+      // ignore unmount race during DOM swap
+    }
+    activePaperRoot = null;
+  }
+  activePaperContainer = null;
+}
+
+function mountPaperVerifier(initialText?: string) {
+  const main = document.getElementById('app-main');
+  if (!main) {
+    unmountPaperVerifier();
+    return;
+  }
+  let host = main.querySelector<HTMLElement>('#veritas-paper-verifier-host');
+  if (!host) {
+    unmountPaperVerifier();
+    main.innerHTML = '<div id="veritas-paper-verifier-host"></div>';
+    host = main.querySelector<HTMLElement>('#veritas-paper-verifier-host');
+  }
+  if (!host) return;
+
+  if (activePaperContainer !== host) {
+    unmountPaperVerifier();
+    activePaperRoot = createRoot(host);
+    activePaperContainer = host;
+  }
+
+  activePaperRoot?.render(
+    <PaperVerifierModule initialText={initialText || ''} />
+  );
+}
+
+window.__VERITAS_MOUNT_PAPER_VERIFIER__ = mountPaperVerifier;
+window.__VERITAS_UNMOUNT_PAPER_VERIFIER__ = unmountPaperVerifier;
+
+// =========================================================================
 // EXISTING RECHARTS ISLANDS (Arcade Streak Chart & Flashcard Sparkline)
 // =========================================================================
 let activeRoot: Root | null = null;
@@ -213,6 +262,13 @@ if (pendingInv) {
   if (pendingTab) {
     mountInvestigation(pendingTab, window.__VERITAS_HANDOFF_TEXT__ || '');
   }
+}
+
+const pendingPaper = document
+  .getElementById('app-main')
+  ?.querySelector<HTMLElement>('[data-pending-paper-verifier]');
+if (pendingPaper) {
+  mountPaperVerifier(window.__VERITAS_HANDOFF_TEXT__ || '');
 }
 
 if (typeof window.__VERITAS_GET_ARCADE_STREAK_PAYLOAD__ === 'function') {
