@@ -18,7 +18,19 @@ import {
   XCircle,
 } from 'lucide-react';
 import { spatialStore } from '../spatial/spatialStore.ts';
-import { safeExternalHref } from './types.ts';
+
+function safeExternalHref(url?: string): string | null {
+  if (!url || typeof url !== 'string') return null;
+  try {
+    const parsed = new URL(url.trim());
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
 
 type InputMode = 'url' | 'file' | 'text';
 type ResultTab = 'citations' | 'claims';
@@ -366,15 +378,7 @@ export function PaperVerifierModule({ initialText = '' }: { initialText?: string
     window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
   };
 
-  const handoffToLab = (route: 'claim-dna' | 'manipulation' | 'tribunal') => {
-    const handoffText =
-      result?.claims?.[0]?.claimText ||
-      result?.documentSummary ||
-      textInput.slice(0, 500) ||
-      urlInput;
-    if (handoffText) {
-      window.__VERITAS_HANDOFF_TEXT__ = handoffText;
-    }
+  const navigateSector = (route: 'verify' | 'audit' | 'flashcards') => {
     spatialStore.setModule(route);
     window.location.hash = `#${route}`;
   };
@@ -392,7 +396,7 @@ export function PaperVerifierModule({ initialText = '' }: { initialText?: string
     <section className="inv-workspace-root pv-root" aria-label="URL and PDF Paper Verifier">
       <div className="inv-workspace-header">
         <div className="inv-kicker-row">
-          <span className="inv-sector-badge">SECTOR 02B</span>
+          <span className="inv-sector-badge">SECTOR 03</span>
           <span className="inv-kicker-text">URL &amp; PDF PAPER VERIFIER · CITATION CHECKER</span>
         </div>
         <h1 className="inv-workspace-title">Catch AI-fabricated citations &amp; verify paper claims.</h1>
@@ -673,15 +677,15 @@ export function PaperVerifierModule({ initialText = '' }: { initialText?: string
 
             {/* Cross-module handoff */}
             <div className="pv-handoff-row">
-              <span className="pv-handoff-label">Deep-dive in Investigation Lab:</span>
-              <button type="button" className="btn btn-sm" onClick={() => handoffToLab('claim-dna')}>
-                Claim DNA 3D →
+              <span className="pv-handoff-label">Continue in Veritas:</span>
+              <button type="button" className="btn btn-sm" onClick={() => navigateSector('verify')}>
+                Claim Verifier →
               </button>
-              <button type="button" className="btn btn-sm" onClick={() => handoffToLab('manipulation')}>
-                Manipulation Radar →
+              <button type="button" className="btn btn-sm" onClick={() => navigateSector('audit')}>
+                AI Audit →
               </button>
-              <button type="button" className="btn btn-sm" onClick={() => handoffToLab('tribunal')}>
-                Truth Tribunal →
+              <button type="button" className="btn btn-sm" onClick={() => navigateSector('flashcards')}>
+                Memory Deck →
               </button>
             </div>
           </div>

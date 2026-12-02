@@ -9,7 +9,6 @@ import { GoogleGenAI, Type } from '@google/genai';
 import { buildProjectPresentationBuffer } from './pptGenerator.ts';
 import {
   generateWithModelCascade,
-  registerInvestigationRoutes,
   sanitizeUntrustedText,
 } from './serverInvestigations.ts';
 import { registerPaperVerifierRoutes } from './serverPaperVerifier.ts';
@@ -822,8 +821,6 @@ async function startServer(): Promise<void> {
     }
   });
 
-  // Register all 6 advanced investigation & forensics API routes
-  registerInvestigationRoutes(app, createGeminiClient, sendGeminiError);
   // Register URL & PDF/DOCX paper & citation verifier route
   registerPaperVerifierRoutes(app, createGeminiClient, sendGeminiError);
 

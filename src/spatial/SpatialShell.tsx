@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
+  BookOpenCheck,
   ChevronDown,
   ChevronUp,
   Command,
   Cpu,
-  Dna,
   FileText,
   GalleryVerticalEnd,
   Gamepad2,
@@ -34,39 +34,21 @@ interface DockItem {
   Icon: typeof Orbit;
 }
 
-const INVESTIGATION_MODULES: SpatialModule[] = [
-  'claim-dna',
-  'manipulation',
-  'source-dna',
-  'tribunal',
-  'image-forensics',
-  'rumor-time',
-];
-
-const INVESTIGATION_SUB_ITEMS: Array<{ id: SpatialModule; label: string }> = [
-  { id: 'claim-dna', label: 'Claim DNA' },
-  { id: 'manipulation', label: 'Manipulation' },
-  { id: 'source-dna', label: 'Source DNA' },
-  { id: 'tribunal', label: 'Tribunal' },
-  { id: 'image-forensics', label: 'Image Lab' },
-  { id: 'rumor-time', label: 'Time Machine' },
-];
-
 const DOCK_ITEMS: DockItem[] = [
   { id: 'home', label: 'Home', shortLabel: 'Home', matches: ['home'], Icon: Orbit },
   {
     id: 'verify',
     label: 'Verify',
     shortLabel: 'Verify',
-    matches: ['verify', 'paper-verifier'],
+    matches: ['verify'],
     Icon: ShieldCheck,
   },
   {
-    id: 'claim-dna',
-    label: 'Investigate',
-    shortLabel: 'Lab',
-    matches: INVESTIGATION_MODULES,
-    Icon: Dna,
+    id: 'paper-verifier',
+    label: 'Paper Verifier',
+    shortLabel: 'Papers',
+    matches: ['paper-verifier'],
+    Icon: BookOpenCheck,
   },
   { id: 'studio', label: 'Fact Studio', shortLabel: 'Studio', matches: ['studio'], Icon: Cpu },
   {
@@ -129,9 +111,7 @@ export function SpatialShell() {
     };
   }, [settingsOpen]);
 
-  const isVerifyOrPaper = spatial.activeModule === 'verify' || spatial.activeModule === 'paper-verifier';
   const isQuizOrArcade = spatial.activeModule === 'quiz' || spatial.activeModule === 'arcade';
-  const isInvestigation = INVESTIGATION_MODULES.includes(spatial.activeModule);
 
   return (
     <>
@@ -384,37 +364,6 @@ export function SpatialShell() {
         aria-label="Orbital Navigation Dock"
       >
         <AnimatePresence>
-          {isVerifyOrPaper && !spatial.dockCollapsed && (
-            <motion.div
-              key="verify-paper-subswitch"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 6 }}
-              transition={{ duration: 0.18 }}
-              className="orbital-subswitch"
-              role="tablist"
-              aria-label="Switch between Claim Verifier and URL & PDF Paper Verifier"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={spatial.activeModule === 'verify'}
-                className={`orbital-sub-btn${spatial.activeModule === 'verify' ? ' is-active' : ''}`}
-                onClick={() => navigateHash('verify')}
-              >
-                Claim Verifier
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={spatial.activeModule === 'paper-verifier'}
-                className={`orbital-sub-btn${spatial.activeModule === 'paper-verifier' ? ' is-active' : ''}`}
-                onClick={() => navigateHash('paper-verifier')}
-              >
-                URL &amp; PDF Paper Verifier
-              </button>
-            </motion.div>
-          )}
           {isQuizOrArcade && !spatial.dockCollapsed && (
             <motion.div
               key="quiz-arcade-subswitch"
@@ -444,31 +393,6 @@ export function SpatialShell() {
               >
                 Truth &amp; IQ Arcade
               </button>
-            </motion.div>
-          )}
-          {isInvestigation && !spatial.dockCollapsed && (
-            <motion.div
-              key="investigation-subswitch"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 6 }}
-              transition={{ duration: 0.18 }}
-              className="orbital-subswitch orbital-subswitch-scroll"
-              role="tablist"
-              aria-label="Switch Investigation Lab module"
-            >
-              {INVESTIGATION_SUB_ITEMS.map((sub) => (
-                <button
-                  key={sub.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={spatial.activeModule === sub.id}
-                  className={`orbital-sub-btn${spatial.activeModule === sub.id ? ' is-active' : ''}`}
-                  onClick={() => navigateHash(sub.id)}
-                >
-                  {sub.label}
-                </button>
-              ))}
             </motion.div>
           )}
         </AnimatePresence>

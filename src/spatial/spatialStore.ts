@@ -9,13 +9,7 @@ export type SpatialModule =
   | 'audit'
   | 'quiz'
   | 'arcade'
-  | 'report'
-  | 'claim-dna'
-  | 'manipulation'
-  | 'source-dna'
-  | 'tribunal'
-  | 'image-forensics'
-  | 'rumor-time';
+  | 'report';
 
 export type CoreStatus = 'idle' | 'scanning' | 'verified' | 'partial' | 'refuted';
 
@@ -66,7 +60,7 @@ export const MODULE_META: Record<SpatialModule, ModuleMeta> = {
   },
   verify: {
     id: 'verify',
-    sectorCode: '02A',
+    sectorCode: '02',
     sectorName: 'Claim Verifier',
     shortLabel: 'Verify',
     cameraPos: [1.55, 0.45, 6.2],
@@ -76,73 +70,13 @@ export const MODULE_META: Record<SpatialModule, ModuleMeta> = {
   },
   'paper-verifier': {
     id: 'paper-verifier',
-    sectorCode: '02B',
+    sectorCode: '03',
     sectorName: 'Paper & Citation Verifier',
-    shortLabel: 'Paper Audit',
+    shortLabel: 'Paper Verifier',
     cameraPos: [1.25, 0.65, 6.25],
     cameraTarget: [0.25, 0.08, 0],
     coreOffset: [0.65, 0.14, -0.42],
     coreScale: 0.94,
-  },
-  'claim-dna': {
-    id: 'claim-dna',
-    sectorCode: '03A',
-    sectorName: 'Claim DNA Galaxy',
-    shortLabel: 'Claim DNA',
-    cameraPos: [1.3, 0.75, 6.4],
-    cameraTarget: [0.15, 0.1, 0],
-    coreOffset: [0.6, 0.15, -0.5],
-    coreScale: 0.9,
-  },
-  manipulation: {
-    id: 'manipulation',
-    sectorCode: '03B',
-    sectorName: 'Manipulation Radar',
-    shortLabel: 'Manipulation',
-    cameraPos: [-1.35, 0.5, 6.2],
-    cameraTarget: [-0.15, 0.05, 0],
-    coreOffset: [-0.55, 0.1, -0.4],
-    coreScale: 0.94,
-  },
-  'source-dna': {
-    id: 'source-dna',
-    sectorCode: '03C',
-    sectorName: 'Source DNA Galaxy',
-    shortLabel: 'Source DNA',
-    cameraPos: [1.1, -0.45, 6.5],
-    cameraTarget: [0.1, -0.1, 0],
-    coreOffset: [0.45, -0.12, -0.5],
-    coreScale: 0.9,
-  },
-  tribunal: {
-    id: 'tribunal',
-    sectorCode: '03D',
-    sectorName: 'Truth Tribunal',
-    shortLabel: 'Tribunal',
-    cameraPos: [0, 0.95, 6.5],
-    cameraTarget: [0, 0.1, 0],
-    coreOffset: [0, 0.2, -0.45],
-    coreScale: 0.92,
-  },
-  'image-forensics': {
-    id: 'image-forensics',
-    sectorCode: '03E',
-    sectorName: 'Image Forensics',
-    shortLabel: 'Image Lab',
-    cameraPos: [-1.2, -0.5, 6.3],
-    cameraTarget: [-0.1, -0.05, 0],
-    coreOffset: [-0.5, -0.1, -0.4],
-    coreScale: 0.93,
-  },
-  'rumor-time': {
-    id: 'rumor-time',
-    sectorCode: '03F',
-    sectorName: 'Rumor Time Machine',
-    shortLabel: 'Time Machine',
-    cameraPos: [0.85, 0.65, 6.45],
-    cameraTarget: [0.1, 0.08, 0],
-    coreOffset: [0.35, 0.15, -0.45],
-    coreScale: 0.92,
   },
   studio: {
     id: 'studio',

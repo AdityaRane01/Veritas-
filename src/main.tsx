@@ -19,10 +19,6 @@ import {
   type SpatialModule,
   type SpatialTelemetry,
 } from './spatial/spatialStore.ts';
-import {
-  InvestigationWorkspace,
-  type InvestigationRoute,
-} from './investigations/InvestigationWorkspace.tsx';
 import { PaperVerifierModule } from './investigations/PaperVerifierModule.tsx';
 
 declare global {
@@ -45,8 +41,6 @@ declare global {
       data: MasteryPoint[];
       summary: MasterySparklineSummary;
     } | null;
-    __VERITAS_MOUNT_INVESTIGATION__?: (tab: InvestigationRoute, initialText?: string) => void;
-    __VERITAS_UNMOUNT_INVESTIGATION__?: () => void;
     __VERITAS_MOUNT_PAPER_VERIFIER__?: (initialText?: string) => void;
     __VERITAS_UNMOUNT_PAPER_VERIFIER__?: () => void;
     __VERITAS_HANDOFF_TEXT__?: string;
@@ -85,56 +79,6 @@ const spatialChromeHost = document.getElementById('veritas-spatial-chrome');
 if (spatialChromeHost) {
   createRoot(spatialChromeHost).render(<SpatialShell />);
 }
-
-// =========================================================================
-// INVESTIGATION LAB WORKSPACE MOUNTING (6 Advanced Forensic Modules)
-// =========================================================================
-let activeInvRoot: Root | null = null;
-let activeInvContainer: HTMLElement | null = null;
-
-function unmountInvestigation() {
-  if (activeInvRoot) {
-    try {
-      activeInvRoot.unmount();
-    } catch (_err) {
-      // ignore unmount race during DOM swap
-    }
-    activeInvRoot = null;
-  }
-  activeInvContainer = null;
-  spatialStore.setForeground3DActive(false);
-}
-
-function mountInvestigation(tab: InvestigationRoute, initialText?: string) {
-  const main = document.getElementById('app-main');
-  if (!main) {
-    unmountInvestigation();
-    return;
-  }
-  let host = main.querySelector<HTMLElement>('#veritas-investigation-host');
-  if (!host) {
-    unmountInvestigation();
-    main.innerHTML = '<div id="veritas-investigation-host"></div>';
-    host = main.querySelector<HTMLElement>('#veritas-investigation-host');
-  }
-  if (!host) return;
-
-  if (activeInvContainer !== host) {
-    unmountInvestigation();
-    activeInvRoot = createRoot(host);
-    activeInvContainer = host;
-  }
-
-  activeInvRoot?.render(
-    <InvestigationWorkspace
-      activeRoute={tab}
-      initialSharedText={initialText || window.__VERITAS_HANDOFF_TEXT__ || ''}
-    />
-  );
-}
-
-window.__VERITAS_MOUNT_INVESTIGATION__ = mountInvestigation;
-window.__VERITAS_UNMOUNT_INVESTIGATION__ = unmountInvestigation;
 
 // =========================================================================
 // URL & PDF PAPER VERIFIER (CITATION CHECKER) MOUNTING
@@ -253,17 +197,7 @@ if (typeof window.__VERITAS_SYNC_SPATIAL__ === 'function') {
   window.__VERITAS_SYNC_SPATIAL__();
 }
 
-// If initial route was an investigation hash rendered before module script executed, mount it now
-const pendingInv = document
-  .getElementById('app-main')
-  ?.querySelector<HTMLElement>('[data-pending-investigation]');
-if (pendingInv) {
-  const pendingTab = pendingInv.getAttribute('data-pending-investigation') as InvestigationRoute | null;
-  if (pendingTab) {
-    mountInvestigation(pendingTab, window.__VERITAS_HANDOFF_TEXT__ || '');
-  }
-}
-
+// If initial route was #paper-verifier rendered before module script executed, mount it now
 const pendingPaper = document
   .getElementById('app-main')
   ?.querySelector<HTMLElement>('[data-pending-paper-verifier]');
