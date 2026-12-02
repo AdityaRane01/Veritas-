@@ -3150,6 +3150,19 @@
             sustained: 0,
             prestige: 75,
             streak: 0
+          },
+          interceptor: {
+            wave: 1,
+            bestWave: 1,
+            intercepted: 0,
+            bestCombo: 0,
+            trust: 100
+          },
+          blitz: {
+            round: 1,
+            bestScore: 0,
+            bestStreak: 0,
+            liesCaught: 0
           }
         },
         reportTools: defaultReportTools(),
@@ -3200,7 +3213,9 @@
             garden: { ...base.games.garden, ...((parsed.games && parsed.games.garden) || {}) },
             vault: { ...base.games.vault, ...((parsed.games && parsed.games.vault) || {}) },
             forge: { ...base.games.forge, ...((parsed.games && parsed.games.forge) || {}) },
-            court: { ...base.games.court, ...((parsed.games && parsed.games.court) || {}) }
+            court: { ...base.games.court, ...((parsed.games && parsed.games.court) || {}) },
+            interceptor: { ...base.games.interceptor, ...((parsed.games && parsed.games.interceptor) || {}) },
+            blitz: { ...base.games.blitz, ...((parsed.games && parsed.games.blitz) || {}) }
           },
           reportTools: Array.isArray(parsed.reportTools) && parsed.reportTools.length ? parsed.reportTools : base.reportTools,
           reportPrompts: Array.isArray(parsed.reportPrompts) && parsed.reportPrompts.length ? parsed.reportPrompts : base.reportPrompts
@@ -10851,7 +10866,400 @@
       '</div>';
     }
 
-    /* --- Arcade Hub View (All 8 Endless Story-Driven Games) --- */
+    /* --- GAME 9: SIGNAL INTERCEPTOR (VIRAL RUMOR OUTBREAK DEFENSE) --- */
+    const INTERCEPTOR_SIGNALS = [
+      {
+        headline: '“BREAKING: NASA confirms Mars will appear as large as the full Moon tonight at 12:30 AM!”',
+        source: 'Viral Forward · Undated Chain Post',
+        clue: 'This classic Mars Hoax has resurfaced almost every August since 2003; Mars is 140+ million miles away and always looks like a bright star to the naked eye.',
+        isRumor: true,
+        vector: 'Recycled Hoax + Urgency'
+      },
+      {
+        headline: '“Octopuses have three hearts and blue copper-based blood (hemocyanin).”',
+        source: 'Marine Biology Reference · Peer-Reviewed',
+        clue: 'Two branchial hearts pump blood through the gills while a systemic heart circulates copper-rich hemocyanin to the body.',
+        isRumor: false,
+        vector: 'Verified Zoology Fact'
+      },
+      {
+        headline: '“URGENT: Putting your smartphone in rice removes 100% of internal corrosion and is officially recommended by Apple!”',
+        source: 'Social Media Tip Thread',
+        clue: 'Apple explicitly warns against putting wet iPhones in rice because tiny starch particles can damage ports; airflow drying is recommended instead.',
+        isRumor: true,
+        vector: 'False Authority Attribution'
+      },
+      {
+        headline: '“The James Webb Space Telescope orbits the Sun-Earth L2 Lagrange point roughly 1.5 million km from Earth.”',
+        source: 'NASA / ESA Mission Telemetry',
+        clue: 'Launched December 25, 2021, JWST entered its halo orbit around L2 in January 2022 to keep its infrared instruments cold.',
+        isRumor: false,
+        vector: 'Verified Aerospace Fact'
+      },
+      {
+        headline: '“Doctors admit humans only use 10% of their brains—unlock the other 90% with this single breathing trick!”',
+        source: 'Sponsored Wellness Ad',
+        clue: 'Neuroimaging (fMRI/PET) shows virtually all regions of the healthy human brain are active across daily tasks and sleep.',
+        isRumor: true,
+        vector: 'Neuromyth + Clickbait'
+      },
+      {
+        headline: '“Honey found sealed in ancient Egyptian tombs can remain edible for thousands of years due to low moisture and natural acidity.”',
+        source: 'Food Chemistry & Archaeology Records',
+        clue: 'Honey is hygroscopic, acidic (pH ~3.2–4.5), and contains trace hydrogen peroxide, preventing bacterial growth when sealed.',
+        isRumor: false,
+        vector: 'Verified Chemistry Fact'
+      },
+      {
+        headline: '“SHARE BEFORE DELETED: The Great Wall of China is the only human structure visible from the Moon with the naked eye!”',
+        source: 'Viral Trivia Graphic',
+        clue: 'Apollo astronauts and NASA confirmed no human-made structures on Earth are visible to the naked eye from the Moon (~384,400 km away).',
+        isRumor: true,
+        vector: 'Viral Myth + Urgency Framing'
+      },
+      {
+        headline: '“Venus rotates on its axis backwards (retrograde) compared to most planets, so the Sun rises in the west there.”',
+        source: 'Planetary Astronomy Reference',
+        clue: 'Venus has an axial tilt of ~177.3°, giving it a slow clockwise (retrograde) rotation taking 243 Earth days.',
+        isRumor: false,
+        vector: 'Verified Astronomy Fact'
+      },
+      {
+        headline: '“Drinking boiling lemon water every morning dissolves all respiratory viruses within 24 hours!”',
+        source: 'Forwarded Messaging Group',
+        clue: 'While warm fluids soothe symptoms, lemon water cannot cure or destroy viral infections; no clinical evidence supports this claim.',
+        isRumor: true,
+        vector: 'Health Misinformation'
+      },
+      {
+        headline: '“Tim Berners-Lee wrote the first proposal for the World Wide Web in March 1989 while working at CERN.”',
+        source: 'CERN Historical Archive',
+        clue: 'His document “Information Management: A Proposal” laid out hypertext links, URLs, HTTP, and HTML.',
+        isRumor: false,
+        vector: 'Verified Computing History'
+      },
+      {
+        headline: '“Albert Einstein failed elementary-school mathematics and was expelled before age 12!”',
+        source: 'Motivational Meme Card',
+        clue: 'Einstein excelled in math and physics as a child and mastered calculus by 15; the rumor came from misreading a reversed Swiss grading scale.',
+        isRumor: true,
+        vector: 'Biographical Fabrication'
+      },
+      {
+        headline: '“Bananas are botanically classified as berries, whereas strawberries are aggregate accessory fruits.”',
+        source: 'Botanical Taxonomy Reference',
+        clue: 'Botanical berries develop from a single flower with one ovary; strawberries form from multiple ovaries on a receptacle.',
+        isRumor: false,
+        vector: 'Verified Botany Fact'
+      }
+    ];
+
+    const INT_NODES = [
+      { id: 0, label: 'Wire Hub', x: 75, y: 92 },
+      { id: 1, label: 'Campus Net', x: 200, y: 38 },
+      { id: 2, label: 'City Feed', x: 200, y: 146 },
+      { id: 3, label: 'News Desk', x: 345, y: 38 },
+      { id: 4, label: 'Civic Chat', x: 345, y: 146 },
+      { id: 5, label: 'Public Grid', x: 470, y: 92 }
+    ];
+    const INT_EDGES = [[0,1],[0,2],[1,2],[1,3],[2,4],[3,4],[3,5],[4,5]];
+
+    let interceptorRun = null;
+
+    function startInterceptorRun() {
+      const pool = INTERCEPTOR_SIGNALS.slice().sort(function () { return Math.random() - 0.5; });
+      interceptorRun = {
+        pool: pool,
+        idx: 0,
+        wave: 1,
+        trust: 100,
+        combo: 0,
+        shields: 3,
+        infected: [0],
+        clueRevealed: false,
+        resolved: false,
+        lastOutcome: '',
+        gameOver: false
+      };
+    }
+
+    function renderInterceptorMapSvg(run) {
+      const infSet = new Set(run.infected);
+      const edgesSvg = INT_EDGES.map(function (e) {
+        const a = INT_NODES[e[0]];
+        const b = INT_NODES[e[1]];
+        const hot = infSet.has(e[0]) && infSet.has(e[1]);
+        const warn = infSet.has(e[0]) || infSet.has(e[1]);
+        const stroke = hot ? '#f43f5e' : warn ? '#f59e0b' : 'rgba(148,163,184,0.32)';
+        return '<line x1="' + a.x + '" y1="' + a.y + '" x2="' + b.x + '" y2="' + b.y + '" stroke="' + stroke + '" stroke-width="' + (hot ? '2.8' : '1.6') + '" stroke-dasharray="' + (hot ? '6 4' : 'none') + '" />';
+      }).join('');
+
+      const nodesSvg = INT_NODES.map(function (n) {
+        const isInf = infSet.has(n.id);
+        const fill = isInf ? 'rgba(244,63,94,0.22)' : 'rgba(34,211,238,0.14)';
+        const stroke = isInf ? '#f43f5e' : '#22d3ee';
+        return '<g>' +
+          '<circle cx="' + n.x + '" cy="' + n.y + '" r="' + (isInf ? '20' : '17') + '" fill="' + fill + '" stroke="' + stroke + '" stroke-width="2" />' +
+          '<circle cx="' + n.x + '" cy="' + n.y + '" r="4.5" fill="' + stroke + '" />' +
+          '<text x="' + n.x + '" y="' + (n.y + 32) + '" text-anchor="middle" font-size="10.5" font-family="var(--font-mono)" fill="currentColor" opacity="0.82">' + esc(n.label) + '</text>' +
+        '</g>';
+      }).join('');
+
+      return '<svg viewBox="0 0 545 190" role="img" aria-label="Live Information Network Outbreak Map" style="width:100%;max-height:190px;display:block;border-radius:var(--radius-sm);background:var(--surface-alt);border:1px solid var(--border-soft);margin-bottom:14px;">' +
+        edgesSvg + nodesSvg +
+      '</svg>';
+    }
+
+    function renderInterceptorGame() {
+      if (!interceptorRun) startInterceptorRun();
+      const run = interceptorRun;
+      const g = state.games.interceptor;
+      const sig = run.pool[run.idx % run.pool.length];
+      const infectedCount = run.infected.length;
+
+      return '<div class="card">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:12px;">' +
+          '<div>' +
+            '<span class="kicker" style="margin:0;">Game 9 · Outbreak Defense Simulator</span>' +
+            '<h2 style="margin:4px 0 0;">Signal Interceptor · Wave #' + run.wave + '</h2>' +
+          '</div>' +
+          '<div class="meta-row mono" style="font-size:0.82rem;">' +
+            '<span>Network Trust: <strong style="color:' + (run.trust > 50 ? 'var(--teal)' : 'var(--red)') + ';">' + run.trust + '%</strong></span>' +
+            '<span>·</span>' +
+            '<span>Combo: <strong style="color:var(--amber);">x' + Math.max(1, run.combo + 1) + '</strong></span>' +
+            '<span>·</span>' +
+            '<span>Infected: <strong style="color:' + (infectedCount > 2 ? 'var(--red)' : 'var(--ink)') + ';">' + infectedCount + '/6 Hubs</strong></span>' +
+            '<span>·</span>' +
+            '<span>Scans Left: <strong>' + run.shields + '</strong></span>' +
+          '</div>' +
+        '</div>' +
+        renderInterceptorMapSvg(run) +
+        (run.gameOver
+          ? '<div class="card-flat" style="border-color:var(--red-border);margin-bottom:12px;">' +
+              '<h3>Network Overrun at Wave #' + run.wave + '!</h3>' +
+              '<p class="muted" style="margin:6px 0 12px;">Best Wave: <strong>' + g.bestWave + '</strong> · Total Intercepted: <strong>' + g.intercepted + '</strong> · Best Combo: <strong>' + g.bestCombo + '</strong></p>' +
+              '<div class="btn-row">' +
+                '<button type="button" class="btn btn-primary btn-sm" data-action="int-restart">Reboot Network Defense</button>' +
+                '<button type="button" class="btn btn-sm" data-action="arcade-go" data-game="hub">← Arcade Hub</button>' +
+              '</div>' +
+            '</div>'
+          : '<div class="card-flat" style="margin-bottom:12px;">' +
+              '<div class="meta-row mono subtle" style="justify-content:space-between;font-size:0.75rem;margin-bottom:6px;">' +
+                '<span>INCOMING TRANSMISSION · ' + esc(sig.source) + '</span>' +
+                '<span>Best Wave: #' + g.bestWave + '</span>' +
+              '</div>' +
+              '<div class="evidence-quote" style="font-size:1.02rem;font-weight:600;margin-bottom:10px;">' + esc(sig.headline) + '</div>' +
+              (run.clueRevealed
+                ? '<div style="padding:8px 10px;border-radius:6px;border:1px solid var(--teal-border);background:var(--teal-soft);font-size:0.85rem;margin-bottom:10px;"><strong>Forensic Scan:</strong> ' + esc(sig.clue) + '</div>'
+                : '') +
+              (!run.resolved
+                ? '<div class="btn-row">' +
+                    '<button type="button" class="btn btn-danger" data-action="int-decide" data-choice="quarantine">🛡 Quarantine Rumor (False)</button>' +
+                    '<button type="button" class="btn btn-primary" data-action="int-decide" data-choice="amplify">✓ Amplify Signal (Verified True)</button>' +
+                    '<button type="button" class="btn btn-sm" data-action="int-scan"' + (run.clueRevealed || run.shields <= 0 ? ' disabled' : '') + '>🔍 Forensic Scan (' + run.shields + ' left)</button>' +
+                  '</div>'
+                : '<div style="margin-top:8px;">' +
+                    '<p style="font-weight:600;margin:0 0 8px;">' + esc(run.lastOutcome) + '</p>' +
+                    '<div class="meta-row mono subtle" style="font-size:0.76rem;margin-bottom:10px;"><span>Classification: ' + esc(sig.vector) + '</span></div>' +
+                    '<div class="btn-row">' +
+                      '<button type="button" class="btn btn-primary btn-sm" data-action="int-next">Next Incoming Signal →</button>' +
+                      '<button type="button" class="btn btn-sm" data-action="arcade-go" data-game="hub">← Arcade Hub</button>' +
+                    '</div>' +
+                  '</div>') +
+            '</div>') +
+        (!run.gameOver && !run.resolved
+          ? '<div class="btn-row"><button type="button" class="btn btn-sm" data-action="arcade-go" data-game="hub">← Arcade Hub</button></div>'
+          : '') +
+      '</div>';
+    }
+
+    /* --- GAME 10: LIE DETECTOR BLITZ (2 TRUTHS & 1 SUBTLE LIE) --- */
+    const BLITZ_ROUNDS = [
+      {
+        theme: 'Space Exploration',
+        statements: [
+          { text: 'Voyager 1 entered interstellar space in 2012 after launching in 1977.', isLie: false },
+          { text: 'Apollo 11 landed on the Moon in July 1969 with Neil Armstrong and Buzz Aldrin.', isLie: false },
+          { text: 'The International Space Station orbits at an altitude of about 4,000 kilometers above Earth.', isLie: true }
+        ],
+        why: 'The ISS orbits at roughly 400 kilometers (about 250 miles) above Earth—not 4,000 km.'
+      },
+      {
+        theme: 'Cybersecurity & Computing',
+        statements: [
+          { text: 'AES-256 encrypts 128-bit data blocks using a 256-bit key across 14 rounds.', isLie: false },
+          { text: 'HTTPS encrypts web traffic using Transport Layer Security (TLS).', isLie: false },
+          { text: 'Alan Turing invented the World Wide Web in 1989 at CERN.', isLie: true }
+        ],
+        why: 'Tim Berners-Lee invented the World Wide Web in 1989 at CERN; Alan Turing pioneered theoretical computer science in the 1930s–1950s.'
+      },
+      {
+        theme: 'Physics & Chemistry',
+        statements: [
+          { text: 'At standard atmospheric pressure, pure water boils at 100°C (212°F).', isLie: false },
+          { text: 'Sound travels faster through steel than through air at room temperature.', isLie: false },
+          { text: 'Gold has the chemical symbol Gd and atomic number 79.', isLie: true }
+        ],
+        why: 'Gold has the chemical symbol Au (from Latin aurum); Gd is Gadolinium.'
+      },
+      {
+        theme: 'Human Biology',
+        statements: [
+          { text: 'DNA has a double-helix structure made of nucleotide base pairs.', isLie: false },
+          { text: 'Adult humans typically have 206 bones in their skeletal system.', isLie: false },
+          { text: 'Human blood inside veins is actually bright blue until it touches outside air.', isLie: true }
+        ],
+        why: 'Human blood is always red (dark crimson when deoxygenated, bright red when oxygenated); veins look bluish due to how light scatters through skin.'
+      },
+      {
+        theme: 'World Geography',
+        statements: [
+          { text: 'Mount Everest rises 8,848.86 meters above sea level in the Himalayas.', isLie: false },
+          { text: 'Australia is both a sovereign country and a continent.', isLie: false },
+          { text: 'The Sahara Desert covers the majority of South America.', isLie: true }
+        ],
+        why: 'The Sahara Desert spans North Africa; South America is home to the Atacama and Patagonian deserts.'
+      },
+      {
+        theme: 'World History',
+        statements: [
+          { text: 'The Eiffel Tower in Paris was completed in 1889 for the World’s Fair.', isLie: false },
+          { text: 'Johannes Gutenberg introduced movable-type printing to Europe around 1440.', isLie: false },
+          { text: 'Cleopatra lived closer in time to the building of the Great Pyramid of Giza than to the Moon landing.', isLie: true }
+        ],
+        why: 'Actually the reverse is true! The Great Pyramid was built ~2560 BCE (~2,500 years before Cleopatra), whereas the Moon landing happened ~2,000 years after her.'
+      },
+      {
+        theme: 'Nature & Wildlife',
+        statements: [
+          { text: 'Sharks have skeletons made primarily of cartilage rather than calcified bone.', isLie: false },
+          { text: 'Bees communicate the direction and distance of food sources via the waggle dance.', isLie: false },
+          { text: 'Bats are completely blind and cannot see anything with their eyes.', isLie: true }
+        ],
+        why: 'Bats are NOT blind; all bat species can see, and many fruit bats rely heavily on sharp night vision alongside echolocation.'
+      },
+      {
+        theme: 'Earth Science',
+        statements: [
+          { text: 'Earth’s atmosphere is composed of roughly 78% nitrogen and 21% oxygen.', isLie: false },
+          { text: 'Diamonds and graphite are both crystalline allotropes of pure carbon.', isLie: false },
+          { text: 'Lightning never strikes the same tall structure twice.', isLie: true }
+        ],
+        why: 'Lightning frequently strikes tall buildings repeatedly—the Empire State Building is struck about 20–25 times every year.'
+      },
+      {
+        theme: 'Mathematics & Logic',
+        statements: [
+          { text: '2 is the only even prime number.', isLie: false },
+          { text: 'The sum of interior angles of a Euclidean triangle is always 180 degrees.', isLie: false },
+          { text: 'Pi (π) is a rational number that terminates cleanly after 100 decimal places.', isLie: true }
+        ],
+        why: 'Pi is an irrational number whose decimal expansion never terminates and never repeats.'
+      },
+      {
+        theme: 'Modern Technology',
+        statements: [
+          { text: 'GPS satellites require Einstein’s relativity corrections to keep atomic clocks accurate.', isLie: false },
+          { text: 'Fiber-optic cables transmit data using pulses of light through thin glass strands.', isLie: false },
+          { text: 'A single gigabyte (GB) is smaller than a megabyte (MB).', isLie: true }
+        ],
+        why: 'One gigabyte equals 1,000 megabytes (decimal) or 1,024 mebibytes—never smaller than a megabyte.'
+      }
+    ];
+
+    let blitzRun = null;
+
+    function startBlitzRun() {
+      const deck = BLITZ_ROUNDS.slice().sort(function () { return Math.random() - 0.5; });
+      blitzRun = {
+        deck: deck,
+        idx: 0,
+        lives: 3,
+        score: 0,
+        streak: 0,
+        lifelineUsed: false,
+        eliminatedIdx: -1,
+        pickedIdx: -1,
+        answered: false,
+        feedback: '',
+        gameOver: false,
+        shuffledStatements: []
+      };
+      prepareBlitzStatements();
+    }
+
+    function prepareBlitzStatements() {
+      if (!blitzRun) return;
+      const item = blitzRun.deck[blitzRun.idx % blitzRun.deck.length];
+      blitzRun.shuffledStatements = item.statements.slice().sort(function () { return Math.random() - 0.5; });
+      blitzRun.eliminatedIdx = -1;
+      blitzRun.pickedIdx = -1;
+      blitzRun.answered = false;
+      blitzRun.feedback = '';
+    }
+
+    function renderBlitzGame() {
+      if (!blitzRun) startBlitzRun();
+      const run = blitzRun;
+      const g = state.games.blitz;
+      const item = run.deck[run.idx % run.deck.length];
+      const hearts = '♥'.repeat(Math.max(0, run.lives)) + '♡'.repeat(Math.max(0, 3 - run.lives));
+      const mult = run.streak >= 3 ? 2 : 1;
+
+      return '<div class="card">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px;">' +
+          '<div>' +
+            '<span class="kicker" style="margin:0;">Game 10 · 2 Truths &amp; 1 Subtle Lie</span>' +
+            '<h2 style="margin:4px 0 0;">Lie Detector Blitz · Round #' + (run.idx + 1) + '</h2>' +
+          '</div>' +
+          '<div class="meta-row mono" style="font-size:0.84rem;">' +
+            '<span style="color:var(--red);letter-spacing:2px;font-size:1rem;" aria-label="' + run.lives + ' lives remaining">' + hearts + '</span>' +
+            '<span>·</span>' +
+            '<span>Score: <strong style="color:var(--teal);">' + run.score + '</strong></span>' +
+            '<span>·</span>' +
+            '<span>Streak: <strong style="color:var(--amber);">' + run.streak + (mult > 1 ? ' (2x FEVER!)' : '') + '</strong></span>' +
+            '<span>·</span>' +
+            '<span>Best: <strong>' + g.bestScore + '</strong></span>' +
+          '</div>' +
+        '</div>' +
+        (run.gameOver
+          ? '<div class="card-flat" style="border-color:var(--red-border);">' +
+              '<h3>Blitz Run Complete!</h3>' +
+              '<p style="margin:8px 0 12px;">Final Score: <strong class="mono">' + run.score + '</strong> · Best Score: <strong class="mono">' + g.bestScore + '</strong> · Total Lies Caught: <strong class="mono">' + g.liesCaught + '</strong></p>' +
+              '<div class="btn-row">' +
+                '<button type="button" class="btn btn-primary btn-sm" data-action="blitz-restart">Play Another Blitz Run</button>' +
+                '<button type="button" class="btn btn-sm" data-action="arcade-go" data-game="hub">← Arcade Hub</button>' +
+              '</div>' +
+            '</div>'
+          : '<div class="card-flat">' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">' +
+                '<span class="kicker" style="margin:0;">Topic: ' + esc(item.theme) + ' · Click the ONE FALSE Statement</span>' +
+                '<button type="button" class="btn btn-sm" data-action="blitz-lifeline"' + (run.lifelineUsed || run.answered ? ' disabled' : '') + '>' + (run.lifelineUsed ? '50/50 Used' : '⚡ 50/50 Cross-Check') + '</button>' +
+              '</div>' +
+              '<div style="display:flex;flex-direction:column;gap:10px;">' +
+                run.shuffledStatements.map(function (st, i) {
+                  const isElim = run.eliminatedIdx === i;
+                  let cls = 'option-btn';
+                  if (run.answered) {
+                    if (st.isLie) cls += ' correct';
+                    else if (run.pickedIdx === i) cls += ' wrong';
+                  }
+                  return '<button type="button" class="' + cls + '" data-action="blitz-pick" data-idx="' + i + '"' + (run.answered || isElim ? ' disabled' : '') + ' style="' + (isElim ? 'opacity:0.42;text-decoration:line-through;' : '') + '">' +
+                    '<span class="mono" style="font-weight:700;">' + String.fromCharCode(65 + i) + '.</span>' +
+                    '<span style="text-align:left;flex:1;">' + esc(st.text) + (isElim ? ' [Verified True — Eliminated]' : '') + (run.answered ? (st.isLie ? ' — [THE LIE]' : ' — [TRUE]') : '') + '</span>' +
+                  '</button>';
+                }).join('') +
+              '</div>' +
+              (run.feedback ? '<p style="margin:12px 0 0;font-weight:500;">' + esc(run.feedback) + '</p>' : '') +
+              '<div class="btn-row" style="margin-top:14px;">' +
+                (run.answered ? '<button type="button" class="btn btn-primary btn-sm" data-action="blitz-next">Next Round →</button>' : '') +
+                '<button type="button" class="btn btn-sm" data-action="arcade-go" data-game="hub">← Arcade Hub</button>' +
+              '</div>' +
+            '</div>') +
+      '</div>';
+    }
+
+    /* --- Arcade Hub View (All 10 Endless Story-Driven Games) --- */
     function renderArcadeView() {
       let inner = '';
       if (arcadeUI.activeGame === 'chronicles') inner = renderChroniclesGame();
@@ -10862,6 +11270,8 @@
       else if (arcadeUI.activeGame === 'vault') inner = renderVaultGame();
       else if (arcadeUI.activeGame === 'forge') inner = renderForgeGame();
       else if (arcadeUI.activeGame === 'court') inner = renderCourtGame();
+      else if (arcadeUI.activeGame === 'interceptor') inner = renderInterceptorGame();
+      else if (arcadeUI.activeGame === 'blitz') inner = renderBlitzGame();
       else if (arcadeUI.activeGame === 'wordbook') inner = renderWordBookView();
       else if (arcadeUI.activeGame === 'daily') inner = renderDailyChallengeView();
       else {
@@ -10870,14 +11280,16 @@
         const isFotdPinned = state.pinned.some(function (p) { return p.claim === fotd.fact; });
         const g = state.games;
         const gamesList = [
-          { id: 'chronicles', cat: 'story', char: 'mira', title: '1. Chronicles of the Fabricator', genre: 'Detective Mystery · 3 Acts + Endless', desc: 'Judge forged witness testimonies across 9 authored cases, recruit allies with lenses, survive Rumour Tides, and unlock the Endless Casebook with Syndicate Bosses.', stat: 'Solved: ' + g.chronicles.casesSolved + ' · Trust: ' + g.chronicles.cityTrust + '%' },
-          { id: 'tower', cat: 'vocab', char: 'owl', title: '2. Lexicon Tower', genre: 'Endless Word RPG', desc: 'Duel Word-Wraiths across themed zones using definitions, synonyms, blanks, and unscrambles. Charge your Hint Owl and collect relics every 5 floors.', stat: 'Floor ' + g.tower.floor + ' · Best F' + g.tower.bestFloor },
-          { id: 'atlas', cat: 'story', char: 'keeper', title: '3. Atlas Run', genre: '20-City Global Road Trip', desc: 'Cycle across 20 world cities, greet local Keepers in their language, pass Fact-or-Myth refueling stops, and collect SVG postcards across harder seasons.', stat: 'Season ' + g.atlas.season + ' · ' + g.atlas.postcards.length + '/20 postcards' },
-          { id: 'newsroom', cat: 'story', char: 'aria', title: '4. Aria\'s Newsroom', genre: 'AI Hallucination Spotter', desc: 'Beat the ticking press deadline to spot the single hallucinated sentence in AutoWire\'s bulletins and slam the RETRACTED stamp.', stat: 'Shift #' + g.newsroom.shift + ' · Caught: ' + g.newsroom.caught },
-          { id: 'garden', cat: 'vocab', char: 'lexi', title: '5. Lexi\'s Cipher Garden', genre: 'Botanical 5-Letter Wordle', desc: 'Decode 5-letter vocabulary words from meaning clues with accessible tile patterns, daily seeded puzzles, and an SVG garden that grows a flower per word.', stat: g.garden.flowers.length + ' blooms · Streak ' + g.garden.streak },
-          { id: 'vault', cat: 'iq', char: 'kora', title: '6. Synapse Vault', genre: 'Endless IQ, Logic & Pattern Sequencer', desc: 'Join Dr. Kora to crack procedural number series, cipher shifts, matrix ratios, analogies, and syllogisms across endless story chapters.', stat: 'Layer ' + g.vault.layer + ' · IQ ' + g.vault.iqScore },
-          { id: 'forge', cat: 'vocab', char: 'orion', title: '7. Etymology Forge', genre: 'Root Morphing & Word Brainstorming', desc: 'Forge Latin and Greek prefixes, roots, and suffixes at Master Smith Orion\'s anvil, plus beat high-speed Root Brainstorming Sprints every 3 rounds.', stat: 'Furnace ' + g.forge.furnace + ' · ' + g.forge.forged + ' forged' },
-          { id: 'court', cat: 'iq', char: 'lyra', title: '8. Paradox Court', genre: 'Logical Fallacy Tribunal', desc: 'Preside alongside Judge Lyra to expose 12 distinct logical fallacies—from Straw Man and False Cause to Equivocation—across endless trials.', stat: 'Tier ' + g.court.tier + ' · ' + g.court.sustained + ' sustained' }
+          { id: 'interceptor', cat: 'story', char: 'aria', title: '★ NEW · Signal Interceptor', genre: 'Viral Rumor Outbreak Strategy', desc: 'Defend a live 6-node network map from spreading disinformation! Quarantine viral hoaxes, amplify verified facts, deploy forensic scans, and rack up wave combos.', stat: 'Best Wave #' + g.interceptor.bestWave + ' · ' + g.interceptor.intercepted + ' intercepted' },
+          { id: 'blitz', cat: 'iq', char: 'kora', title: '★ NEW · Lie Detector Blitz', genre: '2 Truths & 1 Subtle Lie Speed Showdown', desc: 'Three plausible statements—two are verified facts, ONE is a sneaky lie! Protect 3 hearts, trigger 2x Combo Fever, and use your 50/50 Cross-Check lifeline.', stat: 'Best Score ' + g.blitz.bestScore + ' · ' + g.blitz.liesCaught + ' lies caught' },
+          { id: 'chronicles', cat: 'story', char: 'mira', title: 'Chronicles of the Fabricator', genre: 'Detective Mystery · 3 Acts + Endless', desc: 'Judge forged witness testimonies across 9 authored cases, recruit allies with lenses, survive Rumour Tides, and unlock the Endless Casebook with Syndicate Bosses.', stat: 'Solved: ' + g.chronicles.casesSolved + ' · Trust: ' + g.chronicles.cityTrust + '%' },
+          { id: 'tower', cat: 'vocab', char: 'owl', title: 'Lexicon Tower', genre: 'Endless Word RPG', desc: 'Duel Word-Wraiths across themed zones using definitions, synonyms, blanks, and unscrambles. Charge your Hint Owl and collect relics every 5 floors.', stat: 'Floor ' + g.tower.floor + ' · Best F' + g.tower.bestFloor },
+          { id: 'atlas', cat: 'story', char: 'keeper', title: 'Atlas Run', genre: '20-City Global Road Trip', desc: 'Cycle across 20 world cities, greet local Keepers in their language, pass Fact-or-Myth refueling stops, and collect SVG postcards across harder seasons.', stat: 'Season ' + g.atlas.season + ' · ' + g.atlas.postcards.length + '/20 postcards' },
+          { id: 'newsroom', cat: 'story', char: 'aria', title: 'Aria\'s Newsroom', genre: 'AI Hallucination Spotter', desc: 'Beat the ticking press deadline to spot the single hallucinated sentence in AutoWire\'s bulletins and slam the RETRACTED stamp.', stat: 'Shift #' + g.newsroom.shift + ' · Caught: ' + g.newsroom.caught },
+          { id: 'garden', cat: 'vocab', char: 'lexi', title: 'Lexi\'s Cipher Garden', genre: 'Botanical 5-Letter Wordle', desc: 'Decode 5-letter vocabulary words from meaning clues with accessible tile patterns, daily seeded puzzles, and an SVG garden that grows a flower per word.', stat: g.garden.flowers.length + ' blooms · Streak ' + g.garden.streak },
+          { id: 'vault', cat: 'iq', char: 'kora', title: 'Synapse Vault', genre: 'Endless IQ, Logic & Pattern Sequencer', desc: 'Join Dr. Kora to crack procedural number series, cipher shifts, matrix ratios, analogies, and syllogisms across endless story chapters.', stat: 'Layer ' + g.vault.layer + ' · IQ ' + g.vault.iqScore },
+          { id: 'forge', cat: 'vocab', char: 'orion', title: 'Etymology Forge', genre: 'Root Morphing & Word Brainstorming', desc: 'Forge Latin and Greek prefixes, roots, and suffixes at Master Smith Orion\'s anvil, plus beat high-speed Root Brainstorming Sprints every 3 rounds.', stat: 'Furnace ' + g.forge.furnace + ' · ' + g.forge.forged + ' forged' },
+          { id: 'court', cat: 'iq', char: 'lyra', title: 'Paradox Court', genre: 'Logical Fallacy Tribunal', desc: 'Preside alongside Judge Lyra to expose 12 distinct logical fallacies—from Straw Man and False Cause to Equivocation—across endless trials.', stat: 'Tier ' + g.court.tier + ' · ' + g.court.sustained + ' sustained' }
         ];
         const visibleGames = arcadeUI.filter === 'all'
           ? gamesList
@@ -10944,7 +11356,7 @@
         '<div class="arcade-filter-bar">' +
           '<h2>Endless Story-Driven Brain, Logic &amp; Vocabulary Games (' + visibleGames.length + ')</h2>' +
           '<div class="seg-group" role="tablist" aria-label="Filter arcade games">' +
-            '<button type="button" class="seg-btn' + (arcadeUI.filter === 'all' ? ' active' : '') + '" data-action="arcade-filter" data-filter="all">All (8)</button>' +
+            '<button type="button" class="seg-btn' + (arcadeUI.filter === 'all' ? ' active' : '') + '" data-action="arcade-filter" data-filter="all">All (10)</button>' +
             '<button type="button" class="seg-btn' + (arcadeUI.filter === 'iq' ? ' active' : '') + '" data-action="arcade-filter" data-filter="iq">IQ &amp; Logic</button>' +
             '<button type="button" class="seg-btn' + (arcadeUI.filter === 'vocab' ? ' active' : '') + '" data-action="arcade-filter" data-filter="vocab">Vocab &amp; Roots</button>' +
             '<button type="button" class="seg-btn' + (arcadeUI.filter === 'story' ? ' active' : '') + '" data-action="arcade-filter" data-filter="story">Truth &amp; Story</button>' +
@@ -10969,8 +11381,10 @@
           }).join('') +
         '</div>' +
         '<div class="card">' +
-          '<h3 style="margin-bottom:10px;">Personal Bests Leaderboard (All 8 Games)</h3>' +
+          '<h3 style="margin-bottom:10px;">Personal Bests Leaderboard (All 10 Games)</h3>' +
           '<div class="table-wrap"><table><thead><tr><th>Game</th><th>Best Record</th><th>Current Progress</th><th>Age Mode</th></tr></thead><tbody>' +
+            '<tr><td><strong>Signal Interceptor</strong></td><td class="mono">Wave #' + g.interceptor.bestWave + ' · Combo x' + (g.interceptor.bestCombo + 1) + '</td><td class="mono">' + g.interceptor.intercepted + ' signals intercepted</td><td>' + esc(getAgeConfig().label) + '</td></tr>' +
+            '<tr><td><strong>Lie Detector Blitz</strong></td><td class="mono">Score ' + g.blitz.bestScore + ' · Streak ' + g.blitz.bestStreak + '</td><td class="mono">' + g.blitz.liesCaught + ' subtle lies caught</td><td>' + esc(getAgeConfig().label) + '</td></tr>' +
             '<tr><td><strong>Chronicles of the Fabricator</strong></td><td class="mono">' + g.chronicles.casesSolved + ' cases solved</td><td class="mono">Trust ' + g.chronicles.cityTrust + '% · ' + g.chronicles.allies.length + ' allies</td><td>' + esc(getAgeConfig().label) + '</td></tr>' +
             '<tr><td><strong>Lexicon Tower</strong></td><td class="mono">Floor ' + g.tower.bestFloor + '</td><td class="mono">' + g.tower.relics.length + ' relics · ' + g.tower.defeated + ' wraiths</td><td>' + esc(getAgeConfig().label) + '</td></tr>' +
             '<tr><td><strong>Atlas Run</strong></td><td class="mono">' + g.atlas.bestCities + ' cities · Season ' + g.atlas.season + '</td><td class="mono">' + g.atlas.postcards.length + '/20 postcards</td><td>' + esc(getAgeConfig().label) + '</td></tr>' +
@@ -11798,25 +12212,27 @@
     const CMD_ITEMS = [
       { id: 'go-home', label: 'Go to Home Observatory (3D Core)', tag: 'Sector 01', run: function () { navigate('home'); } },
       { id: 'go-verify', label: 'Go to Truth Verifier', tag: 'Sector 02', run: function () { navigate('verify'); } },
-      { id: 'go-claim-dna', label: 'Open Claim DNA (Atomic Assertions & 3D Evidence Galaxy)', tag: 'Investigate', run: function () { navigate('claim-dna'); } },
-      { id: 'go-manipulation', label: 'Open Manipulation Radar (8 Propaganda & Framing Vectors)', tag: 'Investigate', run: function () { navigate('manipulation'); } },
-      { id: 'go-source-dna', label: 'Open Source DNA (3D Source Galaxy & Citation Clusters)', tag: 'Investigate', run: function () { navigate('source-dna'); } },
-      { id: 'go-tribunal', label: 'Open Truth Tribunal (Researcher · Skeptic · Judge)', tag: 'Investigate', run: function () { navigate('tribunal'); } },
-      { id: 'go-image-forensics', label: 'Open Image Forensics (OCR, EXIF Metadata & Context)', tag: 'Investigate', run: function () { navigate('image-forensics'); } },
-      { id: 'go-rumor-time', label: 'Open Rumor Time Machine (Sourced Claim Evolution Timeline)', tag: 'Investigate', run: function () { navigate('rumor-time'); } },
-      { id: 'go-studio', label: 'Go to AI Fact Studio (Generator · Flashcards)', tag: 'Sector 03', run: function () { navigate('studio'); } },
-      { id: 'go-studio-flashcards', label: 'Open AI Flashcards Studio', tag: 'Sector 04', run: function () { navigate('flashcards'); } },
-      { id: 'go-audit', label: 'Go to AI Audit (Catcher · Enhancer · Compare)', tag: 'Sector 05', run: function () { navigate('audit'); } },
+      { id: 'go-claim-dna', label: 'Open Claim DNA (Atomic Assertions & 3D Evidence Galaxy)', tag: 'Sector 03A', run: function () { navigate('claim-dna'); } },
+      { id: 'go-manipulation', label: 'Open Manipulation Radar (8 Propaganda & Framing Vectors)', tag: 'Sector 03B', run: function () { navigate('manipulation'); } },
+      { id: 'go-source-dna', label: 'Open Source DNA (3D Source Galaxy & Citation Clusters)', tag: 'Sector 03C', run: function () { navigate('source-dna'); } },
+      { id: 'go-tribunal', label: 'Open Truth Tribunal (Researcher · Skeptic · Judge)', tag: 'Sector 03D', run: function () { navigate('tribunal'); } },
+      { id: 'go-image-forensics', label: 'Open Image Forensics (OCR, EXIF Metadata & Context)', tag: 'Sector 03E', run: function () { navigate('image-forensics'); } },
+      { id: 'go-rumor-time', label: 'Open Rumor Time Machine (Sourced Claim Evolution Timeline)', tag: 'Sector 03F', run: function () { navigate('rumor-time'); } },
+      { id: 'go-studio', label: 'Go to AI Fact Studio (Generator · Flashcards)', tag: 'Sector 04', run: function () { navigate('studio'); } },
+      { id: 'go-studio-flashcards', label: 'Open AI Flashcards Studio', tag: 'Sector 05', run: function () { navigate('flashcards'); } },
+      { id: 'go-audit', label: 'Go to AI Audit (Catcher · Enhancer · Compare)', tag: 'Sector 06', run: function () { navigate('audit'); } },
       { id: 'go-enhancer', label: 'Open AI Prompt Enhancer', tag: 'Audit', run: function () { auditUI.mode = 'enhancer'; navigate('audit'); } },
       { id: 'go-compare', label: 'Compare 2 AI Answers', tag: 'Audit', run: function () { auditUI.mode = 'compare'; if (auditUI.textA === AUDIT_SAMPLES.cyber) { auditUI.textA = COMPARE_SAMPLE.a; auditUI.textB = COMPARE_SAMPLE.b; } navigate('audit'); } },
-      { id: 'go-quiz', label: 'Go to Source-Grounded Quiz Studio', tag: 'Sector 06', run: function () { navigate('quiz'); } },
-      { id: 'go-arcade', label: 'Go to Truth & Vocabulary Arcade', tag: 'Sector 07', run: function () { arcadeUI.activeGame = 'hub'; navigate('arcade'); } },
+      { id: 'go-quiz', label: 'Go to Source-Grounded Quiz Studio', tag: 'Sector 07A', run: function () { navigate('quiz'); } },
+      { id: 'go-arcade', label: 'Go to Truth & Vocabulary Arcade', tag: 'Sector 07B', run: function () { arcadeUI.activeGame = 'hub'; navigate('arcade'); } },
       { id: 'go-report', label: 'Go to Fact Verification Report', tag: 'Sector 08', run: function () { navigate('report'); } },
       { id: 'cmd-ground', label: 'Search Wikipedia via Google Search Grounding', tag: 'Verify', run: function () { navigate('verify'); window.setTimeout(function () { runGroundedWikipediaSearch(); }, 40); } },
       { id: 'ex-audit', label: 'Run example: AI Hallucination Catcher', tag: 'Example', run: function () { auditUI.mode = 'single'; auditUI.textA = AUDIT_SAMPLES.cyber; navigate('audit'); executeSingleAudit(); } },
       { id: 'go-vault', label: 'Play Synapse Vault (IQ & Pattern Sequencer)', tag: 'Arcade', run: function () { arcadeUI.activeGame = 'vault'; startVaultLayer(); navigate('arcade'); } },
       { id: 'go-forge', label: 'Play Etymology Forge (Roots & Brainstorming)', tag: 'Arcade', run: function () { arcadeUI.activeGame = 'forge'; startForgeTurn(); navigate('arcade'); } },
       { id: 'go-court', label: 'Play Paradox Court (Logical Fallacy Tribunal)', tag: 'Arcade', run: function () { arcadeUI.activeGame = 'court'; startCourtTrial(); navigate('arcade'); } },
+      { id: 'go-interceptor', label: 'Play Signal Interceptor (Viral Rumor Outbreak Defense)', tag: 'Arcade', run: function () { arcadeUI.activeGame = 'interceptor'; startInterceptorRun(); navigate('arcade'); } },
+      { id: 'go-blitz', label: 'Play Lie Detector Blitz (2 Truths & 1 Subtle Lie)', tag: 'Arcade', run: function () { arcadeUI.activeGame = 'blitz'; startBlitzRun(); navigate('arcade'); } },
       { id: 'cmd-motion', label: 'Toggle 3D Core Reduced Motion Mode', tag: 'Spatial', run: function () { if (window.__VERITAS_SPATIAL__) window.__VERITAS_SPATIAL__.toggleReducedMotion(); } },
       { id: 'cmd-futuristic', label: 'Toggle Futuristic HUD Glass Blur', tag: 'Setting', run: function () { state.futuristicMode = !(state.futuristicMode !== false); saveState(); applyTheme(); syncHeaderUI(); toast('Futuristic HUD ' + (state.futuristicMode ? 'enabled' : 'disabled') + '.', 'good'); } },
       { id: 'cmd-theme', label: 'Toggle Light / Obsidian Dark theme', tag: 'Setting', run: function () { toggleTheme(); } },
@@ -11862,6 +12278,8 @@
       vaultRun = null;
       forgeRun = null;
       courtRun = null;
+      interceptorRun = null;
+      blitzRun = null;
       saveState();
       toast('Age mode set to ' + getAgeConfig().label + '.', 'good');
       renderCurrentRoute();
@@ -12862,6 +13280,8 @@
         if (arcadeUI.activeGame === 'vault') startVaultLayer();
         if (arcadeUI.activeGame === 'forge') startForgeTurn();
         if (arcadeUI.activeGame === 'court') startCourtTrial();
+        if (arcadeUI.activeGame === 'interceptor' && !interceptorRun) startInterceptorRun();
+        if (arcadeUI.activeGame === 'blitz' && !blitzRun) startBlitzRun();
         if (arcadeUI.activeGame === 'daily') dailyRun = null;
         renderCurrentRoute();
         return;
@@ -13236,6 +13656,139 @@
         return;
       }
       if (action === 'court-next') { startCourtTrial(); renderCurrentRoute(); return; }
+
+      // Game 9: Signal Interceptor
+      if (action === 'int-scan' && interceptorRun && !interceptorRun.resolved && !interceptorRun.gameOver) {
+        if (interceptorRun.shields > 0 && !interceptorRun.clueRevealed) {
+          interceptorRun.shields -= 1;
+          interceptorRun.clueRevealed = true;
+          SFX.click();
+          renderCurrentRoute();
+        }
+        return;
+      }
+      if (action === 'int-decide' && interceptorRun && !interceptorRun.resolved && !interceptorRun.gameOver) {
+        const g = state.games.interceptor;
+        const sig = interceptorRun.pool[interceptorRun.idx % interceptorRun.pool.length];
+        const quarantined = btn.getAttribute('data-choice') === 'quarantine';
+        const ok = quarantined === sig.isRumor;
+        interceptorRun.resolved = true;
+        if (ok) {
+          interceptorRun.combo += 1;
+          g.intercepted += 1;
+          if (interceptorRun.combo > g.bestCombo) g.bestCombo = interceptorRun.combo;
+          interceptorRun.trust = Math.min(100, interceptorRun.trust + (quarantined ? 8 : 10));
+          if (interceptorRun.infected.length > 1) {
+            interceptorRun.infected.pop();
+          }
+          const xpGain = 15 * Math.min(3, Math.max(1, interceptorRun.combo));
+          interceptorRun.lastOutcome = '✓ ' + (quarantined ? 'RUMOR QUARANTINED! ' : 'VERIFIED SIGNAL AMPLIFIED! ') + sig.clue;
+          SFX.good();
+          addXP(xpGain, 'Signal Interceptor Wave #' + interceptorRun.wave);
+        } else {
+          interceptorRun.combo = 0;
+          interceptorRun.trust = Math.max(0, interceptorRun.trust - 22);
+          // Infect next uninfected node on the network map
+          for (let nid = 0; nid < INT_NODES.length; nid++) {
+            if (interceptorRun.infected.indexOf(nid) === -1) {
+              interceptorRun.infected.push(nid);
+              break;
+            }
+          }
+          interceptorRun.lastOutcome = '✕ BREACH! ' + (sig.isRumor ? 'That was a viral rumor and spread to another hub. ' : 'That was a verified fact—false quarantine cost network trust. ') + sig.clue;
+          SFX.bad();
+          if (interceptorRun.trust <= 0 || interceptorRun.infected.length >= INT_NODES.length) {
+            interceptorRun.gameOver = true;
+          }
+        }
+        g.trust = interceptorRun.trust;
+        if (interceptorRun.wave > g.bestWave) g.bestWave = interceptorRun.wave;
+        saveState();
+        renderCurrentRoute();
+        return;
+      }
+      if (action === 'int-next' && interceptorRun && !interceptorRun.gameOver) {
+        interceptorRun.idx += 1;
+        interceptorRun.wave += 1;
+        if (interceptorRun.wave % 4 === 0 && interceptorRun.shields < 3) {
+          interceptorRun.shields += 1;
+          toast('+1 Forensic Scan recharged!', 'good');
+        }
+        interceptorRun.clueRevealed = false;
+        interceptorRun.resolved = false;
+        interceptorRun.lastOutcome = '';
+        if (interceptorRun.wave > state.games.interceptor.bestWave) {
+          state.games.interceptor.bestWave = interceptorRun.wave;
+        }
+        saveState();
+        renderCurrentRoute();
+        return;
+      }
+      if (action === 'int-restart') {
+        startInterceptorRun();
+        SFX.click();
+        renderCurrentRoute();
+        return;
+      }
+
+      // Game 10: Lie Detector Blitz
+      if (action === 'blitz-lifeline' && blitzRun && !blitzRun.answered && !blitzRun.lifelineUsed && !blitzRun.gameOver) {
+        const truthIndices = [];
+        blitzRun.shuffledStatements.forEach(function (st, i) {
+          if (!st.isLie) truthIndices.push(i);
+        });
+        if (truthIndices.length) {
+          blitzRun.eliminatedIdx = truthIndices[Math.floor(Math.random() * truthIndices.length)];
+          blitzRun.lifelineUsed = true;
+          SFX.click();
+          toast('50/50 Cross-Check eliminated one verified truth!', 'good');
+          renderCurrentRoute();
+        }
+        return;
+      }
+      if (action === 'blitz-pick' && blitzRun && !blitzRun.answered && !blitzRun.gameOver) {
+        const idx = parseInt(btn.getAttribute('data-idx'), 10);
+        const st = blitzRun.shuffledStatements[idx];
+        const item = blitzRun.deck[blitzRun.idx % blitzRun.deck.length];
+        const g = state.games.blitz;
+        if (!st) return;
+        blitzRun.pickedIdx = idx;
+        blitzRun.answered = true;
+        if (st.isLie) {
+          blitzRun.streak += 1;
+          const mult = blitzRun.streak >= 3 ? 2 : 1;
+          blitzRun.score += 100 * mult;
+          g.liesCaught += 1;
+          if (blitzRun.score > g.bestScore) g.bestScore = blitzRun.score;
+          if (blitzRun.streak > g.bestStreak) g.bestStreak = blitzRun.streak;
+          blitzRun.feedback = '✓ LIE CAUGHT (+' + (100 * mult) + ' pts)! ' + item.why;
+          SFX.stamp();
+          addXP(15 * mult, 'Caught subtle lie in Blitz');
+        } else {
+          blitzRun.streak = 0;
+          blitzRun.lives -= 1;
+          blitzRun.feedback = '✕ That statement was TRUE! ' + item.why;
+          SFX.bad();
+          if (blitzRun.lives <= 0) {
+            blitzRun.gameOver = true;
+          }
+        }
+        saveState();
+        renderCurrentRoute();
+        return;
+      }
+      if (action === 'blitz-next' && blitzRun && !blitzRun.gameOver) {
+        blitzRun.idx += 1;
+        prepareBlitzStatements();
+        renderCurrentRoute();
+        return;
+      }
+      if (action === 'blitz-restart') {
+        startBlitzRun();
+        SFX.click();
+        renderCurrentRoute();
+        return;
+      }
 
       // Daily Challenge & Word Book
       if (action === 'daily-pick' && dailyRun && !dailyRun.done) {
