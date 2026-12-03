@@ -3084,6 +3084,7 @@
         fcMasteryHistory: [],
         reportAiSummary: null, // { summary, recommendations, generatedAt }
         quizBests: {}, // key: topic|level -> { score, total, stars }
+        customQuizzes: [], // saved quizzes uploaded from PDF or image
         leitner: [], // { id, front, back, sourceTitle, sourceUrl, box: 1..3, nextDue }
         wordBook: {}, // word -> { word, def, stars: 0..3, seen, correct, box }
         achievements: [],
@@ -8674,6 +8675,8 @@
     let quizTimerHandle = null;
     let quizUI = {
       step: 'topic', // 'topic' | 'links' | 'read' | 'quiz' | 'review' | 'flashcards' | 'leitner'
+      inputMode: 'topic', // 'topic' | 'upload'
+      sourceKind: 'wiki', // 'wiki' | 'upload'
       topic: '',
       busy: false,
       briefing: null, // { title, summary, bullets, url, mode }
@@ -8681,7 +8684,8 @@
       selectedTitles: [],
       pages: [], // { title, url, text }
       activeReaderIdx: 0,
-      level: 'medium', // easy | medium | hard | expert | adaptive | boss
+      level: 'medium', // uploaded | easy | medium | hard | expert | adaptive | boss
+      customQuestions: [], // questions extracted/generated from uploaded PDF or image
       questions: [],
       qIdx: 0,
       score: 0,
@@ -8696,7 +8700,18 @@
       fcAnswerDraft: '',
       fcAnswerCheck: null,
       leitnerIdx: 0,
-      leitnerFlipped: false
+      leitnerFlipped: false,
+      uploadFileName: '',
+      uploadFileSize: 0,
+      uploadMimeType: '',
+      uploadBase64: '',
+      uploadPreviewUrl: '',
+      uploadCount: 6,
+      uploadDifficulty: 'medium',
+      uploadAutoStart: true,
+      uploadBusy: false,
+      uploadError: '',
+      uploadDetectedType: ''
     };
 
     function clearQuizTimer() {
@@ -9085,6 +9100,8 @@
         }
       }
       quizUI.pages = pages;
+      quizUI.sourceKind = 'wiki';
+      quizUI.customQuestions = [];
       quizUI.activeReaderIdx = 0;
       quizUI.flashcards = buildFlashcards(pages);
       quizUI.fcIdx = 0;
@@ -9094,12 +9111,204 @@
       renderCurrentRoute();
     }
 
+    function isHttpUrl(u) {
+      return typeof u === 'string' && /^https?:\/\//i.test(u.trim());
+    }
+
+    function formatUploadBytes(bytes) {
+      if (!bytes) return '0 B';
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+    }
+
+    function clearQuizUploadSelection() {
+      quizUI.uploadFileName = '';
+      quizUI.uploadFileSize = 0;
+      quizUI.uploadMimeType = '';
+      quizUI.uploadBase64 = '';
+      quizUI.uploadPreviewUrl = '';
+      quizUI.uploadError = '';
+    }
+
+    function handleQuizFileSelect(file) {
+      if (!file) return;
+      quizUI.uploadError = '';
+      if (file.size > 8 * 1024 * 1024) {
+        quizUI.uploadError = 'File "' + file.name + '" exceeds the 8 MB upload limit.';
+        renderCurrentRoute();
+        return;
+      }
+      const lower = (file.name || '').toLowerCase();
+      const mime = (file.type || '').toLowerCase();
+      const isPdf = mime === 'application/pdf' || lower.endsWith('.pdf');
+      const isImg = mime === 'image/png' || mime === 'image/jpeg' || mime === 'image/webp' || /\.(png|jpe?g|webp)$/i.test(lower);
+      if (!isPdf && !isImg) {
+        quizUI.uploadError = 'Unsupported file type. Please upload a PDF, PNG, JPG, or WebP file.';
+        renderCurrentRoute();
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = function () {
+        const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+        const commaIdx = dataUrl.indexOf(',');
+        const b64 = commaIdx !== -1 ? dataUrl.slice(commaIdx + 1) : dataUrl;
+        quizUI.uploadFileName = file.name;
+        quizUI.uploadFileSize = file.size;
+        quizUI.uploadMimeType = isPdf ? 'application/pdf' : (mime || 'image/png');
+        quizUI.uploadBase64 = b64;
+        quizUI.uploadPreviewUrl = isImg ? dataUrl : '';
+        quizUI.uploadError = '';
+        renderCurrentRoute();
+      };
+      reader.onerror = function () {
+        quizUI.uploadError = 'Could not read the selected file. Please try again.';
+        renderCurrentRoute();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function buildQuizFromUploadedFile() {
+      if (!quizUI.uploadBase64) {
+        quizUI.uploadError = 'Please choose a PDF or image file first.';
+        renderCurrentRoute();
+        return;
+      }
+      quizUI.uploadBusy = true;
+      quizUI.uploadError = '';
+      renderCurrentRoute();
+
+      try {
+        const resp = await fetch('/api/quiz/from-file', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            fileName: quizUI.uploadFileName,
+            mimeType: quizUI.uploadMimeType,
+            fileBase64: quizUI.uploadBase64,
+            questionCount: quizUI.uploadCount || 6,
+            difficulty: quizUI.uploadDifficulty || 'medium'
+          })
+        });
+        const data = await resp.json().catch(function () { return {}; });
+        if (!resp.ok) {
+          throw new Error(data.error || ('Upload failed (HTTP ' + resp.status + ').'));
+        }
+
+        const pageTitle = data.fileName || quizUI.uploadFileName || 'Uploaded File';
+        const customQs = (Array.isArray(data.questions) ? data.questions : []).map(function (q) {
+          return {
+            type: 'medium',
+            prompt: q.prompt,
+            statement: q.statement || '',
+            options: q.options || [],
+            answer: q.answer,
+            explanation: q.explanation || 'Grounded in your uploaded document.',
+            sourceSentence: q.sourceSentence || q.statement || q.prompt,
+            pageTitle: pageTitle,
+            pageUrl: '',
+            timedSec: 0
+          };
+        });
+
+        const pages = [{
+          title: pageTitle,
+          url: '',
+          text: data.extractedText || customQs.map(function (q) { return q.sourceSentence; }).join('\n\n')
+        }];
+
+        const fcList = (Array.isArray(data.flashcards) && data.flashcards.length)
+          ? data.flashcards.map(function (fc) {
+              return { front: fc.front, back: fc.back, sourceTitle: pageTitle, sourceUrl: '' };
+            })
+          : buildFlashcards(pages);
+
+        const savedEntry = {
+          id: uid(),
+          title: data.title || pageTitle,
+          fileName: pageTitle,
+          fileKind: data.fileKind || (quizUI.uploadMimeType === 'application/pdf' ? 'pdf' : 'image'),
+          detectedType: data.detectedType || 'study-material',
+          createdAt: new Date().toISOString(),
+          extractedText: pages[0].text.slice(0, 8000),
+          questions: customQs,
+          flashcards: fcList
+        };
+        if (!Array.isArray(state.customQuizzes)) state.customQuizzes = [];
+        state.customQuizzes.unshift(savedEntry);
+        if (state.customQuizzes.length > 12) state.customQuizzes = state.customQuizzes.slice(0, 12);
+        saveState();
+
+        quizUI.sourceKind = 'upload';
+        quizUI.topic = savedEntry.title;
+        quizUI.pages = pages;
+        quizUI.customQuestions = customQs;
+        quizUI.flashcards = fcList;
+        quizUI.uploadDetectedType = savedEntry.detectedType;
+        quizUI.activeReaderIdx = 0;
+        quizUI.fcIdx = 0;
+        quizUI.fcFlipped = false;
+        quizUI.uploadBusy = false;
+
+        toast('Built ' + customQs.length + ' quiz questions from ' + pageTitle + '!', 'good');
+        if (quizUI.uploadAutoStart && customQs.length) {
+          startQuizRun('uploaded');
+        } else {
+          quizUI.level = 'uploaded';
+          quizUI.step = 'read';
+          renderCurrentRoute();
+        }
+      } catch (err) {
+        quizUI.uploadBusy = false;
+        quizUI.uploadError = (err && err.message) ? err.message : 'Could not create quiz from file.';
+        renderCurrentRoute();
+      }
+    }
+
+    function openSavedCustomQuiz(id, autoStart) {
+      const list = Array.isArray(state.customQuizzes) ? state.customQuizzes : [];
+      const found = list.find(function (x) { return x.id === id; });
+      if (!found) return;
+      quizUI.sourceKind = 'upload';
+      quizUI.topic = found.title;
+      quizUI.pages = [{ title: found.fileName || found.title, url: '', text: found.extractedText || '' }];
+      quizUI.customQuestions = Array.isArray(found.questions) ? found.questions.slice() : [];
+      quizUI.flashcards = Array.isArray(found.flashcards) ? found.flashcards.slice() : [];
+      quizUI.uploadDetectedType = found.detectedType || 'study-material';
+      quizUI.activeReaderIdx = 0;
+      quizUI.fcIdx = 0;
+      quizUI.fcFlipped = false;
+      if (autoStart && quizUI.customQuestions.length) {
+        startQuizRun('uploaded');
+      } else {
+        quizUI.level = quizUI.customQuestions.length ? 'uploaded' : 'medium';
+        quizUI.step = 'read';
+        renderCurrentRoute();
+      }
+    }
+
+    function deleteSavedCustomQuiz(id) {
+      if (!Array.isArray(state.customQuizzes)) return;
+      state.customQuizzes = state.customQuizzes.filter(function (x) { return x.id !== id; });
+      saveState();
+      toast('Removed saved quiz.', 'good');
+      renderCurrentRoute();
+    }
+
     function startQuizRun(levelOverride) {
       clearQuizTimer();
       if (levelOverride) quizUI.level = levelOverride;
-      const qs = generateQuizQuestions(quizUI.pages, quizUI.level, quizUI.level === 'boss' ? 8 : 6);
+      let qs = [];
+      if (quizUI.level === 'uploaded' && quizUI.customQuestions && quizUI.customQuestions.length) {
+        qs = quizUI.customQuestions.map(function (q) {
+          const opts = Array.isArray(q.options) ? q.options.slice() : [];
+          return Object.assign({}, q, { options: shuffle(opts) });
+        });
+      } else {
+        qs = generateQuizQuestions(quizUI.pages, quizUI.level, quizUI.level === 'boss' ? 8 : 6);
+      }
       if (!qs.length) {
-        toast('Not enough sentences in selected sources. Try picking another article.', 'warn');
+        toast('Not enough sentences in selected sources. Try picking another article or launching the Uploaded Quiz.', 'warn');
         return;
       }
       quizUI.questions = qs;
@@ -9203,7 +9412,16 @@
       let content = '';
 
       if (quizUI.step === 'topic') {
-        content = '<div class="card">' +
+        const isUploadMode = quizUI.inputMode === 'upload';
+        const savedCustom = Array.isArray(state.customQuizzes) ? state.customQuizzes : [];
+
+        const modeSwitcherHtml = '<div class="seg-group" role="tablist" aria-label="Choose how to create a quiz" style="margin-bottom:16px;">' +
+          '<button type="button" role="tab" aria-selected="' + (!isUploadMode ? 'true' : 'false') + '" class="seg-btn' + (!isUploadMode ? ' active' : '') + '" data-action="quiz-input-mode" data-mode="topic">Search Topic / Wikipedia</button>' +
+          '<button type="button" role="tab" aria-selected="' + (isUploadMode ? 'true' : 'false') + '" class="seg-btn' + (isUploadMode ? ' active' : '') + '" data-action="quiz-input-mode" data-mode="upload">Upload PDF or Image Quiz</button>' +
+        '</div>';
+
+        const topicCardHtml = '<div class="card">' +
+          modeSwitcherHtml +
           '<label class="field-label" for="quiz-topic-input">Type ANY topic you want to read and be quizzed on</label>' +
           '<div style="display:flex;gap:10px;flex-wrap:wrap;">' +
             '<input type="text" id="quiz-topic-input" style="flex:1;min-width:220px;" value="' + esc(quizUI.topic) + '" placeholder="e.g., Cryptography, Black Holes, Photosynthesis, Indian History…" />' +
@@ -9215,6 +9433,81 @@
             }).join('') + '</div>' +
           '</div>' +
         '</div>';
+
+        const uploadCardHtml = '<div class="card">' +
+          modeSwitcherHtml +
+          '<label class="field-label" for="quiz-file-input">Upload a PDF or Image (worksheet, exam paper, textbook page, slides, or notes)</label>' +
+          '<p class="muted" style="font-size:0.86rem;margin:0 0 12px;">If your PDF or photo already contains quiz questions, Veritas extracts them into an interactive quiz. If it contains notes or slides, Veritas generates grounded MCQs &amp; flashcards from it.</p>' +
+          '<div id="quiz-upload-dropzone" data-action="quiz-trigger-upload" role="button" tabindex="0" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:26px 18px;border-radius:10px;border:1.5px dashed var(--teal-border, rgba(34,211,238,0.45));background:var(--surface-2);cursor:pointer;text-align:center;">' +
+            '<input type="file" id="quiz-file-input" accept=".pdf,image/png,image/jpeg,image/webp,application/pdf" class="sr-only" />' +
+            (quizUI.uploadPreviewUrl
+              ? '<img src="' + esc(quizUI.uploadPreviewUrl) + '" alt="Selected quiz image preview" style="max-height:150px;max-width:100%;border-radius:8px;border:1px solid var(--border-soft);object-fit:contain;" />'
+              : '') +
+            (quizUI.uploadFileName
+              ? '<div><strong style="display:block;font-size:0.96rem;">' + esc(quizUI.uploadFileName) + '</strong><span class="mono subtle" style="font-size:0.78rem;">' + esc(formatUploadBytes(quizUI.uploadFileSize)) + ' · Click or drop another file to replace</span></div>'
+              : '<div><strong style="display:block;font-size:0.96rem;">Drop a PDF or Image (PNG, JPG, WebP) here</strong><span class="subtle" style="font-size:0.82rem;">Or click to browse · Up to 8 MB</span></div>') +
+          '</div>' +
+          '<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:14px;">' +
+            '<label style="display:inline-flex;align-items:center;gap:6px;font-size:0.84rem;"><span>Questions:</span>' +
+              '<select id="quiz-upload-count" style="width:auto;min-width:72px;padding:6px 10px;">' +
+                [4, 6, 8, 10].map(function (n) {
+                  return '<option value="' + n + '"' + (quizUI.uploadCount === n ? ' selected' : '') + '>' + n + '</option>';
+                }).join('') +
+              '</select>' +
+            '</label>' +
+            '<label style="display:inline-flex;align-items:center;gap:6px;font-size:0.84rem;"><span>Difficulty:</span>' +
+              '<select id="quiz-upload-diff" style="width:auto;min-width:105px;padding:6px 10px;">' +
+                ['easy', 'medium', 'hard'].map(function (d) {
+                  return '<option value="' + d + '"' + (quizUI.uploadDifficulty === d ? ' selected' : '') + '>' + d.charAt(0).toUpperCase() + d.slice(1) + '</option>';
+                }).join('') +
+              '</select>' +
+            '</label>' +
+            '<label style="display:inline-flex;align-items:center;gap:6px;font-size:0.84rem;cursor:pointer;">' +
+              '<input type="checkbox" id="quiz-upload-autostart"' + (quizUI.uploadAutoStart ? ' checked' : '') + ' style="width:16px;height:16px;" />' +
+              '<span>Launch quiz immediately</span>' +
+            '</label>' +
+          '</div>' +
+          (quizUI.uploadError
+            ? '<div style="margin-top:12px;padding:10px 12px;border-radius:8px;border:1px solid var(--red-border);background:var(--red-soft);color:var(--red);font-size:0.86rem;">' + esc(quizUI.uploadError) + '</div>'
+            : '') +
+          '<div class="btn-row" style="margin-top:14px;justify-content:space-between;">' +
+            '<button type="button" class="btn btn-primary" data-action="quiz-build-upload"' + (quizUI.uploadBusy || !quizUI.uploadBase64 ? ' disabled' : '') + '>' +
+              (quizUI.uploadBusy ? 'Reading File &amp; Building Quiz…' : 'Create Quiz from File') +
+            '</button>' +
+            (quizUI.uploadFileName && !quizUI.uploadBusy
+              ? '<button type="button" class="btn btn-sm" data-action="quiz-clear-upload">Clear File</button>'
+              : '') +
+          '</div>' +
+          (quizUI.uploadBusy
+            ? '<div style="margin-top:12px;"><div class="skeleton-box" style="width:58%;margin-bottom:8px;"></div><div class="skeleton-box" style="width:88%;"></div></div>'
+            : '') +
+        '</div>';
+
+        const savedHtml = savedCustom.length
+          ? '<div class="card" style="margin-top:18px;">' +
+              '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;">' +
+                '<div><span class="kicker">My Uploaded Quizzes · ' + savedCustom.length + ' Saved</span><h3>Replay Your PDF &amp; Image Quizzes</h3></div>' +
+              '</div>' +
+              '<div class="grid-2" style="gap:10px;">' +
+                savedCustom.map(function (cq) {
+                  return '<div class="card-flat" style="padding:12px;display:flex;flex-direction:column;gap:8px;">' +
+                    '<div class="meta-row" style="justify-content:space-between;">' +
+                      '<span class="mono" style="font-size:0.72rem;font-weight:700;color:var(--teal);">' + esc((cq.fileKind || 'file').toUpperCase()) + ' · ' + (cq.questions ? cq.questions.length : 0) + ' Qs</span>' +
+                      '<button type="button" class="btn btn-sm" data-action="quiz-delete-saved" data-id="' + esc(cq.id) + '">Remove</button>' +
+                    '</div>' +
+                    '<strong style="font-size:0.95rem;">' + esc(cq.title) + '</strong>' +
+                    '<span class="muted" style="font-size:0.8rem;">Source: ' + esc(cq.fileName || cq.title) + '</span>' +
+                    '<div class="btn-row">' +
+                      '<button type="button" class="btn btn-primary btn-sm" data-action="quiz-play-saved" data-id="' + esc(cq.id) + '">Play Quiz</button>' +
+                      '<button type="button" class="btn btn-sm" data-action="quiz-study-saved" data-id="' + esc(cq.id) + '">Notes &amp; Flashcards</button>' +
+                    '</div>' +
+                  '</div>';
+                }).join('') +
+              '</div>' +
+            '</div>'
+          : '';
+
+        content = (isUploadMode ? uploadCardHtml : topicCardHtml) + savedHtml;
       } else if (quizUI.step === 'links') {
         if (quizUI.busy) {
           content = '<div class="card"><div class="skeleton-box" style="width:45%;margin-bottom:10px;"></div><div class="skeleton-box" style="width:90%;margin-bottom:8px;"></div><div class="skeleton-box" style="width:82%;"></div></div>';
@@ -9272,14 +9565,24 @@
         }
       } else if (quizUI.step === 'read') {
         const activePage = quizUI.pages[quizUI.activeReaderIdx] || quizUI.pages[0];
-        const levels = [
+        const hasUploadedQuiz = Boolean(quizUI.customQuestions && quizUI.customQuestions.length);
+        const levels = (hasUploadedQuiz
+          ? [{
+              id: 'uploaded',
+              tag: 'UPLOADED · ' + quizUI.customQuestions.length + ' Qs',
+              label: quizUI.uploadDetectedType === 'existing-quiz' ? 'Extracted Paper Quiz' : 'Custom File Quiz',
+              desc: 'Play the exact questions extracted or generated from your uploaded PDF/image.',
+              timed: 'Untimed'
+            }]
+          : []
+        ).concat([
           { id: 'easy', tag: 'LEVEL 1 · 1.0× XP', label: 'Easy · True / False', desc: 'Spot intact facts vs tampered statements.', timed: 'Untimed' },
           { id: 'medium', tag: 'LEVEL 2 · 1.2× XP', label: 'Medium · Fill Blank', desc: '4-choice MCQ with smart-scaled number & entity distractors.', timed: 'Untimed' },
           { id: 'hard', tag: 'LEVEL 3 · 1.5× XP', label: 'Hard · Spot Tamper', desc: 'Find the single altered sentence hidden among 4 real ones.', timed: '30s timer' },
           { id: 'expert', tag: 'LEVEL 4 · 2.0× XP', label: 'Expert · Type Term', desc: 'Recall and type the exact omitted term or number.', timed: '45s timer' },
           { id: 'adaptive', tag: 'SMART · 1.8× XP', label: 'Adaptive Engine', desc: 'Dynamically scales up or down from your 3-question streak.', timed: 'Dynamic' },
           { id: 'boss', tag: 'FINALE · 2.5× XP', label: 'Boss Gauntlet', desc: '8-question mixed gauntlet across all 4 verification styles.', timed: 'Mixed' }
-        ];
+        ]);
         content = '<div class="card" style="margin-bottom:18px;">' +
           '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">' +
             '<div class="seg-group" role="tablist">' +
@@ -9287,7 +9590,9 @@
                 return '<button type="button" class="seg-btn' + (i === quizUI.activeReaderIdx ? ' active' : '') + '" data-action="quiz-read-tab" data-idx="' + i + '">' + esc(p.title) + '</button>';
               }).join('') +
             '</div>' +
-            (activePage ? '<a href="' + esc(activePage.url) + '" target="_blank" rel="noopener noreferrer" class="mono" style="font-size:0.8rem;">Open Wikipedia ↗</a>' : '') +
+            (activePage && isHttpUrl(activePage.url)
+              ? '<a href="' + esc(activePage.url) + '" target="_blank" rel="noopener noreferrer" class="mono" style="font-size:0.8rem;">Open Wikipedia ↗</a>'
+              : '<span class="mono subtle" style="font-size:0.78rem;">Uploaded Study Material</span>') +
           '</div>' +
           '<div style="max-height:300px;overflow-y:auto;padding:14px;background:var(--surface-2);border:1.5px solid var(--border-soft);border-radius:6px;line-height:1.7;white-space:pre-line;font-size:0.93rem;">' +
             esc(activePage ? activePage.text.slice(0, 6000) : 'No text loaded.') +
@@ -9311,7 +9616,7 @@
           '<div class="btn-row">' +
             '<button type="button" class="btn btn-primary" data-action="quiz-start">Launch Selected Level</button>' +
             '<button type="button" class="btn" data-action="quiz-open-flashcards">Study Flashcards (' + quizUI.flashcards.length + ')</button>' +
-            '<button type="button" class="btn btn-sm" data-action="quiz-back-topic">New Topic</button>' +
+            '<button type="button" class="btn btn-sm" data-action="quiz-back-topic">New Topic / Upload</button>' +
           '</div>' +
         '</div>';
       } else if (quizUI.step === 'flashcards') {
@@ -9324,7 +9629,7 @@
           (fc ? '<div class="flashcard" tabindex="0" role="button" data-action="quiz-flip-fc">' +
             '<span class="kicker">' + (quizUI.fcFlipped ? 'Source Fact & Answer' : 'Prompt (Click to Flip)') + '</span>' +
             '<p style="font-size:1.12rem;font-weight:600;margin:14px 0;">' + esc(quizUI.fcFlipped ? fc.back : fc.front) + '</p>' +
-            '<div class="meta-row"><span>Source: ' + esc(fc.sourceTitle) + '</span><span>·</span><a href="' + esc(fc.sourceUrl) + '" target="_blank" rel="noopener noreferrer">Wikipedia ↗</a></div>' +
+            '<div class="meta-row"><span>Source: ' + esc(fc.sourceTitle) + '</span>' + (isHttpUrl(fc.sourceUrl) ? ('<span>·</span><a href="' + esc(fc.sourceUrl) + '" target="_blank" rel="noopener noreferrer">Wikipedia ↗</a>') : '') + '</div>' +
           '</div>' +
           renderFlashcardAnswerBoxHtml({
             inputId: 'quiz-fc-answer-input',
@@ -9389,7 +9694,7 @@
           ? '<div class="evidence-quote" style="margin-top:14px;border-color:' + (lastAns.correct ? 'var(--green-border)' : 'var(--red-border)') + ';">' +
               '<strong style="color:' + (lastAns.correct ? 'var(--green)' : 'var(--red)') + ';">' + (lastAns.correct ? '✓ Correct!' : '✕ Incorrect (Added to Leitner Review Queue)') + '</strong>' +
               '<p style="margin-top:6px;">' + esc(q.explanation) + '</p>' +
-              '<p class="muted" style="font-size:0.86rem;margin-top:6px;"><strong>Source sentence:</strong> “' + esc(q.sourceSentence) + '” · <a href="' + esc(q.pageUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(q.pageTitle) + ' ↗</a></p>' +
+              '<p class="muted" style="font-size:0.86rem;margin-top:6px;"><strong>Source:</strong> “' + esc(q.sourceSentence) + '”' + (isHttpUrl(q.pageUrl) ? (' · <a href="' + esc(q.pageUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(q.pageTitle) + ' ↗</a>') : (' · ' + esc(q.pageTitle))) + '</p>' +
               '<div class="btn-row" style="margin-top:10px;">' +
                 '<button type="button" class="btn btn-primary btn-sm" data-action="quiz-next">' + (quizUI.qIdx + 1 < quizUI.questions.length ? 'Next Question →' : 'See Final Review →') + '</button>' +
               '</div>' +
@@ -9412,6 +9717,7 @@
         const stars = pct >= 0.85 ? 3 : pct >= 0.6 ? 2 : pct >= 0.3 ? 1 : 0;
         const bestKey = quizUI.topic + '|' + quizUI.level;
         const best = state.quizBests[bestKey];
+        const linkedPages = quizUI.pages.filter(function (p) { return isHttpUrl(p.url); });
 
         content = '<div class="card" style="margin-bottom:18px;">' +
           '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:14px;">' +
@@ -9421,9 +9727,9 @@
               '<div class="meta-row" style="margin-top:6px;">' + SVG.stars(stars, 3) + '<span>·</span><span>Personal best (' + esc(quizUI.level) + '): ' + (best ? best.score + '/' + best.total : '-') + '</span></div>' +
             '</div>' +
             '<div class="btn-row no-print">' +
-              '<button type="button" class="btn btn-primary btn-sm" data-action="quiz-same-text">New Questions (Same Text)</button>' +
+              '<button type="button" class="btn btn-primary btn-sm" data-action="quiz-same-text">Replay Questions</button>' +
               '<button type="button" class="btn btn-sm" data-action="quiz-level-up">Level Up →</button>' +
-              '<button type="button" class="btn btn-sm" data-action="quiz-back-topic">New Topic</button>' +
+              '<button type="button" class="btn btn-sm" data-action="quiz-back-topic">New Topic / Upload</button>' +
               '<button type="button" class="btn btn-sm" data-action="quiz-export-md">Export Markdown</button>' +
               '<button type="button" class="btn btn-sm" data-action="print-page">Print Sheet</button>' +
             '</div>' +
@@ -9433,23 +9739,25 @@
           quizUI.answers.map(function (a, i) {
             return '<details class="lab-details"' + (!a.correct ? ' open' : '') + '><summary><span>' + (a.correct ? '✓' : '✕') + ' Q' + (i + 1) + ': ' + esc(a.q.prompt) + '</span><span class="mono subtle">' + (a.correct ? 'Correct' : 'Missed') + '</span></summary>' +
               '<p><strong>Your answer:</strong> ' + esc(a.userAnswer) + ' · <strong>Correct answer:</strong> ' + esc(a.q.answer) + '</p>' +
-              '<p class="muted" style="font-size:0.86rem;"><strong>Source (' + esc(a.q.pageTitle) + '):</strong> “' + esc(a.q.sourceSentence) + '” <a href="' + esc(a.q.pageUrl) + '" target="_blank" rel="noopener noreferrer">Read article ↗</a></p>' +
+              '<p class="muted" style="font-size:0.86rem;"><strong>Source (' + esc(a.q.pageTitle) + '):</strong> “' + esc(a.q.sourceSentence) + '”' + (isHttpUrl(a.q.pageUrl) ? (' <a href="' + esc(a.q.pageUrl) + '" target="_blank" rel="noopener noreferrer">Read article ↗</a>') : '') + '</p>' +
             '</details>';
           }).join('') +
         '</div>' +
-        '<div class="card no-print"><h3 style="margin-bottom:8px;">Related links to keep learning</h3><div class="btn-row">' +
-          quizUI.pages.map(function (p) {
-            return '<a class="btn btn-sm" href="' + esc(p.url) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">' + esc(p.title) + ' ↗</a>';
-          }).join('') +
-        '</div></div>';
+        (linkedPages.length
+          ? '<div class="card no-print"><h3 style="margin-bottom:8px;">Related links to keep learning</h3><div class="btn-row">' +
+              linkedPages.map(function (p) {
+                return '<a class="btn btn-sm" href="' + esc(p.url) + '" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">' + esc(p.title) + ' ↗</a>';
+              }).join('') +
+            '</div></div>'
+          : '');
       }
 
       return '<section class="hero-band">' +
         '<div class="container">' +
           '<div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;">' +
             '<div><span class="kicker">Source-Grounded Quiz Studio</span>' +
-            '<h1>Read real articles, then master them.</h1>' +
-            '<p class="muted" style="max-width:62ch;margin-top:6px;">Every question is generated strictly from the Wikipedia articles (or offline notes) you read—with smart scaled distractors, flashcards, and Leitner spaced repetition.</p></div>' +
+            '<h1>Read real articles or upload your own quiz.</h1>' +
+            '<p class="muted" style="max-width:62ch;margin-top:6px;">Generate leveled quizzes from live Wikipedia articles—or upload any PDF or image (exam sheet, notes, or slides) to turn it into an interactive quiz, flashcards, and Leitner review deck.</p></div>' +
             '<button type="button" class="btn btn-sm" data-action="quiz-open-leitner">Leitner Review Queue (' + state.leitner.length + ')</button>' +
           '</div>' +
           stepperHtml +
@@ -13106,6 +13414,40 @@
       }
 
       // Quiz Studio Actions
+      if (action === 'quiz-input-mode') {
+        quizUI.inputMode = btn.getAttribute('data-mode') === 'upload' ? 'upload' : 'topic';
+        quizUI.uploadError = '';
+        SFX.click();
+        renderCurrentRoute();
+        return;
+      }
+      if (action === 'quiz-trigger-upload') {
+        const fi = document.getElementById('quiz-file-input');
+        if (fi && ev.target !== fi) fi.click();
+        return;
+      }
+      if (action === 'quiz-clear-upload') {
+        clearQuizUploadSelection();
+        SFX.click();
+        renderCurrentRoute();
+        return;
+      }
+      if (action === 'quiz-build-upload') {
+        buildQuizFromUploadedFile();
+        return;
+      }
+      if (action === 'quiz-play-saved') {
+        openSavedCustomQuiz(btn.getAttribute('data-id'), true);
+        return;
+      }
+      if (action === 'quiz-study-saved') {
+        openSavedCustomQuiz(btn.getAttribute('data-id'), false);
+        return;
+      }
+      if (action === 'quiz-delete-saved') {
+        deleteSavedCustomQuiz(btn.getAttribute('data-id'));
+        return;
+      }
       if (action === 'quiz-search') {
         const inp = document.getElementById('quiz-topic-input');
         searchQuizTopic(inp ? inp.value : quizUI.topic);
@@ -13912,6 +14254,13 @@
     /* Delegated Change & Input Listeners */
     document.addEventListener('change', function (ev) {
       const el = ev.target;
+      if (el.id === 'quiz-file-input') {
+        if (el.files && el.files[0]) handleQuizFileSelect(el.files[0]);
+        return;
+      }
+      if (el.id === 'quiz-upload-count') { quizUI.uploadCount = parseInt(el.value, 10) || 6; return; }
+      if (el.id === 'quiz-upload-diff') { quizUI.uploadDifficulty = el.value || 'medium'; return; }
+      if (el.id === 'quiz-upload-autostart') { quizUI.uploadAutoStart = Boolean(el.checked); return; }
       if (el.id === 'studio-category-select') { studioUI.category = el.value; return; }
       if (el.id === 'studio-diff-select') { studioUI.difficulty = el.value; return; }
       if (el.id === 'studio-count-select') { studioUI.count = parseInt(el.value, 10) || 5; return; }
@@ -13928,6 +14277,32 @@
           quizUI.selectedTitles = quizUI.selectedTitles.filter(function (t) { return t !== title; });
         }
         renderCurrentRoute();
+      }
+    });
+
+    document.addEventListener('dragover', function (ev) {
+      const dz = ev.target && ev.target.closest ? ev.target.closest('#quiz-upload-dropzone') : null;
+      if (dz) {
+        ev.preventDefault();
+        dz.style.borderColor = '#22d3ee';
+      }
+    });
+
+    document.addEventListener('dragleave', function (ev) {
+      const dz = ev.target && ev.target.closest ? ev.target.closest('#quiz-upload-dropzone') : null;
+      if (dz) {
+        dz.style.borderColor = '';
+      }
+    });
+
+    document.addEventListener('drop', function (ev) {
+      const dz = ev.target && ev.target.closest ? ev.target.closest('#quiz-upload-dropzone') : null;
+      if (dz) {
+        ev.preventDefault();
+        dz.style.borderColor = '';
+        if (ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0]) {
+          handleQuizFileSelect(ev.dataTransfer.files[0]);
+        }
       }
     });
 
