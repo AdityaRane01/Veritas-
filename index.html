@@ -260,8 +260,11 @@
       display: flex;
       flex-direction: column;
       padding-top: var(--header-h);
-      padding-bottom: 102px;
+      padding-bottom: 148px;
       pointer-events: none;
+    }
+    .spatial-stage main {
+      padding-bottom: 24px;
     }
 
     /* Empty space around UI panels stays pointer-events:none so users can orbit/drag the 3D core */
@@ -1915,7 +1918,7 @@
 
     .toast-region {
       position: fixed;
-      bottom: 92px;
+      bottom: 112px;
       right: 18px;
       z-index: 600;
       display: flex;
@@ -1923,6 +1926,14 @@
       gap: 8px;
       max-width: 350px;
       pointer-events: none;
+    }
+    @media (max-width: 640px) {
+      .toast-region {
+        bottom: 98px;
+        right: 12px;
+        left: 12px;
+        max-width: none;
+      }
     }
     .toast {
       pointer-events: auto;
@@ -2315,6 +2326,37 @@
       --dossier-border: rgba(15, 23, 42, 0.11);
       --dossier-border-strong: rgba(15, 23, 42, 0.18);
     }
+    /* Dim/fade 3D orb and raise card surface opacity across Dark Mode workspaces so text contrast matches Light Mode */
+    html:not([data-theme="light"])[data-route="paper-verifier"] #veritas-spatial-bg,
+    html:not([data-theme="light"])[data-route="studio"] #veritas-spatial-bg,
+    html:not([data-theme="light"])[data-route="flashcards"] #veritas-spatial-bg,
+    html:not([data-theme="light"])[data-route="audit"] #veritas-spatial-bg,
+    html:not([data-theme="light"])[data-route="quiz"] #veritas-spatial-bg {
+      opacity: 0.16 !important;
+      filter: blur(4px) saturate(0.45);
+    }
+    html:not([data-theme="light"])[data-route="paper-verifier"] .card,
+    html:not([data-theme="light"])[data-route="paper-verifier"] .inv-card,
+    html:not([data-theme="light"])[data-route="paper-verifier"] .pv-citation-card,
+    html:not([data-theme="light"])[data-route="paper-verifier"] .pv-claim-card,
+    html:not([data-theme="light"])[data-route="studio"] .card,
+    html:not([data-theme="light"])[data-route="studio"] .studio-hud-panel,
+    html:not([data-theme="light"])[data-route="flashcards"] .card,
+    html:not([data-theme="light"])[data-route="flashcards"] .flashcard,
+    html:not([data-theme="light"])[data-route="audit"] .card,
+    html:not([data-theme="light"])[data-route="quiz"] .card {
+      background: rgba(15, 23, 42, 0.94) !important;
+      border-color: rgba(148, 163, 184, 0.22) !important;
+    }
+    html:not([data-theme="light"])[data-route="paper-verifier"] .card-flat,
+    html:not([data-theme="light"])[data-route="studio"] .card-flat,
+    html:not([data-theme="light"])[data-route="flashcards"] .card-flat,
+    html:not([data-theme="light"])[data-route="audit"] .card-flat,
+    html:not([data-theme="light"])[data-route="quiz"] .card-flat {
+      background: rgba(11, 18, 32, 0.94) !important;
+      border-color: rgba(148, 163, 184, 0.18) !important;
+    }
+
     /* Dim/fade 3D orb and particles inside #report for crisp high-contrast legibility */
     html[data-route="report"] #veritas-spatial-bg {
       opacity: 0.14 !important;
@@ -2326,7 +2368,7 @@
       filter: blur(5px) saturate(0.3);
     }
     html[data-route="report"] .spatial-stage {
-      padding-bottom: 152px;
+      padding-bottom: 160px;
       pointer-events: auto;
     }
     html[data-route="report"] .spatial-stage main,
@@ -2396,13 +2438,13 @@
     .dossier-radar-wrap {
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
-      gap: 12px;
+      justify-content: flex-start;
+      gap: 14px;
       height: 100%;
     }
     .dossier-radar-inner {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       justify-content: space-between;
       gap: 14px;
       flex-wrap: wrap;
@@ -13317,7 +13359,10 @@
         summary: summary,
         recommendations: recs.slice(0, 3),
         generatedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        source: 'Local Synthesis'
+        source: 'Local Synthesis',
+        claimCount: s.h.length,
+        auditCount: s.audits.length,
+        rigorThreshold: floor
       };
     }
 
@@ -13839,15 +13884,26 @@
               '</ul>' +
             '</div>' +
 
-            (state.reportAiSummary && state.reportAiSummary.summary
-              ? '<div class="card-flat" style="margin-top:14px;padding:12px 14px;border-color:var(--teal-border);">' +
-                  '<div class="mono subtle" style="font-size:0.72rem;margin-bottom:4px;">EXECUTIVE BRIEF' + (state.reportAiSummary.source ? ' · ' + esc(state.reportAiSummary.source) : '') + (state.reportAiSummary.generatedAt ? ' · ' + esc(state.reportAiSummary.generatedAt) : '') + '</div>' +
-                  '<p style="margin:0 0 6px;font-size:0.88rem;line-height:1.55;">' + esc(state.reportAiSummary.summary) + '</p>' +
-                  ((state.reportAiSummary.recommendations || []).length
-                    ? '<ul style="margin:4px 0 0 18px;padding:0;font-size:0.83rem;line-height:1.5;color:var(--ink-muted);">' + state.reportAiSummary.recommendations.map(function (rc) { return '<li>' + esc(rc) + '</li>'; }).join('') + '</ul>'
-                    : '') +
-                '</div>'
-              : '') +
+            (function () {
+              if (!state.reportAiSummary || !state.reportAiSummary.summary) return '';
+              const staleCount = state.reportAiSummary.claimCount !== h.length || state.reportAiSummary.auditCount !== stats.audits.length;
+              const staleRigor = state.reportAiSummary.rigorThreshold != null && state.reportAiSummary.rigorThreshold !== rigor.threshold;
+              if (state.reportAiSummary.source === 'Local Synthesis' && (staleCount || staleRigor)) {
+                state.reportAiSummary = buildClientExecutiveBrief(stats);
+                saveState();
+              } else if (staleCount) {
+                state.reportAiSummary = null;
+                saveState();
+                return '';
+              }
+              return '<div class="card-flat" style="margin-top:14px;padding:12px 14px;border-color:var(--teal-border);">' +
+                '<div class="mono subtle" style="font-size:0.72rem;margin-bottom:4px;">EXECUTIVE BRIEF' + (state.reportAiSummary.source ? ' · ' + esc(state.reportAiSummary.source) : '') + (state.reportAiSummary.generatedAt ? ' · ' + esc(state.reportAiSummary.generatedAt) : '') + '</div>' +
+                '<p style="margin:0 0 6px;font-size:0.88rem;line-height:1.55;">' + esc(state.reportAiSummary.summary) + '</p>' +
+                ((state.reportAiSummary.recommendations || []).length
+                  ? '<ul style="margin:4px 0 0 18px;padding:0;font-size:0.83rem;line-height:1.5;color:var(--ink-muted);">' + state.reportAiSummary.recommendations.map(function (rc) { return '<li>' + esc(rc) + '</li>'; }).join('') + '</ul>'
+                  : '') +
+              '</div>';
+            })() +
           '</div>' +
 
           '<div class="dossier-rigor-bar no-print">' +
@@ -13881,7 +13937,7 @@
               }).join('') +
             '</div>' +
           '</div>' +
-          '<div style="padding-top:10px;border-top:1px solid var(--dossier-border);display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:0.76rem;" class="mono subtle">' +
+          '<div style="margin-top:auto;padding-top:10px;border-top:1px solid var(--dossier-border);display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:0.76rem;" class="mono subtle">' +
             '<span>Calibrated Pass Rate</span>' +
             '<strong style="color:var(--ink);">' + stats.calibratedPassCount + ' / ' + h.length + ' (' + stats.calibratedPassRate + '%)</strong>' +
           '</div>' +
@@ -16472,7 +16528,11 @@
                 resolved = {
                   summary: data.summary.trim(),
                   recommendations: Array.isArray(data.recommendations) ? data.recommendations : [],
-                  generatedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                  generatedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+                  source: 'AI Synthesis',
+                  claimCount: stats.h.length,
+                  auditCount: stats.audits.length,
+                  rigorThreshold: stats.rigor.threshold
                 };
               }
             }

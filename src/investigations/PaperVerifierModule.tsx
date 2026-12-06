@@ -18,6 +18,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { spatialStore } from '../spatial/spatialStore.ts';
+import { runClientPaperVerification } from './clientPaperVerifier.ts';
 
 function safeExternalHref(url?: string): string | null {
   if (!url || typeof url !== 'string') return null;
@@ -311,17 +312,38 @@ export function PaperVerifierModule({ initialText = '' }: { initialText?: string
     const stepTimer2 = window.setTimeout(() => setProgressStep(3), 5500);
 
     try {
-      const resp = await fetch('/api/verify/paper', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      const data = await resp.json().catch(() => ({}));
-      if (!resp.ok) {
-        throw new Error(data?.error || `Verification failed (HTTP ${resp.status}).`);
+      let typed: PaperVerifyResponse | null = null;
+      try {
+        const resp = await fetch('/api/verify/paper', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const ct = (resp.headers.get('content-type') || '').toLowerCase();
+        if (resp.ok && ct.includes('application/json')) {
+          const data = await resp.json().catch(() => null);
+          if (data && Array.isArray(data.citations) && Array.isArray(data.claims)) {
+            typed = data as PaperVerifyResponse;
+          }
+        } else if (resp.status !== 404 && resp.status !== 502 && resp.status !== 503 && resp.status !== 504) {
+          const errData = ct.includes('application/json') ? await resp.json().catch(() => ({})) : {};
+          if (errData?.error) {
+            throw new Error(String(errData.error));
+          }
+        }
+      } catch (fetchErr: unknown) {
+        // Re-throw explicit 4xx validation errors (e.g., 400 bad request) while falling back on 404/network failure
+        if (fetchErr instanceof Error && !/failed to fetch|network|abort/i.test(fetchErr.message)) {
+          throw fetchErr;
+        }
       }
 
-      const typed = data as PaperVerifyResponse;
+      if (!typed) {
+        setProgressStep(2);
+        typed = await runClientPaperVerification(payload);
+        setProgressStep(3);
+      }
+
       setResult(typed);
       setCitationFilter('all');
       setActiveTab(typed.citations.length > 0 ? 'citations' : 'claims');
