@@ -329,14 +329,14 @@
     html[data-swgl="true"] .orbital-dock,
     html[data-swgl="true"] .card,
     html[data-swgl="true"] .home-command-dock {
-      background: rgba(8, 12, 20, 0.90);
+      background: rgba(8, 12, 20, 0.92);
     }
     html[data-swgl="true"][data-theme="light"] .spatial-top-bar {
-      background: rgba(255, 255, 255, 0.90);
+      background: rgba(255, 255, 255, 0.92);
     }
 
     /* =========================================================================
-       TOP TELEMETRY BAR (High-Contrast 90% Opaque Frosted Bar)
+       TOP TELEMETRY BAR (High-Contrast 92% Opaque Frosted Bar)
        ========================================================================= */
     .spatial-top-bar {
       position: fixed;
@@ -345,7 +345,7 @@
       right: 0;
       z-index: 140;
       height: var(--header-h);
-      background: rgba(8, 12, 20, 0.90);
+      background: rgba(8, 12, 20, 0.92);
       backdrop-filter: blur(18px) saturate(140%);
       -webkit-backdrop-filter: blur(18px) saturate(140%);
       border-bottom: 1px solid var(--border-soft);
@@ -353,7 +353,7 @@
       transition: background-color 220ms var(--ease), border-color 220ms var(--ease);
     }
     [data-theme="light"] .spatial-top-bar {
-      background: rgba(255, 255, 255, 0.90);
+      background: rgba(255, 255, 255, 0.92);
       border-bottom-color: rgba(15, 23, 42, 0.12);
     }
 
@@ -797,7 +797,7 @@
       display: none;
     }
 
-    @media (max-width: 900px) {
+    @media (max-width: 960px) {
       .spatial-sector-code,
       .spatial-sector-divider,
       .spatial-core-signal,
@@ -808,42 +808,66 @@
         padding: 0 12px;
       }
       .orbital-dock-shell {
-        width: calc(100vw - 16px);
+        width: fit-content;
         max-width: calc(100vw - 16px);
       }
       .orbital-dock {
         max-width: 100%;
-        padding: 5px 6px;
-        gap: 3px;
-      }
-      .orbital-dock-item {
-        padding: 0 11px;
-        font-size: 0.76rem;
-        scroll-snap-align: center;
-      }
-    }
-
-    @media (max-width: 640px) {
-      .spatial-sector-zone {
-        display: none;
-      }
-      .orbital-dock-shell {
-        bottom: 10px;
-      }
-      .orbital-dock {
-        padding: 4px;
+        padding: 4px 5px;
         gap: 2px;
       }
       .orbital-dock-item {
         height: 34px;
-        padding: 0 9px;
-        font-size: 0.72rem;
+        padding: 0 10px;
+        font-size: 0.75rem;
+        scroll-snap-align: center;
       }
       .orbital-dock-label {
         display: none;
       }
       .orbital-dock-label-short {
         display: inline;
+      }
+      .orbital-dock-content {
+        gap: 5px;
+      }
+    }
+
+    @media (max-width: 640px) {
+      .spatial-stage {
+        padding-top: calc(var(--header-h) + env(safe-area-inset-top, 0px));
+      }
+      .spatial-sector-zone {
+        display: none;
+      }
+      .orbital-dock-shell {
+        bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+        width: calc(100vw - 16px);
+        max-width: calc(100vw - 16px);
+      }
+      .orbital-dock-shell::after {
+        content: '';
+        position: absolute;
+        right: 1px;
+        bottom: 1px;
+        width: 30px;
+        height: 42px;
+        border-radius: 0 999px 999px 0;
+        background: linear-gradient(to right, transparent, rgba(6, 9, 16, 0.92));
+        pointer-events: none;
+        z-index: 6;
+      }
+      [data-theme="light"] .orbital-dock-shell::after {
+        background: linear-gradient(to right, transparent, rgba(255, 255, 255, 0.94));
+      }
+      .orbital-dock {
+        padding: 4px 24px 4px 5px;
+        gap: 2px;
+      }
+      .orbital-dock-item {
+        height: 34px;
+        padding: 0 9px;
+        font-size: 0.72rem;
       }
       .orbital-dock-content {
         gap: 4px;
@@ -853,22 +877,32 @@
     /* =========================================================================
        HOME OBSERVATORY VIEW (Unobstructed 3D Core + Floating Command Dock)
        ========================================================================= */
+    html[data-route="home"] #veritas-spatial-bg {
+      opacity: 0.72;
+    }
+
     .home-observatory {
       min-height: calc(100vh - var(--header-h) - 108px);
       max-width: 1120px;
       margin: 0 auto;
-      padding: clamp(20px, 3.6vh, 42px) 20px 18px;
+      padding: clamp(28px, 6vh, 64px) 20px 24px;
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
+      justify-content: flex-start;
       align-items: center;
       text-align: center;
-      gap: 20px;
+      gap: 22px;
     }
 
     .home-header-band {
-      max-width: 680px;
-      padding: 6px 14px;
+      position: relative;
+      max-width: 720px;
+      padding: 20px 26px;
+      border-radius: 22px;
+      background: radial-gradient(ellipse at 50% 48%, rgba(6, 10, 18, 0.80) 0%, rgba(6, 10, 18, 0.48) 62%, rgba(6, 10, 18, 0) 100%);
+    }
+    [data-theme="light"] .home-header-band {
+      background: radial-gradient(ellipse at 50% 48%, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.56) 62%, rgba(255, 255, 255, 0) 100%);
     }
     .home-kicker {
       font-family: var(--font-mono);
@@ -887,17 +921,25 @@
       line-height: 1.06;
       color: var(--ink);
       margin-bottom: 10px;
+      text-shadow: 0 2px 18px rgba(4, 8, 16, 0.55);
+    }
+    [data-theme="light"] .home-title {
+      text-shadow: none;
     }
     .home-subtitle {
-      font-size: clamp(0.92rem, 1.3vw, 1.04rem);
-      color: var(--ink-muted);
-      max-width: 54ch;
+      font-size: clamp(0.94rem, 1.3vw, 1.05rem);
+      line-height: 1.56;
+      color: #cbd5e1;
+      max-width: 56ch;
       margin: 0 auto;
+    }
+    [data-theme="light"] .home-subtitle {
+      color: #334155;
     }
 
     .home-core-window {
-      flex: 1 1 auto;
-      min-height: clamp(180px, 32vh, 360px);
+      flex: 0 0 auto;
+      min-height: 4px;
       width: 100%;
       pointer-events: none;
     }
@@ -905,15 +947,15 @@
     .home-command-dock {
       width: 100%;
       max-width: 760px;
-      padding: 14px;
+      padding: 15px;
       border-radius: 16px;
       border: 1px solid var(--border-soft);
-      background: rgba(8, 11, 18, 0.70);
+      background: rgba(8, 12, 20, 0.84);
       box-shadow: var(--shadow-lg);
       text-align: left;
     }
     [data-theme="light"] .home-command-dock {
-      background: rgba(255, 255, 255, 0.86);
+      background: rgba(255, 255, 255, 0.92);
     }
 
     .home-input-row {
@@ -928,7 +970,7 @@
       padding: 0 14px;
       border-radius: 10px;
       border: 1px solid var(--border-soft);
-      background: rgba(3, 4, 7, 0.65);
+      background: rgba(3, 4, 7, 0.68);
       color: var(--ink);
       font-family: var(--font-body);
       font-size: 0.94rem;
@@ -936,7 +978,7 @@
       transition: border-color 150ms var(--ease), box-shadow 150ms var(--ease);
     }
     [data-theme="light"] .home-input-field {
-      background: rgba(241, 245, 251, 0.90);
+      background: rgba(241, 245, 251, 0.92);
     }
     .home-input-field:focus {
       border-color: var(--teal-border);
@@ -948,32 +990,50 @@
       flex-wrap: wrap;
       align-items: center;
       gap: 8px;
-      margin-top: 11px;
+      margin-top: 12px;
     }
     .home-example-btn {
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      padding: 5px 10px;
-      border-radius: 7px;
+      padding: 6px 11px;
+      border-radius: 8px;
       border: 1px solid var(--border-soft);
-      background: rgba(255, 255, 255, 0.03);
+      background: rgba(255, 255, 255, 0.04);
       color: var(--ink-muted);
       font-family: var(--font-body);
-      font-size: 0.76rem;
+      font-size: 0.78rem;
       cursor: pointer;
       transition: border-color 150ms var(--ease), color 150ms var(--ease), background-color 150ms var(--ease);
     }
+    [data-theme="light"] .home-example-btn {
+      background: rgba(15, 23, 42, 0.04);
+    }
     .home-example-btn:hover {
       color: var(--ink);
-      border-color: var(--border);
-      background: rgba(255, 255, 255, 0.07);
+      border-color: var(--teal-border);
+      background: rgba(34, 211, 238, 0.09);
     }
     .home-dot {
       width: 6px;
       height: 6px;
       border-radius: 50%;
       flex-shrink: 0;
+    }
+    @media (max-width: 640px) {
+      .home-observatory {
+        padding: calc(22px + env(safe-area-inset-top, 0px)) 14px 20px;
+        gap: 16px;
+      }
+      .home-header-band {
+        padding: 14px 14px;
+      }
+      .home-input-row {
+        flex-wrap: wrap;
+      }
+      .home-input-row .btn {
+        width: 100%;
+      }
     }
 
     .home-quick-links {
@@ -13567,7 +13627,14 @@
                       sentences.slice(0, 12).map(function (sn) {
                         const ver = (sn && sn.verification && typeof sn.verification === 'object') ? sn.verification : {};
                         const colorTag = sn.color || sn.status || '';
-                        const sv = ver.verdict || sn.verdict || (colorTag === 'green' ? 'Supported' : colorTag === 'red' ? 'Contradicted' : colorTag === 'amber' ? 'Partially supported' : 'Unverified');
+                        const rawVer = ver.verdict || sn.verdict || '';
+                        const sv = (colorTag === 'red' || rawVer === 'Contradicted')
+                          ? 'Contradicted'
+                          : (colorTag === 'green' || rawVer === 'Supported')
+                            ? 'Supported'
+                            : (rawVer === 'Partially supported' || colorTag === 'amber')
+                              ? (rawVer === 'Unverified' ? 'Unverified' : 'Partially supported')
+                              : 'Unverified';
                         const rawConf = ver.confidence != null
                           ? Number(ver.confidence)
                           : (sn.confidence != null
@@ -14028,6 +14095,11 @@
     };
 
     function renderHomeView() {
+      const sampleClaims = [
+        { label: 'HTTPS uses TLS encryption', claim: 'HTTPS uses TLS encryption to secure communication over the internet.', dot: 'var(--green)' },
+        { label: 'AES-256 uses a 64-bit key', claim: 'AES-256 uses a 64-bit encryption key.', dot: 'var(--red)' },
+        { label: 'Einstein invented the Web', claim: 'Albert Einstein invented the World Wide Web.', dot: 'var(--red)' }
+      ];
       return '<section class="home-observatory" aria-label="Veritas Spatial Observatory">' +
         '<div class="home-header-band">' +
           '<div class="home-kicker">VERITAS // OS · EVIDENCE OBSERVATORY</div>' +
@@ -14035,14 +14107,23 @@
           '<p class="home-subtitle">Transparent Wikipedia verification, Google Search grounding, AI hallucination auditing, and interactive study decks anchored in real sources.</p>' +
         '</div>' +
 
-        '<div class="home-core-window" aria-hidden="true"></div>' +
-
         '<div class="home-command-dock">' +
           '<div class="home-input-row">' +
             '<input type="text" id="home-verify-input" class="home-input-field" placeholder="Paste any factual claim to scan against live Wikipedia evidence…" aria-label="Enter a factual claim to verify" />' +
             '<button type="button" class="btn btn-primary" data-action="home-quick-verify">Run Scan</button>' +
           '</div>' +
+          '<div class="home-examples-row" aria-label="Sample claims to test">' +
+            '<span class="mono subtle" style="font-size:0.71rem;letter-spacing:0.04em;">TRY SAMPLE:</span>' +
+            sampleClaims.map(function (sc) {
+              return '<button type="button" class="home-example-btn" data-action="home-example-verify" data-claim="' + esc(sc.claim) + '">' +
+                '<span class="home-dot" style="background:' + sc.dot + ';" aria-hidden="true"></span>' +
+                '<span>' + esc(sc.label) + '</span>' +
+              '</button>';
+            }).join('') +
+          '</div>' +
         '</div>' +
+
+        '<div class="home-core-window" aria-hidden="true"></div>' +
       '</section>';
     }
 
@@ -16706,6 +16787,7 @@
       clearNewsTimer();
       clearStudioAutoPlay();
       renderCurrentRoute();
+      window.scrollTo(0, 0);
     });
 
     /* Trigger Recharts resize when collapsible mastery details panel opens */
