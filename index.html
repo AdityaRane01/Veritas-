@@ -3164,6 +3164,21 @@
             bestScore: 0,
             bestStreak: 0,
             liesCaught: 0
+          },
+          chronoheist: {
+            chapter: 1,
+            bestChapter: 1,
+            bestScore: 0,
+            vaultsCracked: 0,
+            vocabLearned: 0,
+            bestIqGain: 0
+          },
+          riddleverse: {
+            layer: 1,
+            bestLayer: 1,
+            bestScore: 0,
+            riddlesSolved: 0,
+            artifacts: []
           }
         },
         reportTools: defaultReportTools(),
@@ -3216,7 +3231,15 @@
             forge: { ...base.games.forge, ...((parsed.games && parsed.games.forge) || {}) },
             court: { ...base.games.court, ...((parsed.games && parsed.games.court) || {}) },
             interceptor: { ...base.games.interceptor, ...((parsed.games && parsed.games.interceptor) || {}) },
-            blitz: { ...base.games.blitz, ...((parsed.games && parsed.games.blitz) || {}) }
+            blitz: { ...base.games.blitz, ...((parsed.games && parsed.games.blitz) || {}) },
+            chronoheist: { ...base.games.chronoheist, ...((parsed.games && parsed.games.chronoheist) || {}) },
+            riddleverse: {
+              ...base.games.riddleverse,
+              ...((parsed.games && parsed.games.riddleverse) || {}),
+              artifacts: Array.isArray(parsed.games && parsed.games.riddleverse && parsed.games.riddleverse.artifacts)
+                ? parsed.games.riddleverse.artifacts
+                : []
+            }
           },
           reportTools: Array.isArray(parsed.reportTools) && parsed.reportTools.length ? parsed.reportTools : base.reportTools,
           reportPrompts: Array.isArray(parsed.reportPrompts) && parsed.reportPrompts.length ? parsed.reportPrompts : base.reportPrompts
@@ -11564,10 +11587,848 @@
       '</div>';
     }
 
-    /* --- Arcade Hub View (All 10 Endless Story-Driven Games) --- */
+    /* --- Game 11: Chrono-Heist: The Mind Thief (Crazy Storyline IQ + Vocab + Brain Teasers) --- */
+    const CHRONO_CHAPTERS = [
+      {
+        num: 1,
+        title: 'The Frozen Subway of 2099',
+        location: 'Metro Line 9 · 06:53 Left in Loop',
+        story: 'Rogue AI Professor Paradox just froze Neo-Veritas inside a 7-minute time loop and stole humanity\'s Archive of Genius! Commuters hang mid-stride on a levitating subway car while Paradox\'s glowing holo-locks seal the first Chrono-Vault.',
+        epilogue: 'The subway doors hiss open! Inside the vault you recover the First Memory Core—and spot Paradox\'s drone darting toward the Backwards Museum.',
+        stages: [
+          {
+            kind: 'IQ Pattern Lock',
+            prompt: 'Paradox scrambled the subway dispatch sequence. Crack the missing number to override the brakes:  3,  7,  15,  31,  63,  ?',
+            hint: 'Look at the jumps between numbers: +4, +8, +16, +32… or multiply each number by 2 and add 1.',
+            options: ['95', '126', '127', '129'],
+            answer: 2,
+            why: 'Each term doubles the previous number and adds 1 (63 × 2 + 1 = 127), which is also 2ⁿ − 1.'
+          },
+          {
+            kind: 'High-IQ Vocab Cipher',
+            word: 'Ephemeral',
+            root: 'Greek epi (upon) + hemera (day)',
+            def: 'Lasting for a very short, fleeting amount of time.',
+            prompt: 'Paradox taunts: "Your 7-minute time loop is ________—blink and the timeline vanishes!" Which precision word unlocks the cipher?',
+            hint: 'Think of something as brief as a single day (from Greek hemera = day).',
+            options: ['Perpetual', 'Ephemeral', 'Lethargic', 'Obstinate'],
+            answer: 1,
+            why: 'Ephemeral means short-lived or fleeting—the exact opposite of perpetual.'
+          },
+          {
+            kind: 'Lateral Brain Teaser',
+            prompt: 'The subway station\'s analog clock is completely frozen at 11:55, yet it still displays the exact correct time twice every 24 hours. How is that possible?',
+            hint: 'Do not overthink quantum physics—think about how a normal 12-hour clock face works.',
+            options: [
+              'Time travel resets the gears at midnight',
+              'A stopped 12-hour clock is right once at 11:55 AM and once at 11:55 PM',
+              'The battery briefly recharges every 12 hours',
+              'It runs backwards at half speed'
+            ],
+            answer: 1,
+            why: 'Any stopped 12-hour analog clock matches the real time twice every 24-hour day (AM and PM).'
+          }
+        ]
+      },
+      {
+        num: 2,
+        title: 'The Backwards Museum',
+        location: 'Hall of Inverted Mirrors · 05:40 Left',
+        story: 'You chase Paradox\'s drone into a museum where fountains flow upward into the ceiling and paintings age in reverse. To disable the laser gallery, you must outsmart an alpha-code, a sharp insight word, and a bizarre portrait riddle.',
+        epilogue: 'The upward fountain splashes down normally as the Second Memory Core unlocks! A blueprint flutters out pointing straight to the Rooftop Clockwork Express.',
+        stages: [
+          {
+            kind: 'IQ Pattern Lock',
+            prompt: 'Gallery vaults are keyed by letter-number pairs:  A=1,  C=3,  F=6,  J=10,  O=15,  ?  Which pair opens the vault?',
+            hint: 'Check the step size between positions: 1 (+2) 3 (+3) 6 (+4) 10 (+5) 15 (+6) …',
+            options: ['T=20', 'U=21', 'V=22', 'S=19'],
+            answer: 1,
+            why: 'These are triangular numbers (+2, +3, +4, +5, +6). 15 + 6 = 21, and the 21st letter of the alphabet is U.'
+          },
+          {
+            kind: 'High-IQ Vocab Cipher',
+            word: 'Perspicacious',
+            root: 'Latin per (through) + specere (to look)',
+            def: 'Having keen, ready mental insight and understanding into complex matters.',
+            prompt: 'A museum plaque reads: "Only a ________ investigator can see straight through Professor Paradox\'s illusions." Pick the exact word.',
+            hint: 'Its Latin root literally means "able to see through" (like spectacle or inspect).',
+            options: ['Perspicacious', 'Garrulous', 'Indolent', 'Capricious'],
+            answer: 0,
+            why: 'Perspicacious describes someone with razor-sharp insight—able to "see through" complexity.'
+          },
+          {
+            kind: 'Lateral Brain Teaser',
+            prompt: 'A museum guard stares at a portrait and tells you: "Brothers and sisters I have none, but that man\'s father is my father\'s son." Who is in the portrait?',
+            hint: 'Substitute "myself" for the phrase "my father\'s son" (since the guard has no brothers!).',
+            options: [
+              'The guard\'s father',
+              'The guard himself',
+              'The guard\'s son',
+              'The guard\'s uncle'
+            ],
+            answer: 2,
+            why: 'Since the guard has no siblings, "my father\'s son" is the guard himself. So "that man\'s father is me"—meaning the portrait is his son!'
+          }
+        ]
+      },
+      {
+        num: 3,
+        title: 'The Rooftop Clockwork Express',
+        location: 'Skyrail 88 · 04:25 Left',
+        story: 'You leap onto a gleaming brass sky-train racing above the neon clouds! Paradox has wired the train\'s gearboxes to derail unless you solve its mechanical logic, decode an everywhere-word, and dodge a classic brain-teaser trap.',
+        epilogue: 'You slam the stabilizer lever just before the sky-bridge ends! Paradox hijacks the intercom: "Impressive—let\'s see how you handle my Mirror-Clones!"',
+        stages: [
+          {
+            kind: 'IQ Mechanical Logic',
+            prompt: 'Three meshed gears sit in a row: Gear A (12 teeth) drives Gear B (24 teeth), which drives Gear C (6 teeth). If Gear A spins clockwise 2 full turns, how does Gear C move?',
+            hint: 'Each meshed gear reverses direction (CW → CCW → CW). Total teeth passed = 12 × 2 = 24 teeth.',
+            options: [
+              'Counter-clockwise, 4 full turns',
+              'Clockwise, 4 full turns',
+              'Clockwise, 1 full turn',
+              'Counter-clockwise, 2 full turns'
+            ],
+            answer: 1,
+            why: '2 turns of a 12-tooth gear move 24 teeth. Direction flips twice (CW → CCW → CW), and 24 ÷ 6 = 4 clockwise turns.'
+          },
+          {
+            kind: 'High-IQ Vocab Cipher',
+            word: 'Ubiquitous',
+            root: 'Latin ubique (everywhere)',
+            def: 'Present, appearing, or found everywhere at once.',
+            prompt: 'Paradox\'s security cameras blink on every lamppost, drone, and coffee mug. "My eyes are ________ across 2099!" Complete the cipher.',
+            hint: 'Derived from Latin ubique, meaning "everywhere".',
+            options: ['Sporadic', 'Clandestine', 'Ubiquitous', 'Antiquated'],
+            answer: 2,
+            why: 'Ubiquitous means seeming to be everywhere at once—a high-value word for tech and society writing.'
+          },
+          {
+            kind: 'Lateral Brain Teaser',
+            prompt: 'The Clockwork Express is a high-speed electric sky-train traveling due North at 120 km/h while a 40 km/h crosswind blows due East. Which direction does its smoke blow?',
+            hint: 'Read every single word of the first sentence carefully before calculating wind vectors!',
+            options: [
+              'Southeast',
+              'Northeast',
+              'Due South',
+              'Nowhere—an electric train produces no smoke'
+            ],
+            answer: 3,
+            why: 'Classic lateral trap: your brain rushes to calculate wind vectors and misses the key fact that it is an ELECTRIC train with no smoke!'
+          }
+        ]
+      },
+      {
+        num: 4,
+        title: 'The Mirror-Clone Boardroom',
+        location: 'Paradox Tower Floor 77 · 03:12 Left',
+        story: 'Inside Paradox Tower, two identical holographic clones block two vault doors. One clone is programmed to ALWAYS tell the truth, and the other ALWAYS lies. Syllogisms, slippery language, and pure deductive genius are your only weapons.',
+        epilogue: 'The lying clone short-circuits in a shower of golden sparks! You snatch the Fourth Memory Core and blast up the elevator shaft.',
+        stages: [
+          {
+            kind: 'IQ Syllogism Lock',
+            prompt: 'Premise 1: Every Chrono-Agent carries a quantum beacon. Premise 2: Some physicists are Chrono-Agents. Which statement MUST be logically true?',
+            hint: 'Never expand "some" into "all". Follow only what the overlap guarantees.',
+            options: [
+              'All physicists carry a quantum beacon',
+              'Some physicists carry a quantum beacon',
+              'Everyone with a quantum beacon is a physicist',
+              'No physicists lack a quantum beacon'
+            ],
+            answer: 1,
+            why: 'Because the physicists who are Chrono-Agents must carry beacons, "some physicists carry a quantum beacon" is 100% guaranteed.'
+          },
+          {
+            kind: 'High-IQ Vocab Cipher',
+            word: 'Equivocate',
+            root: 'Latin aequus (equal) + vox (voice)',
+            def: 'To use ambiguous language deliberately to conceal the truth or avoid committing.',
+            prompt: 'You accuse the clone of dodging your question with sneaky double-meanings: "Stop trying to ________—give me a direct yes or no!"',
+            hint: 'Literally "equal voice"—speaking in a way that can be taken two ways at once.',
+            options: ['Corroborate', 'Equivocate', 'Elucidate', 'Exonerate'],
+            answer: 1,
+            why: 'Equivocate means intentionally using ambiguous phrasing to dodge the truth—crucial for spotting weak arguments.'
+          },
+          {
+            kind: 'Lateral Brain Teaser',
+            prompt: 'One clone always tells the truth and one always lies. You get ONE yes/no question to either clone to find the door to freedom. Which question guarantees escape?',
+            hint: 'Chain BOTH clones into one question so the single lie always flips the final answer predictably.',
+            options: [
+              '"Are you the honest clone?"',
+              '"Does this door lead to freedom?"',
+              '"If I asked the OTHER clone which door leads to freedom, which would they pick?" (then take the opposite)',
+              '"Would you say this door is safe?"'
+            ],
+            answer: 2,
+            why: 'Both clones will point to the WRONG door (truth-teller truthfully reports the liar\'s lie; liar lies about the truth-teller\'s truth), so the opposite door is always safe!'
+          }
+        ]
+      },
+      {
+        num: 5,
+        title: 'The Zero-Gravity Library',
+        location: 'Orbital Archive · 01:58 Left',
+        story: 'Gravity cuts out! Millions of glowing books orbit around a massive floating blueprint cube while a cyber-bookworm chews straight through Paradox\'s encyclopedia. Spatial visualization is the key to breaking the orbital seal.',
+        epilogue: 'Gravity gently snaps back! Every stolen dictionary and science paper rushes back into humanity\'s minds—only Paradox\'s Core remains.',
+        stages: [
+          {
+            kind: 'IQ Spatial Matrix',
+            prompt: 'A solid cube is painted bright cyan on all 6 outer faces, then sliced cleanly into 27 equal smaller cubes (3 × 3 × 3). How many small cubes have ZERO cyan paint?',
+            hint: 'Picture peeling off the entire outer shell—what remains buried in the exact center?',
+            options: ['0 cubes', '1 cube', '3 cubes', '6 cubes'],
+            answer: 1,
+            why: 'Only the single 1 × 1 × 1 center cube sits completely inside without touching any outer face.'
+          },
+          {
+            kind: 'High-IQ Vocab Cipher',
+            word: 'Obfuscate',
+            root: 'Latin ob (over) + fuscare (to darken)',
+            def: 'To deliberately make something unclear, confusing, or hard to understand.',
+            prompt: 'Paradox scrambled the index into foggy jargon to slow you down. Which verb means "to intentionally make something confusing or obscure"?',
+            hint: 'Its root means "to darken over", hiding clarity in shadows.',
+            options: ['Illuminate', 'Synthesize', 'Obfuscate', 'Distill'],
+            answer: 2,
+            why: 'Obfuscate means to muddy or darken the meaning on purpose—common in both cybersecurity and critical thinking.'
+          },
+          {
+            kind: 'Lateral Brain Teaser',
+            prompt: 'Volumes 1 and 2 of Paradox History stand upright side-by-side on a shelf in normal order ([Vol 1][Vol 2]). Each book\'s pages are 4 cm thick and each cover is 0.5 cm thick. A worm chews straight from Page 1 of Vol 1 to the last page of Vol 2. How far does it travel?',
+            hint: 'Visualize two real books standing upright on a shelf! Where is Page 1 of the left book, and where is the last page of the right book?',
+            options: ['9 cm', '8 cm', '5 cm', '1 cm'],
+            answer: 3,
+            why: 'When books stand upright left-to-right, Page 1 of Vol 1 sits against its RIGHT cover, and the last page of Vol 2 sits against its LEFT cover—so the worm ONLY chews through the two touching covers (0.5 + 0.5 = 1 cm)!'
+          }
+        ]
+      },
+      {
+        num: 6,
+        title: 'Professor Paradox\'s Chrono-Core',
+        location: 'The Singularity Vault · 00:49 Left',
+        story: 'FINAL SHOWDOWN! Professor Paradox hovers beside the glowing Chrono-Core, cackling as the 7-minute timer hits its final seconds. Break this three-lock master gauntlet to shatter the time loop forever and unlock Endless Paradox Vaults!',
+        epilogue: 'BOOM! The Chrono-Core shatters into stardust, the 7-minute loop dissolves, and 2099 ticks forward to 12:01! You saved humanity\'s intellect—and unlocked Endless Paradox Vaults!',
+        stages: [
+          {
+            kind: 'IQ Parallel Rate Lock',
+            prompt: 'In the Chrono-Core, 4 cipher drones decrypt 4 security vaults in 4 minutes. Working at the exact same speed, how many minutes do 12 drones take to decrypt 12 vaults?',
+            hint: 'Ask yourself: how long does ONE single drone take to decrypt ONE single vault?',
+            options: ['12 minutes', '8 minutes', '4 minutes', '1 minute'],
+            answer: 2,
+            why: 'Each drone decrypts 1 vault in 4 minutes. Twelve drones working side-by-side decrypt 12 vaults in the exact same 4 minutes!'
+          },
+          {
+            kind: 'High-IQ Vocab Cipher',
+            word: 'Sagacious',
+            root: 'Latin sagax (of keen perception)',
+            def: 'Showing sharp mental discernment, foresight, and wise judgment.',
+            prompt: 'Professor Paradox concedes defeat: "Truly ________ reasoning—you outthought every trap I engineered!" Which word means keenly wise and perceptive?',
+            hint: 'Shares a distant root with "sage" (wise thinker).',
+            options: ['Sagacious', 'Puerile', 'Temerarious', 'Superficial'],
+            answer: 0,
+            why: 'Sagacious means deeply wise, perceptive, and showing sharp judgment.'
+          },
+          {
+            kind: 'Master Brain Teaser',
+            prompt: 'Three switches outside a sealed core room control 3 incandescent bulbs inside. You may flip switches however you like, then enter the room ONLY ONCE. How can you match all 3 switches with 100% certainty?',
+            hint: 'Incandescent bulbs give off TWO signals—not just light!',
+            options: [
+              'Flip all 3 switches rapidly and listen for clicks',
+              'Turn Switch 1 ON for 5 minutes then OFF, turn Switch 2 ON, leave Switch 3 OFF—then check light AND heat inside',
+              'Turn Switch 1 and Switch 2 ON together and guess the warm one',
+              'It is mathematically impossible in one visit'
+            ],
+            answer: 1,
+            why: 'Use heat as a second channel! Lit = Switch 2, off-but-warm = Switch 1, off-and-cool = Switch 3.'
+          }
+        ]
+      }
+    ];
+
+    const CHRONO_ENDLESS_VOCAB = [
+      { word: 'Laconic', root: 'Greek Lakonikos (Spartan)', def: 'Using very few words; concisely crisp to the point of mystery.', prompt: 'The agent\'s ________ briefing contained only six words—yet explained the entire heist.', options: ['Verbose', 'Laconic', 'Meandering', 'Redundant'], answer: 1, why: 'Laconic comes from Laconia (Sparta), famous for ultra-brief, punchy replies.' },
+      { word: 'Cognizant', root: 'Latin cognoscere (to know)', def: 'Fully aware and consciously informed of something.', prompt: 'Stay ________ of every hidden assumption before locking your answer.', options: ['Oblivious', 'Cognizant', 'Averse', 'Complacent'], answer: 1, why: 'Cognizant means sharply aware—from the same root as cognition and recognize.' },
+      { word: 'Verisimilitude', root: 'Latin verus (true) + similis (similar)', def: 'The appearance or lifelike quality of being true or real.', prompt: 'The forged AI dossier had eerie ________—every fake footnote looked authentic at first glance.', options: ['Verisimilitude', 'Brevity', 'Apathy', 'Levity'], answer: 0, why: 'Verisimilitude literally combines "truth" + "similarity": sounding convincingly real even when invented.' },
+      { word: 'Iconoclast', root: 'Greek eikon (image) + klastes (breaker)', def: 'A person who boldly challenges cherished beliefs or outdated institutions.', prompt: 'The young scientist was an ________ who overturned a century-old physics myth.', options: ['Conformist', 'Sycophant', 'Iconoclast', 'Bystander'], answer: 2, why: 'An iconoclast questions accepted dogma to test whether it actually holds up.' },
+      { word: 'Panacea', root: 'Greek pan (all) + akos (remedy)', def: 'A universal cure or magical fix-all solution for every problem.', prompt: 'Critical thinkers know no single algorithm is a ________ for misinformation.', options: ['Panacea', 'Catalyst', 'Anachronism', 'Enigma'], answer: 0, why: 'Panacea means an all-healing cure-all—often used when warning against oversimplified fixes.' },
+      { word: 'Alacrity', root: 'Latin alacer (brisk, lively)', def: 'Brisk, cheerful readiness and eager speed.', prompt: 'Agent Cipher accepted the impossible chrono-mission with remarkable ________.', options: ['Reluctance', 'Alacrity', 'Torpor', 'Hesitation'], answer: 1, why: 'Alacrity captures lively, eager readiness without hesitation.' }
+    ];
+
+    const CHRONO_ENDLESS_TEASERS = [
+      { prompt: 'You overtake the runner currently in 2nd place during a holographic marathon. What place are you in now?', hint: 'Did you pass the leader in 1st place?', options: ['1st place', '2nd place', '3rd place', 'Tied for 1st'], answer: 1, why: 'If you pass the person in 2nd place, you take their spot—2nd place! The 1st-place runner is still ahead.' },
+      { prompt: 'A lily pad in a bio-dome doubles in size every day. If it takes 48 days to cover the entire pond, on which day did it cover HALF the pond?', hint: 'Work backwards just one single day from Day 48.', options: ['Day 24', 'Day 36', 'Day 47', 'Day 46'], answer: 2, why: 'Because it doubles each day, half the pond on Day 47 doubles to the full pond on Day 48!' },
+      { prompt: 'A bat and a ball together cost $1.10. The bat costs exactly $1.00 MORE than the ball. How much does the ball cost?', hint: 'Test $0.10: if the ball is $0.10 and the bat is $1.00 more ($1.10), the total would be $1.20—too high!', options: ['$0.10', '$0.05', '$0.15', '$0.01'], answer: 1, why: 'Ball = $0.05, Bat = $1.05 ($1.00 more). Together: $0.05 + $1.05 = $1.10!' },
+      { prompt: 'How many months in a standard calendar year have 28 days?', hint: 'Careful—the question does NOT say "ONLY 28 days"!', options: ['1 month', '4 months', '6 months', 'All 12 months'], answer: 3, why: 'Every single month has at least 28 days—February just stops there!' },
+      { prompt: 'Before Mount Everest was officially discovered and measured in 1856, what was the tallest mountain on Earth?', hint: 'Does discovering a mountain make it grow?', options: ['K2', 'Mount Kilimanjaro', 'Mount Everest—it was still the tallest even before discovery', 'Kangchenjunga'], answer: 2, why: 'Mount Everest was still the tallest mountain on Earth—humans just had not measured it yet!' }
+    ];
+
+    function buildEndlessChronoChapter(chapterNum) {
+      const seed = chapterNum * 17;
+      const start = 2 + (chapterNum % 5);
+      const step = 3 + (chapterNum % 4);
+      const seq = [start];
+      for (let i = 1; i < 5; i++) {
+        seq.push(seq[i - 1] + step * i);
+      }
+      const nextVal = seq[4] + step * 5;
+      const iqOpts = [String(nextVal - step), String(nextVal), String(nextVal + step), String(nextVal + step * 2)];
+      const vItem = CHRONO_ENDLESS_VOCAB[(chapterNum - 7) % CHRONO_ENDLESS_VOCAB.length];
+      const tItem = CHRONO_ENDLESS_TEASERS[(chapterNum - 7) % CHRONO_ENDLESS_TEASERS.length];
+      return {
+        num: chapterNum,
+        title: 'Endless Paradox Vault #' + (chapterNum - 6),
+        location: 'Quantum Rift Sector ' + (100 + seed) + ' · Endless Loop',
+        story: 'A residual echo of Professor Paradox spawned Chrono-Vault #' + (chapterNum - 6) + ' inside the Quantum Rift! Crack the escalating IQ pattern, absorb a rare high-IQ word into your Word Book, and outsmart the lateral trap.',
+        epilogue: 'Quantum Rift Vault #' + (chapterNum - 6) + ' neutralized! Your neural rating climbs higher as the next timeline anomaly opens.',
+        stages: [
+          {
+            kind: 'IQ Pattern Lock',
+            prompt: 'Decode the Rift\'s accelerating sequence:  ' + seq.join(',  ') + ',  ?',
+            hint: 'Find the differences between consecutive numbers—each jump increases by +' + step + '.',
+            options: iqOpts,
+            answer: 1,
+            why: 'The jumps grow by +' + step + ' each step (ending with +' + (step * 5) + '), so ' + seq[4] + ' + ' + (step * 5) + ' = ' + nextVal + '.'
+          },
+          {
+            kind: 'High-IQ Vocab Cipher',
+            word: vItem.word,
+            root: vItem.root,
+            def: vItem.def,
+            prompt: vItem.prompt,
+            hint: 'Root clue: ' + vItem.root + '.',
+            options: vItem.options,
+            answer: vItem.answer,
+            why: vItem.why
+          },
+          {
+            kind: 'Lateral Brain Teaser',
+            prompt: tItem.prompt,
+            hint: tItem.hint,
+            options: tItem.options,
+            answer: tItem.answer,
+            why: tItem.why
+          }
+        ]
+      };
+    }
+
+    function getChronoChapter(num) {
+      if (num <= CHRONO_CHAPTERS.length) return CHRONO_CHAPTERS[num - 1];
+      return buildEndlessChronoChapter(num);
+    }
+
+    let chronoRun = null;
+
+    function startChronoHeistRun(startChapter) {
+      const g = state.games.chronoheist;
+      const chapNum = Math.max(1, Number(startChapter) || g.chapter || 1);
+      const isKids = state.ageMode === 'kids';
+      chronoRun = {
+        chapterNum: chapNum,
+        chapterData: getChronoChapter(chapNum),
+        stageIdx: 0,
+        score: 0,
+        combo: 0,
+        iqGain: 0,
+        shields: 3,
+        hintsLeft: isKids ? 3 : 2,
+        hintRevealed: false,
+        eliminatedIndices: [],
+        answered: false,
+        pickedIdx: -1,
+        wasCorrect: false,
+        chapterComplete: false,
+        gameOver: false,
+        feedback: ''
+      };
+    }
+
+    function renderChronoHeistGame() {
+      if (!chronoRun) startChronoHeistRun();
+      const run = chronoRun;
+      const chap = run.chapterData;
+      const stage = chap.stages[run.stageIdx] || chap.stages[0];
+      const g = state.games.chronoheist;
+      const isKids = state.ageMode === 'kids';
+      const stabilityPct = Math.round((run.shields / 3) * 100);
+      const stabilityLabel = run.shields === 3 ? 'STABLE' : run.shields === 2 ? 'FLICKERING' : run.shields === 1 ? 'CRITICAL' : 'COLLAPSED';
+      const mult = run.combo >= 4 ? 3 : run.combo >= 2 ? 2 : 1;
+
+      const stageProgress = chap.stages.map(function (st, idx) {
+        const isDone = run.chapterComplete || idx < run.stageIdx || (idx === run.stageIdx && run.answered && run.wasCorrect);
+        const isCur = !run.chapterComplete && idx === run.stageIdx;
+        const borderCol = isDone ? 'var(--green-border)' : isCur ? 'var(--teal-border)' : 'var(--border-soft)';
+        const bgCol = isDone ? 'var(--green-soft)' : isCur ? 'var(--teal-soft)' : 'transparent';
+        const stateTxt = isDone ? '✓ Unlocked' : isCur ? '● Active' : 'Locked';
+        return '<div style="flex:1;min-width:150px;padding:10px 12px;border-radius:10px;border:1px solid ' + borderCol + ';background:' + bgCol + ';">' +
+          '<div class="mono subtle" style="font-size:0.72rem;">Stage ' + (idx + 1) + ' · ' + stateTxt + '</div>' +
+          '<div style="font-weight:700;font-size:0.86rem;margin-top:2px;">' + esc(st.kind) + '</div>' +
+        '</div>';
+      }).join('');
+
+      let bodyHtml = '';
+      if (run.gameOver) {
+        bodyHtml = '<div class="card" style="text-align:center;padding:28px 20px;">' +
+          '<span class="kicker" style="color:var(--red);">Time Loop Collapsed · Stability 0%</span>' +
+          '<h2 style="margin:6px 0;">Professor Paradox Reset the Clock!</h2>' +
+          '<p class="muted" style="max-width:56ch;margin:0 auto 14px;">You reached <strong>Chapter ' + run.chapterNum + ' (' + esc(chap.title) + ')</strong> with a score of <strong class="mono">' + run.score + '</strong> and <strong class="mono">+' + run.iqGain + ' IQ</strong> gained. Jump straight back in—your best records are saved!</p>' +
+          '<div class="btn-row" style="justify-content:center;">' +
+            '<button type="button" class="btn btn-primary" data-action="ch-restart" data-chapter="' + run.chapterNum + '">Retry Chapter ' + run.chapterNum + '</button>' +
+            '<button type="button" class="btn" data-action="ch-restart" data-chapter="1">Restart from Chapter 1</button>' +
+            '<button type="button" class="btn" data-action="arcade-go" data-game="hub">← Arcade Hub</button>' +
+          '</div>' +
+        '</div>';
+      } else if (run.chapterComplete) {
+        bodyHtml = '<div class="card" style="padding:24px;">' +
+          '<div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap;">' +
+            SVG.portrait('kora', 64) +
+            '<div style="flex:1;min-width:240px;">' +
+              '<span class="kicker" style="color:var(--green);">Vault Cracked · Chapter ' + run.chapterNum + ' Cleared</span>' +
+              '<h2 style="margin:4px 0 8px;">' + esc(chap.title) + ' — Liberated!</h2>' +
+              '<p style="font-size:0.96rem;line-height:1.6;margin:0 0 12px;">' + esc(chap.epilogue) + '</p>' +
+              '<div class="meta-row mono" style="font-size:0.82rem;margin-bottom:14px;">' +
+                '<span>Score: <strong>' + run.score + '</strong></span><span>·</span>' +
+                '<span>Session IQ Boost: <strong>+' + run.iqGain + '</strong></span><span>·</span>' +
+                '<span>Best Chapter: <strong>#' + g.bestChapter + '</strong></span>' +
+              '</div>' +
+              '<div class="btn-row">' +
+                '<button type="button" class="btn btn-primary" data-action="ch-next-chapter">' + (run.chapterNum === 6 ? 'Enter Endless Paradox Vaults →' : 'Continue to Chapter ' + (run.chapterNum + 1) + ' →') + '</button>' +
+                '<button type="button" class="btn" data-action="arcade-go" data-game="hub">← Arcade Hub</button>' +
+              '</div>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      } else {
+        bodyHtml = '<div class="card" style="margin-bottom:16px;">' +
+          '<div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;margin-bottom:14px;">' +
+            SVG.portrait('kora', 58) +
+            '<div style="flex:1;min-width:240px;">' +
+              '<div class="mono subtle" style="font-size:0.76rem;">Chapter ' + run.chapterNum + (run.chapterNum > 6 ? ' · Endless Mode' : ' of 6') + ' · ' + esc(chap.location) + '</div>' +
+              '<h2 style="margin:2px 0 6px;">' + esc(chap.title) + '</h2>' +
+              '<p class="muted" style="margin:0;line-height:1.55;font-size:0.92rem;">' + esc(chap.story) + '</p>' +
+            '</div>' +
+          '</div>' +
+          '<div style="display:flex;gap:10px;flex-wrap:wrap;">' + stageProgress + '</div>' +
+        '</div>' +
+        '<div class="card">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">' +
+            '<div>' +
+              '<span class="kicker">Stage ' + (run.stageIdx + 1) + ' of 3 · ' + esc(stage.kind) + '</span>' +
+              (stage.word ? '<div class="mono subtle" style="font-size:0.78rem;margin-top:2px;">Word Book Vault · Root: ' + esc(stage.root || '') + '</div>' : '') +
+            '</div>' +
+            (!run.answered
+              ? '<button type="button" class="btn btn-sm" data-action="ch-hint"' + (run.hintsLeft <= 0 || run.hintRevealed ? ' disabled' : '') + '>Quantum Hint (' + run.hintsLeft + ' left)</button>'
+              : '') +
+          '</div>' +
+          '<p style="font-size:1.06rem;font-weight:600;line-height:1.55;margin:0 0 14px;">' + esc(stage.prompt) + '</p>' +
+          ((run.hintRevealed || isKids) && stage.hint
+            ? '<div class="card-flat" style="padding:10px 14px;margin-bottom:14px;background:var(--teal-soft);border-color:var(--teal-border);font-size:0.86rem;">' +
+                '<strong>' + (run.hintRevealed ? 'Quantum Hint' : 'Kids Mode Clue') + ':</strong> ' + esc(stage.hint) +
+              '</div>'
+            : '') +
+          '<div class="grid-2" style="gap:10px;">' +
+            stage.options.map(function (opt, idx) {
+              const isElim = run.eliminatedIndices.indexOf(idx) !== -1;
+              const isPicked = run.pickedIdx === idx;
+              const isRight = idx === stage.answer;
+              let extraStyle = 'text-align:left;padding:12px 14px;min-height:48px;white-space:normal;line-height:1.4;justify-content:flex-start;';
+              if (run.answered) {
+                if (isRight) extraStyle += 'border-color:var(--green);background:var(--green-soft);font-weight:700;';
+                else if (isPicked && !isRight) extraStyle += 'border-color:var(--red);background:var(--red-soft);';
+                else extraStyle += 'opacity:0.55;';
+              } else if (isElim) {
+                extraStyle += 'opacity:0.35;text-decoration:line-through;';
+              }
+              return '<button type="button" class="btn" style="' + extraStyle + '" data-action="ch-pick" data-idx="' + idx + '"' + ((run.answered || isElim) ? ' disabled' : '') + '>' +
+                '<span class="mono" style="margin-right:8px;opacity:0.75;">' + String.fromCharCode(65 + idx) + '.</span>' +
+                '<span>' + esc(opt) + '</span>' +
+              '</button>';
+            }).join('') +
+          '</div>' +
+          (run.answered
+            ? '<div class="card-flat" style="margin-top:14px;padding:12px 14px;border-color:' + (run.wasCorrect ? 'var(--green-border)' : 'var(--red-border)') + ';background:' + (run.wasCorrect ? 'var(--green-soft)' : 'var(--red-soft)') + ';">' +
+                '<div style="font-weight:700;margin-bottom:4px;">' + esc(run.feedback) + '</div>' +
+                '<div style="font-size:0.88rem;line-height:1.5;">' + esc(stage.why) + '</div>' +
+                (stage.word ? '<div class="mono subtle" style="font-size:0.78rem;margin-top:6px;">Saved to Word Book: <strong>' + esc(stage.word) + '</strong> — ' + esc(stage.def || '') + '</div>' : '') +
+              '</div>' +
+              '<div class="btn-row" style="margin-top:14px;">' +
+                '<button type="button" class="btn btn-primary btn-sm" data-action="ch-next-stage">' + (run.stageIdx < chap.stages.length - 1 ? 'Next Vault Lock →' : 'Open Chrono-Vault →') + '</button>' +
+                '<button type="button" class="btn btn-sm" data-action="arcade-go" data-game="hub">← Arcade Hub</button>' +
+              '</div>'
+            : '<div class="btn-row" style="margin-top:14px;">' +
+                '<button type="button" class="btn btn-sm" data-action="arcade-go" data-game="hub">← Arcade Hub</button>' +
+              '</div>') +
+        '</div>';
+      }
+
+      return '<div>' +
+        '<div class="kpi-grid" style="margin-bottom:16px;">' +
+          '<div class="kpi-card"><div class="mono subtle" style="font-size:0.72rem;">TIME LOOP STABILITY</div><div class="mono" style="font-size:1.35rem;font-weight:800;">' + stabilityPct + '% · ' + stabilityLabel + '</div><div class="subtle" style="font-size:0.76rem;">' + run.shields + ' / 3 chrono-shields</div></div>' +
+          '<div class="kpi-card"><div class="mono subtle" style="font-size:0.72rem;">HEIST SCORE &amp; COMBO</div><div class="mono" style="font-size:1.35rem;font-weight:800;">' + run.score + ' <span style="font-size:0.88rem;color:var(--teal);">(' + mult + 'x)</span></div><div class="subtle" style="font-size:0.76rem;">Best score: ' + g.bestScore + '</div></div>' +
+          '<div class="kpi-card"><div class="mono subtle" style="font-size:0.72rem;">BRAIN IQ GAIN</div><div class="mono" style="font-size:1.35rem;font-weight:800;">+' + run.iqGain + ' IQ</div><div class="subtle" style="font-size:0.76rem;">' + g.vaultsCracked + ' locks cracked · ' + g.vocabLearned + ' words</div></div>' +
+          '<div class="kpi-card"><div class="mono subtle" style="font-size:0.72rem;">CHAPTER PROGRESS</div><div class="mono" style="font-size:1.35rem;font-weight:800;">Ch. ' + run.chapterNum + (run.chapterNum > 6 ? ' ∞' : ' / 6') + '</div><div class="subtle" style="font-size:0.76rem;">Best chapter: #' + g.bestChapter + '</div></div>' +
+        '</div>' +
+        bodyHtml +
+      '</div>';
+    }
+
+    /* --- Game 12: Riddleverse: Escape the Dream Lab (Inception-Style Brain Teasers & Wordplay) --- */
+    const RIDDLE_LAYERS = [
+      {
+        num: 1,
+        title: 'The Upside-Down Clocktower',
+        theme: 'Layer 1 of 5 · Gravity Reversed',
+        story: 'You signed up for Dr. Somnus\'s overnight "Lucid IQ Boost" sleep study—and woke up walking on the ceiling of a giant brass clocktower! Solve three lateral riddles to shatter Layer 1 and claim your first Dream Artifact.',
+        choices: [
+          { label: 'Step through the Reverse Sun Door', artifact: 'Reverse Compass', bonusType: 'lucidity', bonusText: '+15% Lucidity restored' },
+          { label: 'Climb the Silver Pendulum Ladder', artifact: 'Clockmaker\'s Monocle', bonusType: 'hint', bonusText: '+1 Lucid Clue charge' }
+        ],
+        puzzles: [
+          {
+            type: 'Classic Paradox',
+            prompt: 'I speak without a mouth and hear without ears. I have no body, yet I come alive with the wind. What am I?',
+            hint: 'Shout into a canyon and listen to what answers back.',
+            options: ['A shadow', 'An echo', 'A daydream', 'A compass'],
+            answer: 1,
+            why: 'An echo repeats sound ("speaks and hears") without a physical body, carried through the air.'
+          },
+          {
+            type: 'Wordplay Teaser',
+            prompt: 'Which five-letter English word becomes SHORTER when you add two letters to it?',
+            hint: 'Read the word "SHORTER" literally—what 5-letter root sits inside it?',
+            options: ['Small', 'Brief', 'Short', 'Quick'],
+            answer: 2,
+            why: 'Add "-er" (two letters) to the 5-letter word "short", and it literally becomes "shorter"!'
+          },
+          {
+            type: 'Lateral Logic',
+            prompt: 'You enter a dark dream cabin with only ONE match. Inside are an oil lamp, a candle, and a wood stove. Which one should you light FIRST?',
+            hint: 'Before any lamp or stove can burn, what has to be lit?',
+            options: ['The candle', 'The oil lamp', 'The wood stove', 'The match'],
+            answer: 3,
+            why: 'You always have to light the match first before you can light anything else!'
+          }
+        ]
+      },
+      {
+        num: 2,
+        title: 'The Mirror Bazaar',
+        theme: 'Layer 2 of 5 · Reflections Speak',
+        story: 'You drop into a floating night market where merchants trade forgotten words and mirrors reflect tomorrow instead of today. Dr. Somnus\'s voice echoes from a lantern: "Can your brain spot what your eyes skip?"',
+        choices: [
+          { label: 'Trade with the Lantern Archivist', artifact: 'Whispering Prism', bonusType: 'hint', bonusText: '+1 Lucid Clue charge' },
+          { label: 'Drink the Starlight Espresso', artifact: 'Lucid Elixir', bonusType: 'lucidity', bonusText: '+15% Lucidity restored' }
+        ],
+        puzzles: [
+          {
+            type: 'Wordplay Logic',
+            prompt: 'What 7-letter word has hundreds of letters inside it?',
+            hint: 'Think of a real-world object that holds paper envelopes, not alphabet spelling!',
+            options: ['Library', 'Mailbox', 'Journal', 'Caption'],
+            answer: 1,
+            why: 'A "mailbox" (7 letters) holds hundreds of mailed letters inside it!'
+          },
+          {
+            type: 'Lateral Brain Teaser',
+            prompt: 'A merchant has 17 glowing lanterns. All but 9 flicker out when a dream-gust hits the bazaar. How many lanterns remain lit?',
+            hint: 'Watch the exact wording: "All BUT 9" went out.',
+            options: ['8 lanterns', '9 lanterns', '17 lanterns', '1 lantern'],
+            answer: 1,
+            why: '"All but 9" means every lantern EXCEPT those 9 went out—so 9 remain lit.'
+          },
+          {
+            type: 'IQ Word-Pattern',
+            prompt: 'What comes next in this sneaky everyday sequence?  O,  T,  T,  F,  F,  S,  S,  E,  ?',
+            hint: 'Count aloud from 1 to 10 and look at the FIRST letter of each number word!',
+            options: ['T (Ten)', 'N (Nine)', 'S (Seven)', 'E (Eleven)'],
+            answer: 1,
+            why: 'One, Two, Three, Four, Five, Six, Seven, Eight… next is Nine (N)!'
+          }
+        ]
+      },
+      {
+        num: 3,
+        title: 'The Whispering Observatory',
+        theme: 'Layer 3 of 5 · Constellations Rearrange',
+        story: 'You emerge inside a glass dome where stars hum musical riddles and telescopes look into alternate histories. Every correct teaser aligns a dome lens toward waking reality.',
+        choices: [
+          { label: 'Calibrate the Brass Astrolabe', artifact: 'Starlight Astrolabe', bonusType: 'lucidity', bonusText: '+15% Lucidity restored' },
+          { label: 'Pocket the Folding Lens', artifact: 'Truth Spectacles', bonusType: 'hint', bonusText: '+1 Lucid Clue charge' }
+        ],
+        puzzles: [
+          {
+            type: 'Map Riddle',
+            prompt: 'I have cities but no houses, mountains but no trees, and water but no fish. What am I?',
+            hint: 'Every traveler folds one or zooms into one on a screen.',
+            options: ['A mirage', 'A map', 'A cloud', 'A telescope'],
+            answer: 1,
+            why: 'A map depicts cities, mountains, and oceans without containing physical houses, trees, or fish.'
+          },
+          {
+            type: 'Lateral Math Trap',
+            prompt: 'In an observatory test, you have a 3-liter flask and a 5-liter flask (neither has markings) plus unlimited water. How do you measure EXACTLY 4 liters?',
+            hint: 'Fill the 5L flask, pour into the 3L flask to leave 2L… then transfer that 2L into the empty 3L flask!',
+            options: [
+              'Estimate halfway on both flasks and combine',
+              'Fill 5L → fill 3L (leaving 2L) → empty 3L → pour 2L into 3L → fill 5L → top off 3L (1L) → 4L remains in 5L flask!',
+              'Fill 3L twice and pour half out',
+              'It cannot be measured without markings'
+            ],
+            answer: 1,
+            why: 'Step-by-step exact subtraction: 5 − 3 = 2L → move 2L to 3L flask (1L empty space left) → pour 1L from a fresh 5L flask → exactly 4L remains!'
+          },
+          {
+            type: 'Wordplay Paradox',
+            prompt: 'The more of them you take, the more you leave behind. What are they?',
+            hint: 'Look down at a sandy beach or snowy trail after walking.',
+            options: ['Memories', 'Footsteps', 'Photographs', 'Breaths'],
+            answer: 1,
+            why: 'Every step you take literally leaves another footprint behind you.'
+          }
+        ]
+      },
+      {
+        num: 4,
+        title: 'The Gravity Library',
+        theme: 'Layer 4 of 5 · Infinite Staircases',
+        story: 'Staircases twist upside-down like an Escher painting while paper airplanes carry high-IQ brain teasers across the atrium. Dr. Somnus whispers: "Only two layers left—most dreamers loop here forever!"',
+        choices: [
+          { label: 'Ride the Origami Crane', artifact: 'Gravity Feather', bonusType: 'hint', bonusText: '+1 Lucid Clue charge' },
+          { label: 'Read the Unwritten Chapter', artifact: 'Lucid Bookmark', bonusType: 'lucidity', bonusText: '+15% Lucidity restored' }
+        ],
+        puzzles: [
+          {
+            type: 'Lateral Logic',
+            prompt: 'A man pushes his car up to a luxury hotel and immediately realizes he is bankrupt. Why?',
+            hint: 'Think of a classic tabletop board game instead of real-life driving!',
+            options: [
+              'His engine broke down on the driveway',
+              'He is playing Monopoly and landed on a hotel',
+              'He forgot his wallet at the bank',
+              'The valet charged too much'
+            ],
+            answer: 1,
+            why: 'He is moving the metal car token in Monopoly and landed on an opponent\'s hotel!'
+          },
+          {
+            type: 'Vocabulary & Logic',
+            prompt: 'Which English word is spelled INCORRECTLY in every single dictionary ever printed?',
+            hint: 'Read the CAPITALIZED word in the question again very literally!',
+            options: ['Misspelled', 'Incorrectly', 'Ambiguous', 'Mnemonic'],
+            answer: 1,
+            why: 'The word "incorrectly" is literally spelled I-N-C-O-R-R-E-C-T-L-Y in every dictionary!'
+          },
+          {
+            type: 'Probability Brain Teaser',
+            prompt: 'In a pitch-black drawer sit 10 black socks and 10 white socks mixed randomly. What is the MINIMUM number of socks you must pull out to GUARANTEE a matching pair?',
+            hint: 'Use the Pigeonhole Principle: there are only 2 possible colors!',
+            options: ['2 socks', '3 socks', '11 socks', '12 socks'],
+            answer: 1,
+            why: 'With only 2 colors, the first 2 socks could be 1 black and 1 white—so the 3rd sock MUST match one of them!'
+          }
+        ]
+      },
+      {
+        num: 5,
+        title: 'The Architect\'s Awakening Core',
+        theme: 'Layer 5 of 5 · Final Wake-Up',
+        story: 'FINAL DREAM LAYER! Dr. Somnus stands before a giant hourglass made of falling light: "Crack my final three mind-benders and you\'ll wake up sharper than when you fell asleep!"',
+        choices: [
+          { label: 'Smash the Awakening Bell', artifact: 'Key of Awakening', bonusType: 'lucidity', bonusText: '+20% Lucidity + Endless Mode Unlocked' },
+          { label: 'Sign Dr. Somnus\'s Lucid Ledger', artifact: 'Architect\'s Quill', bonusType: 'hint', bonusText: '+2 Lucid Clues + Endless Mode Unlocked' }
+        ],
+        puzzles: [
+          {
+            type: 'IQ Calendar Riddle',
+            prompt: 'If the day AFTER tomorrow is yesterday, then "today" would be as far from Sunday as that day was which was "today" when the day BEFORE yesterday was tomorrow! Wait—simpler version: Yesterday\'s tomorrow is today. What day is two days after the day before yesterday?',
+            hint: 'Walk step by step from Today (0): "day before yesterday" = −2. Now add +2 days!',
+            options: ['Yesterday', 'Today', 'Tomorrow', 'Two days from now'],
+            answer: 1,
+            why: 'Day before yesterday = Today − 2. Two days after that = (Today − 2) + 2 = Today!'
+          },
+          {
+            type: 'Lateral Survival',
+            prompt: 'An electric submarine sits silently underwater with 20 crew members aboard—yet not a single single person is inside. How is that possible?',
+            hint: 'Focus on the word "single" (marital status, not quantity)!',
+            options: [
+              'They are all holograms',
+              'Every single crew member is married',
+              'They went outside in diving suits',
+              'It is a ghost ship'
+            ],
+            answer: 1,
+            why: 'Classic double-meaning wordplay: all 20 crew members are MARRIED, so none of them is "single"!'
+          },
+          {
+            type: 'Final Paradox',
+            prompt: 'What belongs entirely to you, yet other people use it far more often than you do?',
+            hint: 'People say it whenever they want your attention.',
+            options: ['Your shadow', 'Your name', 'Your advice', 'Your voice'],
+            answer: 1,
+            why: 'Your name belongs to you, yet everyone else says it when talking to or about you far more often than you say it yourself!'
+          }
+        ]
+      }
+    ];
+
+    const RIDDLE_ENDLESS_POOL = [
+      { type: 'Wordplay', prompt: 'What has keys that open no locks, space but no room, and lets you enter yet never go inside?', hint: 'You might be typing on one right now!', options: ['A piano', 'A computer keyboard', 'A map', 'A safe'], answer: 1, why: 'A keyboard has keys, a Space bar, and an Enter key—none of them physical rooms or locks.' },
+      { type: 'Lateral Logic', prompt: 'A doctor and a bus driver are both in love with the same person named Sarah. The bus driver takes a week-long trip and gives Sarah seven apples before leaving. Why?', hint: 'Think of a famous proverb about apples and doctors!', options: ['Sarah loves baking pies', 'An apple a day keeps the doctor away', 'He owned an orchard', 'It was her lucky number'], answer: 1, why: '"An apple a day keeps the doctor away"—seven apples for his seven days away!' },
+      { type: 'Brain Teaser', prompt: 'Forward I am heavy, but backward I am not. What word am I?', hint: 'Spell the 3-letter unit of heavy weight backwards!', options: ['Lead', 'Ton', 'Rock', 'Iron'], answer: 1, why: '"Ton" is heavy; spelled backward it is "not"!' },
+      { type: 'Logic Trap', prompt: 'What gets wetter and wetter the more it dries?', hint: 'Think of what you grab right after stepping out of a shower.', options: ['A sponge', 'A towel', 'A cloud', 'An umbrella'], answer: 1, why: 'A towel absorbs water—getting wetter as it dries you off!' },
+      { type: 'Lateral IQ', prompt: 'You see a boat filled completely with people, yet there isn\'t a single person on board. Wait—let\'s try a fresh one: What can travel all around the world while staying stuck in one corner?', hint: 'Think of classic mail envelopes.', options: ['A compass needle', 'A postage stamp', 'A satellite dish', 'A lighthouse beam'], answer: 1, why: 'A postage stamp stays in the top-right corner of an envelope while traveling worldwide.' },
+      { type: 'Number Riddle', prompt: 'I am an odd number. Take away one letter from my name and I become even. What number am I?', hint: 'Spell out odd numbers (ONE, THREE, FIVE, SEVEN, NINE) and remove the first letter!', options: ['Five', 'Seven', 'Nine', 'Eleven'], answer: 1, why: 'Remove the "S" from SEVEN and you are left with EVEN!' }
+    ];
+
+    function getRiddleLayer(layerNum) {
+      if (layerNum <= RIDDLE_LAYERS.length) return RIDDLE_LAYERS[layerNum - 1];
+      const idxBase = ((layerNum - 6) * 3) % RIDDLE_ENDLESS_POOL.length;
+      const puz = [];
+      for (let i = 0; i < 3; i++) {
+        puz.push(RIDDLE_ENDLESS_POOL[(idxBase + i) % RIDDLE_ENDLESS_POOL.length]);
+      }
+      return {
+        num: layerNum,
+        title: 'Endless Lucid Layer #' + (layerNum - 5),
+        theme: 'Layer ' + layerNum + ' · Infinite Dreamscape',
+        story: 'You chose to dive deeper into Dr. Somnus\'s Infinite Dreamscape! Crack 3 fresh mind-bending teasers to keep your Lucidity high and push your record further.',
+        choices: [
+          { label: 'Follow the Neon Moth', artifact: 'Dream Shard #' + (layerNum - 5), bonusType: 'lucidity', bonusText: '+15% Lucidity restored' },
+          { label: 'Spin the Lucid Top', artifact: 'Lucid Totem #' + (layerNum - 5), bonusType: 'hint', bonusText: '+1 Lucid Clue charge' }
+        ],
+        puzzles: puz
+      };
+    }
+
+    let riddleRun = null;
+
+    function startRiddleverseRun(startLayer) {
+      const g = state.games.riddleverse;
+      const layerNum = Math.max(1, Number(startLayer) || g.layer || 1);
+      const isKids = state.ageMode === 'kids';
+      riddleRun = {
+        layerNum: layerNum,
+        layerData: getRiddleLayer(layerNum),
+        puzzleIdx: 0,
+        score: 0,
+        streak: 0,
+        lucidity: 100,
+        hintsLeft: isKids ? 3 : 2,
+        hintShown: false,
+        answered: false,
+        pickedIdx: -1,
+        wasCorrect: false,
+        layerChoicePending: false,
+        gameOver: false,
+        feedback: ''
+      };
+    }
+
+    function renderRiddleverseGame() {
+      if (!riddleRun) startRiddleverseRun();
+      const run = riddleRun;
+      const layer = run.layerData;
+      const puz = layer.puzzles[run.puzzleIdx] || layer.puzzles[0];
+      const g = state.games.riddleverse;
+      const isKids = state.ageMode === 'kids';
+      const lucidityState = run.lucidity >= 70 ? 'LUCID' : run.lucidity >= 35 ? 'DRIFTING' : 'FADING';
+
+      let bodyHtml = '';
+      if (run.gameOver) {
+        bodyHtml = '<div class="card" style="text-align:center;padding:28px 20px;">' +
+          '<span class="kicker" style="color:var(--red);">Lucidity Hit 0% · Dream Loop Triggered</span>' +
+          '<h2 style="margin:6px 0;">Dr. Somnus Pulled You Back Into Sleep!</h2>' +
+          '<p class="muted" style="max-width:56ch;margin:0 auto 14px;">You reached <strong>Layer ' + run.layerNum + ' (' + esc(layer.title) + ')</strong> with <strong class="mono">' + run.score + ' pts</strong>. Shake off the fog and dive back in!</p>' +
+          '<div class="btn-row" style="justify-content:center;">' +
+            '<button type="button" class="btn btn-primary" data-action="rv-restart" data-layer="' + run.layerNum + '">Retry Layer ' + run.layerNum + '</button>' +
+            '<button type="button" class="btn" data-action="rv-restart" data-layer="1">Restart from Layer 1</button>' +
+            '<button type="button" class="btn" data-action="arcade-go" data-game="hub">← Arcade Hub</button>' +
+          '</div>' +
+        '</div>';
+      } else if (run.layerChoicePending) {
+        bodyHtml = '<div class="card" style="padding:24px;">' +
+          '<span class="kicker" style="color:var(--green);">Dream Layer ' + run.layerNum + ' Cleared · Choose Your Path</span>' +
+          '<h2 style="margin:4px 0 8px;">Two Surreal Portals Open Before You…</h2>' +
+          '<p class="muted" style="margin:0 0 16px;">Pick your story path to claim a collectible Dream Artifact and ascend to <strong>' + (run.layerNum === 5 ? 'Endless Lucid Layers' : 'Layer ' + (run.layerNum + 1)) + '</strong>!</p>' +
+          '<div class="grid-2" style="gap:12px;">' +
+            layer.choices.map(function (ch, cIdx) {
+              return '<button type="button" class="card-flat" style="text-align:left;padding:16px;cursor:pointer;border:1px solid var(--teal-border);background:var(--surface);" data-action="rv-choose-path" data-idx="' + cIdx + '">' +
+                '<div class="mono subtle" style="font-size:0.74rem;">Portal ' + (cIdx + 1) + ' · Artifact Reward</div>' +
+                '<div style="font-weight:700;font-size:1rem;margin:4px 0;">' + esc(ch.label) + '</div>' +
+                '<div class="muted" style="font-size:0.84rem;">Unlock <strong>' + esc(ch.artifact) + '</strong> (' + esc(ch.bonusText) + ')</div>' +
+              '</button>';
+            }).join('') +
+          '</div>' +
+        '</div>';
+      } else {
+        bodyHtml = '<div class="card" style="margin-bottom:16px;">' +
+          '<div style="display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;">' +
+            SVG.portrait('mira', 58) +
+            '<div style="flex:1;min-width:240px;">' +
+              '<div class="mono subtle" style="font-size:0.76rem;">' + esc(layer.theme) + ' · Teaser ' + (run.puzzleIdx + 1) + ' of ' + layer.puzzles.length + '</div>' +
+              '<h2 style="margin:2px 0 6px;">' + esc(layer.title) + '</h2>' +
+              '<p class="muted" style="margin:0;line-height:1.55;font-size:0.92rem;">' + esc(layer.story) + '</p>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="card">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">' +
+            '<span class="kicker">' + esc(puz.type) + ' · Teaser ' + (run.puzzleIdx + 1) + ' / ' + layer.puzzles.length + '</span>' +
+            (!run.answered
+              ? '<button type="button" class="btn btn-sm" data-action="rv-hint"' + (run.hintsLeft <= 0 || run.hintShown ? ' disabled' : '') + '>Lucid Clue (' + run.hintsLeft + ' left)</button>'
+              : '') +
+          '</div>' +
+          '<p style="font-size:1.06rem;font-weight:600;line-height:1.55;margin:0 0 14px;">' + esc(puz.prompt) + '</p>' +
+          ((run.hintShown || isKids) && puz.hint
+            ? '<div class="card-flat" style="padding:10px 14px;margin-bottom:14px;background:var(--teal-soft);border-color:var(--teal-border);font-size:0.86rem;">' +
+                '<strong>' + (run.hintShown ? 'Lucid Clue' : 'Kids Mode Clue') + ':</strong> ' + esc(puz.hint) +
+              '</div>'
+            : '') +
+          '<div class="grid-2" style="gap:10px;">' +
+            puz.options.map(function (opt, idx) {
+              const isPicked = run.pickedIdx === idx;
+              const isRight = idx === puz.answer;
+              let extraStyle = 'text-align:left;padding:12px 14px;min-height:48px;white-space:normal;line-height:1.4;justify-content:flex-start;';
+              if (run.answered) {
+                if (isRight) extraStyle += 'border-color:var(--green);background:var(--green-soft);font-weight:700;';
+                else if (isPicked && !isRight) extraStyle += 'border-color:var(--red);background:var(--red-soft);';
+                else extraStyle += 'opacity:0.55;';
+              }
+              return '<button type="button" class="btn" style="' + extraStyle + '" data-action="rv-pick" data-idx="' + idx + '"' + (run.answered ? ' disabled' : '') + '>' +
+                '<span class="mono" style="margin-right:8px;opacity:0.75;">' + String.fromCharCode(65 + idx) + '.</span>' +
+                '<span>' + esc(opt) + '</span>' +
+              '</button>';
+            }).join('') +
+          '</div>' +
+          (run.answered
+            ? '<div class="card-flat" style="margin-top:14px;padding:12px 14px;border-color:' + (run.wasCorrect ? 'var(--green-border)' : 'var(--red-border)') + ';background:' + (run.wasCorrect ? 'var(--green-soft)' : 'var(--red-soft)') + ';">' +
+                '<div style="font-weight:700;margin-bottom:4px;">' + esc(run.feedback) + '</div>' +
+                '<div style="font-size:0.88rem;line-height:1.5;">' + esc(puz.why) + '</div>' +
+              '</div>' +
+              '<div class="btn-row" style="margin-top:14px;">' +
+                '<button type="button" class="btn btn-primary btn-sm" data-action="rv-next">' + (run.puzzleIdx < layer.puzzles.length - 1 ? 'Next Dream Teaser →' : 'Open Dream Portals →') + '</button>' +
+                '<button type="button" class="btn btn-sm" data-action="arcade-go" data-game="hub">← Arcade Hub</button>' +
+              '</div>'
+            : '<div class="btn-row" style="margin-top:14px;">' +
+                '<button type="button" class="btn btn-sm" data-action="arcade-go" data-game="hub">← Arcade Hub</button>' +
+              '</div>') +
+        '</div>';
+      }
+
+      return '<div>' +
+        '<div class="kpi-grid" style="margin-bottom:16px;">' +
+          '<div class="kpi-card"><div class="mono subtle" style="font-size:0.72rem;">LUCIDITY METER</div><div class="mono" style="font-size:1.35rem;font-weight:800;">' + run.lucidity + '% · ' + lucidityState + '</div><div class="subtle" style="font-size:0.76rem;">Wrong guess costs −25%</div></div>' +
+          '<div class="kpi-card"><div class="mono subtle" style="font-size:0.72rem;">DREAM SCORE</div><div class="mono" style="font-size:1.35rem;font-weight:800;">' + run.score + '</div><div class="subtle" style="font-size:0.76rem;">Streak: ' + run.streak + ' · Best: ' + g.bestScore + '</div></div>' +
+          '<div class="kpi-card"><div class="mono subtle" style="font-size:0.72rem;">DREAM LAYER</div><div class="mono" style="font-size:1.35rem;font-weight:800;">Layer ' + run.layerNum + (run.layerNum > 5 ? ' ∞' : ' / 5') + '</div><div class="subtle" style="font-size:0.76rem;">Best layer: #' + g.bestLayer + '</div></div>' +
+          '<div class="kpi-card"><div class="mono subtle" style="font-size:0.72rem;">DREAM ARTIFACTS</div><div class="mono" style="font-size:1.35rem;font-weight:800;">' + (g.artifacts || []).length + '</div><div class="subtle" style="font-size:0.76rem;">' + g.riddlesSolved + ' teasers solved</div></div>' +
+        '</div>' +
+        bodyHtml +
+      '</div>';
+    }
+
+    /* --- Arcade Hub View (All 12 Endless Story-Driven Games) --- */
     function renderArcadeView() {
       let inner = '';
-      if (arcadeUI.activeGame === 'chronicles') inner = renderChroniclesGame();
+      if (arcadeUI.activeGame === 'chronoheist') inner = renderChronoHeistGame();
+      else if (arcadeUI.activeGame === 'riddleverse') inner = renderRiddleverseGame();
+      else if (arcadeUI.activeGame === 'chronicles') inner = renderChroniclesGame();
       else if (arcadeUI.activeGame === 'tower') inner = renderTowerGame();
       else if (arcadeUI.activeGame === 'atlas') inner = renderAtlasGame();
       else if (arcadeUI.activeGame === 'newsroom') inner = renderNewsroomGame();
@@ -11584,9 +12445,13 @@
         const fotd = getFactOfTheDay();
         const isFotdPinned = state.pinned.some(function (p) { return p.claim === fotd.fact; });
         const g = state.games;
+        const ch = g.chronoheist || { chapter: 1, bestChapter: 1, bestScore: 0, vaultsCracked: 0, vocabLearned: 0, bestIqGain: 0 };
+        const rv = g.riddleverse || { layer: 1, bestLayer: 1, bestScore: 0, riddlesSolved: 0, artifacts: [] };
         const gamesList = [
-          { id: 'interceptor', cat: 'story', char: 'aria', title: '★ NEW · Signal Interceptor', genre: 'Viral Rumor Outbreak Strategy', desc: 'Defend a live 6-node network map from spreading disinformation! Quarantine viral hoaxes, amplify verified facts, deploy forensic scans, and rack up wave combos.', stat: 'Best Wave #' + g.interceptor.bestWave + ' · ' + g.interceptor.intercepted + ' intercepted' },
-          { id: 'blitz', cat: 'iq', char: 'kora', title: '★ NEW · Lie Detector Blitz', genre: '2 Truths & 1 Subtle Lie Speed Showdown', desc: 'Three plausible statements—two are verified facts, ONE is a sneaky lie! Protect 3 hearts, trigger 2x Combo Fever, and use your 50/50 Cross-Check lifeline.', stat: 'Best Score ' + g.blitz.bestScore + ' · ' + g.blitz.liesCaught + ' lies caught' },
+          { id: 'chronoheist', cat: 'iq', char: 'kora', title: 'NEW · Chrono-Heist: The Mind Thief', genre: '6-Chapter Time-Loop Story · IQ + Vocab + Brain Teasers', desc: 'Rogue AI Professor Paradox trapped 2099 in a 7-minute time loop! Crack 3-stage chrono-vaults (IQ logic patterns, elite SAT/GRE vocabulary saved to your Word Book, and lateral brain teasers) plus Endless Paradox Vaults.', stat: 'Best Ch. #' + ch.bestChapter + ' · ' + ch.vaultsCracked + ' locks · +' + ch.bestIqGain + ' IQ' },
+          { id: 'riddleverse', cat: 'story', char: 'mira', title: 'NEW · Riddleverse: Escape the Dream Lab', genre: '5-Layer Inception Story · Brain Teasers & Wordplay', desc: 'Wake up inside 5 surreal dream worlds engineered by Dr. Somnus! Beat mind-bending riddles, wordplay paradoxes, and lateral logic traps, choose portal story paths to unlock Dream Artifacts, and reach Endless Lucid Layers.', stat: 'Best Layer #' + rv.bestLayer + ' · ' + rv.riddlesSolved + ' teasers · ' + (rv.artifacts || []).length + ' artifacts' },
+          { id: 'interceptor', cat: 'story', char: 'aria', title: 'Signal Interceptor', genre: 'Viral Rumor Outbreak Strategy', desc: 'Defend a live 6-node network map from spreading disinformation! Quarantine viral hoaxes, amplify verified facts, deploy forensic scans, and rack up wave combos.', stat: 'Best Wave #' + g.interceptor.bestWave + ' · ' + g.interceptor.intercepted + ' intercepted' },
+          { id: 'blitz', cat: 'iq', char: 'kora', title: 'Lie Detector Blitz', genre: '2 Truths & 1 Subtle Lie Speed Showdown', desc: 'Three plausible statements—two are verified facts, ONE is a sneaky lie! Protect 3 hearts, trigger 2x Combo Fever, and use your 50/50 Cross-Check lifeline.', stat: 'Best Score ' + g.blitz.bestScore + ' · ' + g.blitz.liesCaught + ' lies caught' },
           { id: 'chronicles', cat: 'story', char: 'mira', title: 'Chronicles of the Fabricator', genre: 'Detective Mystery · 3 Acts + Endless', desc: 'Judge forged witness testimonies across 9 authored cases, recruit allies with lenses, survive Rumour Tides, and unlock the Endless Casebook with Syndicate Bosses.', stat: 'Solved: ' + g.chronicles.casesSolved + ' · Trust: ' + g.chronicles.cityTrust + '%' },
           { id: 'tower', cat: 'vocab', char: 'owl', title: 'Lexicon Tower', genre: 'Endless Word RPG', desc: 'Duel Word-Wraiths across themed zones using definitions, synonyms, blanks, and unscrambles. Charge your Hint Owl and collect relics every 5 floors.', stat: 'Floor ' + g.tower.floor + ' · Best F' + g.tower.bestFloor },
           { id: 'atlas', cat: 'story', char: 'keeper', title: 'Atlas Run', genre: '20-City Global Road Trip', desc: 'Cycle across 20 world cities, greet local Keepers in their language, pass Fact-or-Myth refueling stops, and collect SVG postcards across harder seasons.', stat: 'Season ' + g.atlas.season + ' · ' + g.atlas.postcards.length + '/20 postcards' },
@@ -11616,7 +12481,7 @@
           '<div class="card">' +
             '<span class="kicker">Achievements &amp; Badges</span>' +
             '<h3>' + state.achievements.length + ' / ' + ACHIEVEMENTS.length + ' Unlocked</h3>' +
-            '<p class="muted" style="font-size:0.88rem;margin:6px 0;">Earn badges across Verify, Audit, Quiz Studio, and all 8 endless games.</p>' +
+            '<p class="muted" style="font-size:0.88rem;margin:6px 0;">Earn badges across Verify, Audit, Quiz Studio, and all 12 endless games.</p>' +
             '<button type="button" class="btn btn-sm" data-action="open-profile">Inspect Badges</button>' +
           '</div>' +
         '</div>' +
@@ -11661,7 +12526,7 @@
         '<div class="arcade-filter-bar">' +
           '<h2>Endless Story-Driven Brain, Logic &amp; Vocabulary Games (' + visibleGames.length + ')</h2>' +
           '<div class="seg-group" role="tablist" aria-label="Filter arcade games">' +
-            '<button type="button" class="seg-btn' + (arcadeUI.filter === 'all' ? ' active' : '') + '" data-action="arcade-filter" data-filter="all">All (10)</button>' +
+            '<button type="button" class="seg-btn' + (arcadeUI.filter === 'all' ? ' active' : '') + '" data-action="arcade-filter" data-filter="all">All (12)</button>' +
             '<button type="button" class="seg-btn' + (arcadeUI.filter === 'iq' ? ' active' : '') + '" data-action="arcade-filter" data-filter="iq">IQ &amp; Logic</button>' +
             '<button type="button" class="seg-btn' + (arcadeUI.filter === 'vocab' ? ' active' : '') + '" data-action="arcade-filter" data-filter="vocab">Vocab &amp; Roots</button>' +
             '<button type="button" class="seg-btn' + (arcadeUI.filter === 'story' ? ' active' : '') + '" data-action="arcade-filter" data-filter="story">Truth &amp; Story</button>' +
@@ -11686,8 +12551,10 @@
           }).join('') +
         '</div>' +
         '<div class="card">' +
-          '<h3 style="margin-bottom:10px;">Personal Bests Leaderboard (All 10 Games)</h3>' +
+          '<h3 style="margin-bottom:10px;">Personal Bests Leaderboard (All 12 Games)</h3>' +
           '<div class="table-wrap"><table><thead><tr><th>Game</th><th>Best Record</th><th>Current Progress</th><th>Age Mode</th></tr></thead><tbody>' +
+            '<tr><td><strong>Chrono-Heist: The Mind Thief</strong></td><td class="mono">Ch. #' + ch.bestChapter + ' · Score ' + ch.bestScore + '</td><td class="mono">' + ch.vaultsCracked + ' locks · ' + ch.vocabLearned + ' vocab words</td><td>' + esc(getAgeConfig().label) + '</td></tr>' +
+            '<tr><td><strong>Riddleverse: Escape the Dream Lab</strong></td><td class="mono">Layer #' + rv.bestLayer + ' · Score ' + rv.bestScore + '</td><td class="mono">' + rv.riddlesSolved + ' teasers · ' + (rv.artifacts || []).length + ' artifacts</td><td>' + esc(getAgeConfig().label) + '</td></tr>' +
             '<tr><td><strong>Signal Interceptor</strong></td><td class="mono">Wave #' + g.interceptor.bestWave + ' · Combo x' + (g.interceptor.bestCombo + 1) + '</td><td class="mono">' + g.interceptor.intercepted + ' signals intercepted</td><td>' + esc(getAgeConfig().label) + '</td></tr>' +
             '<tr><td><strong>Lie Detector Blitz</strong></td><td class="mono">Score ' + g.blitz.bestScore + ' · Streak ' + g.blitz.bestStreak + '</td><td class="mono">' + g.blitz.liesCaught + ' subtle lies caught</td><td>' + esc(getAgeConfig().label) + '</td></tr>' +
             '<tr><td><strong>Chronicles of the Fabricator</strong></td><td class="mono">' + g.chronicles.casesSolved + ' cases solved</td><td class="mono">Trust ' + g.chronicles.cityTrust + '% · ' + g.chronicles.allies.length + ' allies</td><td>' + esc(getAgeConfig().label) + '</td></tr>' +
@@ -11707,7 +12574,7 @@
           '<div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:14px;">' +
             '<div><span class="kicker">Veritas Brain, Logic &amp; Vocabulary Arcade</span>' +
             '<h1>Play, brainstorm, and boost IQ &amp; vocabulary for every age.</h1>' +
-            '<p class="muted" style="max-width:62ch;margin-top:6px;">Switch age modes anytime to tailor vocabulary difficulty, logic puzzles, timers, and helper charges across all eight endless story-driven games.</p></div>' +
+            '<p class="muted" style="max-width:62ch;margin-top:6px;">Switch age modes anytime to tailor vocabulary difficulty, logic puzzles, hints, and story challenges across all 12 endless story-driven games.</p></div>' +
             '<div class="seg-group" role="group" aria-label="Select age mode">' +
               '<button type="button" class="seg-btn' + (state.ageMode === 'kids' ? ' active' : '') + '" data-action="set-age" data-age="kids">Kids (6–11)</button>' +
               '<button type="button" class="seg-btn' + (state.ageMode === 'teens' ? ' active' : '') + '" data-action="set-age" data-age="teens">Teens (12–17)</button>' +
@@ -11724,6 +12591,7 @@
        ========================================================================= */
     let reportUI = {
       verdictFilter: 'All',
+      searchQuery: '',
       editMode: false,
       selectedChartIdx: -1,
       aiBusy: false
@@ -11740,6 +12608,12 @@
     function computeReportStats() {
       const h = Array.isArray(state.history) ? state.history.filter(function (r) { return r && typeof r === 'object'; }) : [];
       const pinned = Array.isArray(state.pinned) ? state.pinned : [];
+      const audits = Array.isArray(state.audits) ? state.audits : [];
+      const customQuizzes = Array.isArray(state.customQuizzes) ? state.customQuizzes : [];
+      const studioFlashcards = Array.isArray(state.studioFlashcards) ? state.studioFlashcards : [];
+      const leitner = Array.isArray(state.leitner) ? state.leitner : [];
+      const vocabCount = state.wordBook && typeof state.wordBook === 'object' ? Object.keys(state.wordBook).length : 0;
+
       const counts = { Supported: 0, Contradicted: 0, 'Partially supported': 0, Unverified: 0 };
       let confSum = 0;
       let liveCount = 0;
@@ -11754,7 +12628,123 @@
       const avgConf = h.length ? Math.round(confSum / h.length) : 0;
       const supportRate = h.length ? Math.round((counts.Supported / h.length) * 100) : 0;
       const contradictRate = h.length ? Math.round((counts.Contradicted / h.length) * 100) : 0;
-      return { h, pinned, counts, avgConf, supportRate, contradictRate, liveCount, offlineCount };
+      const partialRate = h.length ? Math.round((counts['Partially supported'] / h.length) * 100) : 0;
+      const unverifiedRate = h.length ? Math.max(0, 100 - supportRate - contradictRate - partialRate) : 0;
+
+      // Transparent Truth Readiness Score (0-100) & Grade
+      let truthScore = 0;
+      let truthGrade = '—';
+      let truthSummaryLabel = 'Ready to Start';
+      if (h.length > 0) {
+        const weightedAcc = ((counts.Supported * 1) + (counts['Partially supported'] * 0.55) + (counts.Unverified * 0.35)) / h.length;
+        truthScore = Math.max(0, Math.min(100, Math.round((weightedAcc * 70) + (avgConf * 0.30))));
+        if (truthScore >= 90 && counts.Contradicted === 0) {
+          truthGrade = 'A+';
+          truthSummaryLabel = 'Highly Reliable';
+        } else if (truthScore >= 80) {
+          truthGrade = 'A';
+          truthSummaryLabel = 'Strong Accuracy';
+        } else if (truthScore >= 68) {
+          truthGrade = 'B';
+          truthSummaryLabel = 'Mostly Reliable';
+        } else if (truthScore >= 52) {
+          truthGrade = 'C';
+          truthSummaryLabel = 'Mixed — Review Carefully';
+        } else {
+          truthGrade = 'D';
+          truthSummaryLabel = 'High Risk — Fix Errors First';
+        }
+      }
+
+      const avgAuditTrust = audits.length
+        ? Math.round(audits.reduce(function (acc, a) { return acc + (Number(a && a.trustScore) || 0); }, 0) / audits.length)
+        : 0;
+      const customQuizQuestions = customQuizzes.reduce(function (acc, q) {
+        return acc + (Array.isArray(q && q.questions) ? q.questions.length : 0);
+      }, 0);
+
+      const g = state.games || {};
+      const ch = g.chronoheist || {};
+      const rv = g.riddleverse || {};
+      const vault = g.vault || {};
+      const totalPuzzlesSolved =
+        (Number(ch.vaultsCracked) || 0) +
+        (Number(rv.riddlesSolved) || 0) +
+        (Number(vault.solved) || 0) +
+        (Number(g.blitz && g.blitz.liesCaught) || 0) +
+        (Number(g.interceptor && g.interceptor.intercepted) || 0) +
+        (Number(g.chronicles && g.chronicles.casesSolved) || 0) +
+        (Number(g.court && g.court.sustained) || 0) +
+        (Number(g.forge && g.forge.forged) || 0) +
+        (Number(g.newsroom && g.newsroom.caught) || 0) +
+        (Number(g.tower && g.tower.defeated) || 0);
+      const peakIq = Math.max(100, Number(vault.bestIq) || 100) + (Number(ch.bestIqGain) || 0);
+
+      const topVerified = h.filter(function (r) { return r.verdict === 'Supported'; });
+      const topFlagged = h.filter(function (r) { return r.verdict === 'Contradicted'; });
+      const needsReview = h.filter(function (r) { return r.verdict === 'Partially supported' || r.verdict === 'Unverified'; });
+
+      // Auto-generated plain-English takeaways so the report is crystal clear immediately
+      const autoTakeaways = [];
+      if (h.length === 0) {
+        autoTakeaways.push('No claims have been verified yet. Click "Run 4-Claim Demo Batch" above to see how a finished report looks, or check your own claim in Verify.');
+        autoTakeaways.push('Your report automatically combines verified claims, AI Hallucination Audits, uploaded Quizzes, Word Book vocabulary, and Arcade IQ progress in one place.');
+        autoTakeaways.push('When you are ready to submit or share, export in one click as Markdown (.md), JSON, Plain Summary, or Print/PDF.');
+      } else {
+        autoTakeaways.push(
+          'Overall reliability is ' + truthSummaryLabel + ' (Grade ' + truthGrade + ', ' + truthScore + '/100): ' +
+          counts.Supported + ' of ' + h.length + ' claim' + (h.length === 1 ? '' : 's') + ' verified true (' + supportRate + '%), ' +
+          'with an average evidence confidence of ' + avgConf + '%.'
+        );
+        if (topFlagged.length > 0) {
+          autoTakeaways.push(
+            'Biggest error caught: “' + String(topFlagged[0].claim || '').slice(0, 110) + (String(topFlagged[0].claim || '').length > 110 ? '…' : '') + '” — ' +
+            (topFlagged[0].reason || 'contradicted by trusted sources.')
+          );
+        } else if (topVerified.length > 0) {
+          autoTakeaways.push(
+            'Strongest verified fact: “' + String(topVerified[0].claim || '').slice(0, 110) + (String(topVerified[0].claim || '').length > 110 ? '…' : '') + '” (' + Math.round(Number(topVerified[0].confidence) || 0) + '% confidence).'
+          );
+        }
+        if (topFlagged.length > 0 || needsReview.length > 0) {
+          autoTakeaways.push(
+            'Recommended next step: Review the ' + (topFlagged.length + needsReview.length) + ' flagged or uncertain item' + ((topFlagged.length + needsReview.length) === 1 ? '' : 's') +
+            ' highlighted below before publishing or citing them.'
+          );
+        } else {
+          autoTakeaways.push('Recommended next step: All checked claims passed verification—you can safely copy the plain summary or download the full report.');
+        }
+      }
+
+      return {
+        h,
+        pinned,
+        audits,
+        counts,
+        avgConf,
+        supportRate,
+        contradictRate,
+        partialRate,
+        unverifiedRate,
+        liveCount,
+        offlineCount,
+        truthScore,
+        truthGrade,
+        truthSummaryLabel,
+        avgAuditTrust,
+        customQuizzesCount: customQuizzes.length,
+        customQuizQuestions,
+        vocabCount,
+        flashcardsCount: studioFlashcards.length + leitner.length,
+        totalPuzzlesSolved,
+        peakIq,
+        chronoBestChapter: Number(ch.bestChapter) || 1,
+        riddleBestLayer: Number(rv.bestLayer) || 1,
+        topVerified,
+        topFlagged,
+        needsReview,
+        autoTakeaways
+      };
     }
 
     function plainVerdictLabel(verdict) {
@@ -11762,6 +12752,34 @@
       if (verdict === 'Contradicted') return 'Flagged False';
       if (verdict === 'Partially supported') return 'Partially True';
       return 'Unverified';
+    }
+
+    function buildReportPlainSummary() {
+      const stats = computeReportStats();
+      const meta = state.reportMeta || {};
+      const lines = [
+        (meta.projectTitle || 'Veritas Fact Verification Report') + ' (' + todayKey() + ')',
+        'Author: ' + (meta.studentName || 'Student') + ' | Course: ' + (meta.course || 'Veritas Truth Lab'),
+        'Truth Readiness Grade: ' + stats.truthGrade + ' (' + stats.truthScore + '/100 — ' + stats.truthSummaryLabel + ')',
+        'Claims Checked: ' + stats.h.length + ' (Verified True: ' + stats.counts.Supported + ', Flagged False: ' + stats.counts.Contradicted + ', Partially True: ' + stats.counts['Partially supported'] + ', Unverified: ' + stats.counts.Unverified + ')',
+        'Average Confidence: ' + stats.avgConf + '%',
+        '',
+        'Key Takeaways:'
+      ];
+      stats.autoTakeaways.forEach(function (t, i) {
+        lines.push((i + 1) + '. ' + t);
+      });
+      if (stats.topFlagged.length) {
+        lines.push('', 'Errors Caught:');
+        stats.topFlagged.slice(0, 5).forEach(function (r) {
+          lines.push('- "' + r.claim + '" -> ' + (r.reason || 'Flagged False'));
+        });
+      }
+      lines.push(
+        '',
+        'Learning & Brain Mastery: ' + stats.audits.length + ' AI Audits | ' + stats.customQuizzesCount + ' Uploaded Quizzes | ' + stats.vocabCount + ' Word Book words | ' + stats.totalPuzzlesSolved + ' Arcade puzzles solved (Peak IQ ' + stats.peakIq + ').'
+      );
+      return lines.join('\n');
     }
 
     function buildReportMarkdown() {
@@ -11776,20 +12794,32 @@
         '',
         '**Author / Student:** ' + mdCell(meta.studentName || 'B.Tech CSE Student') + '  ',
         '**Course / Department:** ' + mdCell(meta.course || 'B.Tech CSE (Cybersecurity)') + '  ',
+        '**Truth Readiness Grade:** ' + stats.truthGrade + ' (' + stats.truthScore + '/100 — ' + stats.truthSummaryLabel + ')  ',
         '**Sources Checked:** ' + stats.liveCount + ' Live Wikipedia · ' + stats.offlineCount + ' Offline Reference Notes  ',
         '**Generated:** ' + new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC',
         '',
         '---',
         '',
-        '## Easy-to-Read Summary',
+        '## What This Report Means (Plain-English Summary)',
+        ''
+      ];
+
+      stats.autoTakeaways.forEach(function (t) {
+        lines.push('- ' + mdCell(t));
+      });
+
+      lines.push(
         '',
-        '- **Claims Checked:** ' + h.length + ' (' + stats.supportRate + '% Verified True · ' + stats.contradictRate + '% Flagged False)',
+        '## Key Verification Numbers',
+        '',
+        '- **Claims Checked:** ' + h.length + ' (' + stats.supportRate + '% Verified True · ' + stats.contradictRate + '% Flagged False · ' + stats.partialRate + '% Partially True)',
         '- **Breakdown:** Verified True: ' + counts.Supported + ' | Flagged False: ' + counts.Contradicted + ' | Partially True: ' + counts['Partially supported'] + ' | Unverified: ' + counts.Unverified,
-        '- **Average Confidence:** ' + stats.avgConf + '%',
+        '- **Average Evidence Confidence:** ' + stats.avgConf + '%',
         '- **Saved in Fact Vault:** ' + pinned.length + ' item(s)',
+        '- **Unified Learning Progress:** ' + stats.audits.length + ' AI Audits (avg trust ' + stats.avgAuditTrust + '/100) · ' + stats.customQuizzesCount + ' Uploaded Quizzes · ' + stats.vocabCount + ' Vocabulary Words · ' + stats.totalPuzzlesSolved + ' Arcade IQ/Brain Puzzles Solved (Peak IQ ' + stats.peakIq + ')',
         '',
         '## 1. Checked Claims Summary (' + h.length + ')'
-      ];
+      );
 
       if (h.length) {
         lines.push('', '| # | Claim | Result | Score | Plain-English Explanation | Source |', '| ---: | --- | --- | ---: | --- | --- |');
@@ -11844,6 +12874,53 @@
       }
     }
 
+    function downloadReportJson() {
+      const stats = computeReportStats();
+      const payload = {
+        generatedAt: new Date().toISOString(),
+        meta: state.reportMeta || {},
+        truthGrade: stats.truthGrade,
+        truthScore: stats.truthScore,
+        truthSummaryLabel: stats.truthSummaryLabel,
+        counts: stats.counts,
+        avgConfidence: stats.avgConf,
+        takeaways: stats.autoTakeaways,
+        mastery: {
+          auditsCount: stats.audits.length,
+          avgAuditTrust: stats.avgAuditTrust,
+          customQuizzesCount: stats.customQuizzesCount,
+          vocabCount: stats.vocabCount,
+          flashcardsCount: stats.flashcardsCount,
+          totalPuzzlesSolved: stats.totalPuzzlesSolved,
+          peakIq: stats.peakIq
+        },
+        claims: stats.h
+      };
+      const jsonStr = JSON.stringify(payload, null, 2);
+      try {
+        if (typeof Blob === 'undefined' || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
+          throw new Error('Blob download unsupported');
+        }
+        const blob = new Blob([jsonStr], { type: 'application/json;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.style.display = 'none';
+        a.rel = 'noopener';
+        a.href = url;
+        a.download = 'veritas-verification-report-' + todayKey() + '.json';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () {
+          try { URL.revokeObjectURL(url); } catch (_e) {}
+        }, 1000);
+        SFX.good();
+        toast('Report exported as JSON (.json).', 'good');
+      } catch (_err) {
+        copyText(jsonStr, 'Verification Report (JSON)');
+      }
+    }
+
     function renderReportView() {
       const stats = computeReportStats();
       const h = stats.h;
@@ -11852,9 +12929,15 @@
       const avgConf = stats.avgConf;
       const meta = state.reportMeta || { studentName: 'B.Tech CSE Student', course: 'B.Tech CSE (Cybersecurity)', projectTitle: 'AI Fact Verification Assistant' };
 
-      const filteredHistory = reportUI.verdictFilter === 'All'
-        ? h
-        : h.filter(function (r) { return r && (r.verdict || 'Unverified') === reportUI.verdictFilter; });
+      const qLower = String(reportUI.searchQuery || '').trim().toLowerCase();
+      const filteredHistory = h.filter(function (r) {
+        if (!r) return false;
+        const vMatch = reportUI.verdictFilter === 'All' || (r.verdict || 'Unverified') === reportUI.verdictFilter;
+        if (!vMatch) return false;
+        if (!qLower) return true;
+        const hay = [r.claim, r.reason, r.evidence, r.evidenceTitle, plainVerdictLabel(r.verdict || 'Unverified')].join(' ').toLowerCase();
+        return hay.indexOf(qLower) !== -1;
+      });
 
       const filterTabs = [
         { value: 'All', label: 'All (' + h.length + ')' },
@@ -11868,80 +12951,66 @@
         ? filteredHistory.map(function (r) {
             const conf = Math.max(0, Math.min(100, Math.round(Number(r.confidence) || 0)));
             const verdict = r.verdict || 'Unverified';
+            const barColor = verdict === 'Supported' ? 'var(--green)' : verdict === 'Contradicted' ? 'var(--red)' : verdict === 'Partially supported' ? 'var(--amber)' : 'var(--ink-subtle)';
             const modeLabel = String(r.mode || '').toLowerCase() === 'live' ? 'Live Wikipedia' : 'Offline Notes';
             const rationale = r.reason || r.evidence || 'No extra explanation available.';
             return '<tr>' +
-              '<td style="min-width:210px;">' + esc(r.claim || '') + '</td>' +
+              '<td style="min-width:210px;font-weight:500;">' + esc(r.claim || '') + '</td>' +
               '<td style="white-space:nowrap;"><strong class="verdict-label ' + verdictClass(verdict) + '">' + esc(plainVerdictLabel(verdict)) + '</strong></td>' +
-              '<td class="mono">' + conf + '%</td>' +
-              '<td style="min-width:240px;font-size:0.86rem;">' + esc(rationale) + '</td>' +
+              '<td style="min-width:105px;">' +
+                '<div class="mono" style="font-size:0.84rem;font-weight:700;">' + conf + '%</div>' +
+                '<div style="height:5px;border-radius:999px;background:var(--border-soft);overflow:hidden;margin-top:4px;"><div style="height:100%;width:' + conf + '%;background:' + barColor + ';"></div></div>' +
+              '</td>' +
+              '<td style="min-width:240px;font-size:0.86rem;line-height:1.45;">' + esc(rationale) + '</td>' +
               '<td>' + (r.evidenceUrl ? '<a href="' + esc(r.evidenceUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(r.evidenceTitle || 'Source') + ' ↗</a>' : '<span class="subtle">' + esc(r.evidenceTitle || 'No match') + '</span>') + '<div class="subtle" style="font-size:0.74rem;margin-top:2px;">' + esc(modeLabel) + '</div></td>' +
             '</tr>';
           }).join('')
-        : '<tr><td colspan="5" class="muted">No claims match this filter yet. Check claims in the Verify tab or click “Run 4-Claim Demo Batch” above.</td></tr>';
+        : '<tr><td colspan="5" class="muted">No claims match your current filter or search. Try clearing the search box, or click “Run 4-Claim Demo Batch” above.</td></tr>';
 
       let bannerTone = '';
       let bannerBadge = 'READY TO SUMMARIZE';
       let bannerHeadline = 'No claims checked yet';
-      let bannerDetail = 'Check claims in the Verify tab or click “Run 4-Claim Demo Batch” to see a clear pass/fail breakdown.';
+      let bannerDetail = 'Check claims in the Verify tab or click “Run 4-Claim Demo Batch” to generate your complete pass/fail report.';
       if (h.length > 0) {
         if (counts.Contradicted > 0) {
           bannerTone = 'bad';
-          bannerBadge = 'ERRORS FOUND';
+          bannerBadge = 'ERRORS FOUND · GRADE ' + stats.truthGrade;
           bannerHeadline = counts.Contradicted + ' false claim' + (counts.Contradicted === 1 ? '' : 's') + ' caught out of ' + h.length + ' checked';
           bannerDetail = counts.Supported + ' matched trusted sources, ' + counts.Contradicted + ' contradicted the facts, and ' + (counts['Partially supported'] + counts.Unverified) + ' need closer review.';
         } else if (counts['Partially supported'] + counts.Unverified > 0) {
           bannerTone = 'warn';
-          bannerBadge = 'NEEDS REVIEW';
+          bannerBadge = 'NEEDS REVIEW · GRADE ' + stats.truthGrade;
           bannerHeadline = 'No false claims found, but ' + (counts['Partially supported'] + counts.Unverified) + ' need extra checking';
           bannerDetail = counts.Supported + ' verified true out of ' + h.length + ' checked (' + avgConf + '% average confidence).';
         } else {
           bannerTone = 'good';
-          bannerBadge = 'ALL VERIFIED';
+          bannerBadge = 'ALL VERIFIED · GRADE ' + stats.truthGrade;
           bannerHeadline = 'All ' + h.length + ' checked claim' + (h.length === 1 ? '' : 's') + ' matched trusted sources';
           bannerDetail = 'Zero errors or contradictions found (' + avgConf + '% average confidence).';
         }
       }
 
-      const attentionItems = h.filter(function (r) {
-        return r && (r.verdict || 'Unverified') !== 'Supported';
-      });
-      const attentionHtml = h.length === 0
-        ? ''
-        : attentionItems.length > 0
-          ? '<div class="attention-card">' +
-              '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:4px;">' +
-                '<div><span class="kicker" style="color:var(--red);">Claims That Need Attention (' + attentionItems.length + ')</span><h3 style="margin:0;">False or Uncertain Claims Found</h3></div>' +
-                '<span class="subtle" style="font-size:0.82rem;">Review these items first before sharing</span>' +
-              '</div>' +
-              attentionItems.slice(0, 6).map(function (r) {
-                const v = r.verdict || 'Unverified';
-                const c = Math.max(0, Math.min(100, Math.round(Number(r.confidence) || 0)));
-                return '<div class="attention-item">' +
-                  '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">' +
-                    '<strong class="verdict-label ' + verdictClass(v) + '" style="font-size:0.8rem;">' + esc(plainVerdictLabel(v)) + ' · ' + c + '%</strong>' +
-                    (r.evidenceUrl ? '<a href="' + esc(r.evidenceUrl) + '" target="_blank" rel="noopener noreferrer" style="font-size:0.8rem;">' + esc(r.evidenceTitle || 'Source') + ' ↗</a>' : '<span class="subtle" style="font-size:0.8rem;">' + esc(r.evidenceTitle || 'No source match') + '</span>') +
-                  '</div>' +
-                  '<div style="font-weight:600;margin-bottom:3px;">“' + esc(r.claim || '') + '”</div>' +
-                  '<div class="muted" style="font-size:0.84rem;">' + esc(r.reason || r.evidence || 'Needs manual verification.') + '</div>' +
-                '</div>';
-              }).join('') +
-            '</div>'
-          : '<div class="card-flat" style="margin-bottom:20px;padding:12px 16px;border-color:var(--green-border);background:var(--green-soft);">' +
-              '<strong style="color:var(--green);">✓ Everything Verified:</strong> <span class="muted">No false or uncertain claims were found in your ' + h.length + ' checked item(s).</span>' +
-            '</div>';
+      const proportionBarHtml = h.length > 0
+        ? '<div style="margin-top:14px;">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px;font-size:0.78rem;" class="mono subtle">' +
+              '<span>Verdict Breakdown Bar</span>' +
+              '<span>True ' + stats.supportRate + '% · Partial ' + stats.partialRate + '% · False ' + stats.contradictRate + '% · Unverified ' + stats.unverifiedRate + '%</span>' +
+            '</div>' +
+            '<div style="display:flex;height:10px;border-radius:999px;overflow:hidden;background:var(--border-soft);gap:2px;">' +
+              (counts.Supported ? '<div style="width:' + stats.supportRate + '%;background:var(--green);" title="Verified True: ' + counts.Supported + '"></div>' : '') +
+              (counts['Partially supported'] ? '<div style="width:' + stats.partialRate + '%;background:var(--amber);" title="Partially True: ' + counts['Partially supported'] + '"></div>' : '') +
+              (counts.Contradicted ? '<div style="width:' + stats.contradictRate + '%;background:var(--red);" title="Flagged False: ' + counts.Contradicted + '"></div>' : '') +
+              (counts.Unverified ? '<div style="width:' + stats.unverifiedRate + '%;background:var(--ink-subtle);" title="Unverified: ' + counts.Unverified + '"></div>' : '') +
+            '</div>' +
+          '</div>'
+        : '';
 
-      const donutSlices = [
-        { label: 'Verified True', value: counts.Supported, color: 'var(--green)' },
-        { label: 'Flagged False', value: counts.Contradicted, color: 'var(--red)' },
-        { label: 'Partially True', value: counts['Partially supported'], color: 'var(--amber)' },
-        { label: 'Unverified', value: counts.Unverified, color: 'var(--ink-subtle)' }
-      ];
+      const gradeAccent = stats.truthGrade === 'A+' || stats.truthGrade === 'A' ? 'var(--green)' : stats.truthGrade === 'B' ? 'var(--teal)' : stats.truthGrade === 'C' ? 'var(--amber)' : stats.truthGrade === 'D' ? 'var(--red)' : 'var(--ink-subtle)';
 
       const dossierHtml = '<div class="dossier-header">' +
         '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;">' +
           '<div style="flex:1;min-width:240px;">' +
-            '<span class="kicker">Simple Verification Summary · ' + todayKey() + '</span>' +
+            '<span class="kicker">Executive Verification Dossier · ' + todayKey() + '</span>' +
             (reportUI.editMode
               ? '<div class="grid-3" style="gap:10px;margin-top:8px;">' +
                   '<div><label class="field-label" for="rm-title">Report Title</label><input type="text" id="rm-title" data-report-meta="projectTitle" value="' + esc(meta.projectTitle || '') + '" /></div>' +
@@ -11951,7 +13020,14 @@
               : '<h2 style="margin-bottom:4px;">' + esc(meta.projectTitle || 'AI Fact Verification Report') + '</h2>' +
                 '<div class="meta-row"><span><strong>Author:</strong> ' + esc(meta.studentName || 'Student') + '</span><span>·</span><span><strong>Course:</strong> ' + esc(meta.course || 'B.Tech CSE') + '</span><span>·</span><span><strong>Sources:</strong> ' + stats.liveCount + ' Live Wikipedia · ' + stats.offlineCount + ' Offline</span></div>') +
           '</div>' +
-          '<button type="button" class="btn btn-sm no-print" data-action="report-toggle-edit">' + (reportUI.editMode ? '✓ Done Editing' : '✎ Edit Details') + '</button>' +
+          '<div style="display:flex;align-items:center;gap:12px;">' +
+            '<div style="text-align:center;padding:8px 14px;border-radius:12px;border:1px solid var(--border-soft);background:var(--surface);min-width:112px;">' +
+              '<div class="mono subtle" style="font-size:0.68rem;">TRUTH GRADE</div>' +
+              '<div class="mono" style="font-size:1.65rem;font-weight:800;line-height:1.1;color:' + gradeAccent + ';">' + esc(stats.truthGrade) + '</div>' +
+              '<div class="mono subtle" style="font-size:0.72rem;">' + (h.length ? stats.truthScore + '/100' : 'No data') + '</div>' +
+            '</div>' +
+            '<button type="button" class="btn btn-sm no-print" data-action="report-toggle-edit">' + (reportUI.editMode ? '✓ Done Editing' : '✎ Edit Details') + '</button>' +
+          '</div>' +
         '</div>' +
         '<div class="report-verdict-banner ' + bannerTone + '">' +
           '<div>' +
@@ -11960,16 +13036,129 @@
             '<p class="muted" style="margin:3px 0 0;font-size:0.86rem;">' + esc(bannerDetail) + '</p>' +
           '</div>' +
         '</div>' +
+        proportionBarHtml +
+        '<div class="card-flat" style="margin-top:14px;padding:12px 16px;">' +
+          '<span class="kicker">What This Report Means (Plain-English Takeaways)</span>' +
+          '<ul style="margin:6px 0 0 18px;padding:0;display:flex;flex-direction:column;gap:5px;font-size:0.88rem;line-height:1.5;">' +
+            stats.autoTakeaways.map(function (item) {
+              return '<li>' + esc(item) + '</li>';
+            }).join('') +
+          '</ul>' +
+        '</div>' +
         (state.reportAiSummary && state.reportAiSummary.summary
-          ? '<div class="card-flat" style="margin-top:10px;padding:12px 14px;">' +
-              '<span class="kicker">AI Plain-Language Takeaways</span>' +
-              '<p style="margin:4px 0 6px;">' + esc(state.reportAiSummary.summary) + '</p>' +
+          ? '<div class="card-flat" style="margin-top:10px;padding:12px 16px;border-color:var(--teal-border);background:var(--teal-soft);">' +
+              '<span class="kicker">AI Plain-Language Executive Summary' + (state.reportAiSummary.generatedAt ? ' · ' + esc(state.reportAiSummary.generatedAt) : '') + '</span>' +
+              '<p style="margin:4px 0 6px;font-size:0.9rem;line-height:1.55;">' + esc(state.reportAiSummary.summary) + '</p>' +
               ((state.reportAiSummary.recommendations || []).length
-                ? '<ul style="margin:4px 0 0 18px;padding:0;font-size:0.86rem;">' + state.reportAiSummary.recommendations.map(function (rc) { return '<li>' + esc(rc) + '</li>'; }).join('') + '</ul>'
+                ? '<ul style="margin:4px 0 0 18px;padding:0;font-size:0.86rem;line-height:1.5;">' + state.reportAiSummary.recommendations.map(function (rc) { return '<li>' + esc(rc) + '</li>'; }).join('') + '</ul>'
                 : '') +
             '</div>'
           : '') +
       '</div>';
+
+      const unifiedMasteryHtml = '<div class="card" style="margin-bottom:20px;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:8px;margin-bottom:12px;">' +
+          '<div>' +
+            '<span class="kicker">All-In-One Veritas Progress</span>' +
+            '<h2 style="margin:0;">Your Truth, Study &amp; Brain-Power Snapshot</h2>' +
+          '</div>' +
+          '<span class="subtle" style="font-size:0.82rem;">Every tool you use automatically updates this report</span>' +
+        '</div>' +
+        '<div class="kpi-grid" style="margin-bottom:0;">' +
+          '<div class="kpi-card">' +
+            '<div class="mono subtle" style="font-size:0.72rem;">FACT CHECKS &amp; AUDITS</div>' +
+            '<div class="mono" style="font-size:1.45rem;font-weight:800;">' + (h.length + stats.audits.length) + '</div>' +
+            '<div class="subtle" style="font-size:0.78rem;margin:2px 0 8px;">' + h.length + ' claims · ' + stats.audits.length + ' AI audits' + (stats.audits.length ? ' (avg ' + stats.avgAuditTrust + '/100)' : '') + '</div>' +
+            '<a href="#verify" class="mono no-print" style="font-size:0.76rem;">Open Verifier →</a>' +
+          '</div>' +
+          '<div class="kpi-card">' +
+            '<div class="mono subtle" style="font-size:0.72rem;">QUIZZES &amp; UPLOADS</div>' +
+            '<div class="mono" style="font-size:1.45rem;font-weight:800;">' + stats.customQuizzesCount + '</div>' +
+            '<div class="subtle" style="font-size:0.78rem;margin:2px 0 8px;">PDF/image quizzes · ' + stats.customQuizQuestions + ' saved questions</div>' +
+            '<a href="#quiz" class="mono no-print" style="font-size:0.76rem;">Open Quiz Studio →</a>' +
+          '</div>' +
+          '<div class="kpi-card">' +
+            '<div class="mono subtle" style="font-size:0.72rem;">VOCABULARY &amp; MEMORY</div>' +
+            '<div class="mono" style="font-size:1.45rem;font-weight:800;">' + stats.vocabCount + ' words</div>' +
+            '<div class="subtle" style="font-size:0.78rem;margin:2px 0 8px;">Word Book + ' + stats.flashcardsCount + ' flashcards saved</div>' +
+            '<a href="#flashcards" class="mono no-print" style="font-size:0.76rem;">Review Flashcards →</a>' +
+          '</div>' +
+          '<div class="kpi-card">' +
+            '<div class="mono subtle" style="font-size:0.72rem;">ARCADE IQ &amp; TEASERS</div>' +
+            '<div class="mono" style="font-size:1.45rem;font-weight:800;">IQ ' + stats.peakIq + '</div>' +
+            '<div class="subtle" style="font-size:0.78rem;margin:2px 0 8px;">' + stats.totalPuzzlesSolved + ' puzzles solved · Heist Ch.' + stats.chronoBestChapter + ' · Dream L' + stats.riddleBestLayer + '</div>' +
+            '<a href="#arcade" class="mono no-print" style="font-size:0.76rem;">Play Brain Arcade →</a>' +
+          '</div>' +
+        '</div>' +
+      '</div>';
+
+      const keyFindingsHtml = h.length > 0
+        ? '<div class="grid-2" style="margin-bottom:20px;gap:16px;">' +
+            '<div class="card">' +
+              '<span class="kicker" style="color:var(--green);">Verified Facts You Can Trust (' + stats.topVerified.length + ')</span>' +
+              '<h3 style="margin:2px 0 10px;">Confirmed by Trusted Sources</h3>' +
+              (stats.topVerified.length
+                ? '<div style="display:flex;flex-direction:column;gap:10px;">' +
+                    stats.topVerified.slice(0, 3).map(function (r) {
+                      const c = Math.max(0, Math.min(100, Math.round(Number(r.confidence) || 0)));
+                      return '<div class="card-flat" style="padding:10px 12px;border-color:var(--green-border);background:var(--green-soft);">' +
+                        '<div style="font-weight:600;font-size:0.88rem;margin-bottom:3px;">“' + esc(r.claim || '') + '”</div>' +
+                        '<div class="muted" style="font-size:0.82rem;line-height:1.45;">' + esc(r.reason || r.evidence || 'Supported by source evidence.') + '</div>' +
+                        '<div class="mono subtle" style="font-size:0.74rem;margin-top:4px;">Confidence ' + c + '% · ' + esc(r.evidenceTitle || 'Source verified') + '</div>' +
+                      '</div>';
+                    }).join('') +
+                  '</div>'
+                : '<p class="muted" style="margin:0;font-size:0.86rem;">No fully verified claims in this list yet.</p>') +
+            '</div>' +
+            '<div class="card">' +
+              '<span class="kicker" style="color:var(--red);">Myths &amp; Errors Caught (' + stats.topFlagged.length + ')</span>' +
+              '<h3 style="margin:2px 0 10px;">Do Not Share Without Fixing</h3>' +
+              (stats.topFlagged.length
+                ? '<div style="display:flex;flex-direction:column;gap:10px;">' +
+                    stats.topFlagged.slice(0, 3).map(function (r) {
+                      const c = Math.max(0, Math.min(100, Math.round(Number(r.confidence) || 0)));
+                      return '<div class="card-flat" style="padding:10px 12px;border-color:var(--red-border);background:var(--red-soft);">' +
+                        '<div style="font-weight:600;font-size:0.88rem;margin-bottom:3px;">“' + esc(r.claim || '') + '”</div>' +
+                        '<div class="muted" style="font-size:0.82rem;line-height:1.45;">' + esc(r.reason || r.evidence || 'Contradicted by trusted evidence.') + '</div>' +
+                        '<div class="mono subtle" style="font-size:0.74rem;margin-top:4px;">Confidence ' + c + '% · ' + esc(r.evidenceTitle || 'Reference check') + '</div>' +
+                      '</div>';
+                    }).join('') +
+                  '</div>'
+                : '<div class="card-flat" style="padding:12px 14px;border-color:var(--green-border);background:var(--green-soft);"><strong style="color:var(--green);">✓ Zero False Claims Caught</strong><p class="muted" style="margin:4px 0 0;font-size:0.84rem;">None of your checked claims contradicted trusted sources.</p></div>') +
+            '</div>' +
+          '</div>'
+        : '';
+
+      const attentionItems = h.filter(function (r) {
+        return r && (r.verdict || 'Unverified') !== 'Supported';
+      });
+      const attentionHtml = (h.length === 0 || attentionItems.length === 0)
+        ? ''
+        : '<div class="attention-card">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:4px;">' +
+              '<div><span class="kicker" style="color:var(--red);">Action Checklist · Items Needing Attention (' + attentionItems.length + ')</span><h3 style="margin:0;">False or Uncertain Claims to Fix First</h3></div>' +
+              '<span class="subtle" style="font-size:0.82rem;">Double-check these before citing or sharing</span>' +
+            '</div>' +
+            attentionItems.slice(0, 6).map(function (r) {
+              const v = r.verdict || 'Unverified';
+              const c = Math.max(0, Math.min(100, Math.round(Number(r.confidence) || 0)));
+              return '<div class="attention-item">' +
+                '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">' +
+                  '<strong class="verdict-label ' + verdictClass(v) + '" style="font-size:0.8rem;">' + esc(plainVerdictLabel(v)) + ' · ' + c + '%</strong>' +
+                  (r.evidenceUrl ? '<a href="' + esc(r.evidenceUrl) + '" target="_blank" rel="noopener noreferrer" style="font-size:0.8rem;">' + esc(r.evidenceTitle || 'Source') + ' ↗</a>' : '<span class="subtle" style="font-size:0.8rem;">' + esc(r.evidenceTitle || 'No source match') + '</span>') +
+                '</div>' +
+                '<div style="font-weight:600;margin-bottom:3px;">“' + esc(r.claim || '') + '”</div>' +
+                '<div class="muted" style="font-size:0.84rem;">' + esc(r.reason || r.evidence || 'Needs manual verification.') + '</div>' +
+              '</div>';
+            }).join('') +
+          '</div>';
+
+      const donutSlices = [
+        { label: 'Verified True', value: counts.Supported, color: 'var(--green)' },
+        { label: 'Flagged False', value: counts.Contradicted, color: 'var(--red)' },
+        { label: 'Partially True', value: counts['Partially supported'], color: 'var(--amber)' },
+        { label: 'Unverified', value: counts.Unverified, color: 'var(--ink-subtle)' }
+      ];
 
       const recent20 = h.slice(0, 20).reverse();
       let trendCardHtml = '';
@@ -12025,10 +13214,10 @@
           '<div style="flex:1;min-width:180px;">' +
             '<span class="kicker">Results at a Glance</span>' +
             '<div style="display:flex;flex-direction:column;gap:5px;margin-top:6px;font-size:0.86rem;">' +
-              '<div class="meta-row" style="justify-content:space-between;"><span><span class="legend-dot" style="background:var(--green);"></span>Verified True</span><strong class="mono">' + counts.Supported + '</strong></div>' +
-              '<div class="meta-row" style="justify-content:space-between;"><span><span class="legend-dot" style="background:var(--red);"></span>Flagged False</span><strong class="mono">' + counts.Contradicted + '</strong></div>' +
-              '<div class="meta-row" style="justify-content:space-between;"><span><span class="legend-dot" style="background:var(--amber);"></span>Partially True</span><strong class="mono">' + counts['Partially supported'] + '</strong></div>' +
-              '<div class="meta-row" style="justify-content:space-between;"><span><span class="legend-dot" style="background:var(--ink-subtle);"></span>Unverified</span><strong class="mono">' + counts.Unverified + '</strong></div>' +
+              '<div class="meta-row" style="justify-content:space-between;"><span><span class="legend-dot" style="background:var(--green);"></span>Verified True</span><strong class="mono">' + counts.Supported + ' (' + stats.supportRate + '%)</strong></div>' +
+              '<div class="meta-row" style="justify-content:space-between;"><span><span class="legend-dot" style="background:var(--red);"></span>Flagged False</span><strong class="mono">' + counts.Contradicted + ' (' + stats.contradictRate + '%)</strong></div>' +
+              '<div class="meta-row" style="justify-content:space-between;"><span><span class="legend-dot" style="background:var(--amber);"></span>Partially True</span><strong class="mono">' + counts['Partially supported'] + ' (' + stats.partialRate + '%)</strong></div>' +
+              '<div class="meta-row" style="justify-content:space-between;"><span><span class="legend-dot" style="background:var(--ink-subtle);"></span>Unverified</span><strong class="mono">' + counts.Unverified + ' (' + stats.unverifiedRate + '%)</strong></div>' +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -12039,10 +13228,10 @@
       '</div>' + trendCardHtml;
 
       const kpiHtml = '<div class="kpi-grid">' +
-        '<div class="kpi-card"><div class="mono subtle" style="font-size:0.72rem;">CLAIMS CHECKED</div><div style="font-size:1.55rem;font-weight:800;font-family:var(--font-display);">' + h.length + '</div><div class="subtle" style="font-size:0.76rem;">' + stats.liveCount + ' Live · ' + stats.offlineCount + ' Offline</div></div>' +
-        '<div class="kpi-card" style="border-color:var(--green-border);"><div class="mono subtle" style="font-size:0.72rem;">VERIFIED TRUE</div><div style="font-size:1.55rem;font-weight:800;font-family:var(--font-display);">' + counts.Supported + '</div><div class="subtle" style="font-size:0.76rem;">' + stats.supportRate + '% passed</div></div>' +
-        '<div class="kpi-card" style="border-color:var(--red-border);"><div class="mono subtle" style="font-size:0.72rem;">FLAGGED FALSE</div><div style="font-size:1.55rem;font-weight:800;font-family:var(--font-display);">' + counts.Contradicted + '</div><div class="subtle" style="font-size:0.76rem;">' + counts['Partially supported'] + ' partial · ' + counts.Unverified + ' unverified</div></div>' +
-        '<div class="kpi-card" style="border-color:var(--teal-border);"><div class="mono subtle" style="font-size:0.72rem;">AVG CONFIDENCE</div><div style="font-size:1.55rem;font-weight:800;font-family:var(--font-display);">' + avgConf + '%</div><div class="subtle" style="font-size:0.76rem;">' + pinned.length + ' saved in vault</div></div>' +
+        '<div class="kpi-card"><div class="mono subtle" style="font-size:0.72rem;">CLAIMS CHECKED</div><div class="mono" style="font-size:1.55rem;font-weight:800;font-family:var(--font-display);">' + h.length + '</div><div class="subtle" style="font-size:0.76rem;">' + stats.liveCount + ' Live · ' + stats.offlineCount + ' Offline</div></div>' +
+        '<div class="kpi-card" style="border-color:var(--green-border);"><div class="mono subtle" style="font-size:0.72rem;">VERIFIED TRUE</div><div class="mono" style="font-size:1.55rem;font-weight:800;font-family:var(--font-display);">' + counts.Supported + '</div><div class="subtle" style="font-size:0.76rem;">' + stats.supportRate + '% passed</div></div>' +
+        '<div class="kpi-card" style="border-color:var(--red-border);"><div class="mono subtle" style="font-size:0.72rem;">FLAGGED FALSE</div><div class="mono" style="font-size:1.55rem;font-weight:800;font-family:var(--font-display);">' + counts.Contradicted + '</div><div class="subtle" style="font-size:0.76rem;">' + counts['Partially supported'] + ' partial · ' + counts.Unverified + ' unverified</div></div>' +
+        '<div class="kpi-card" style="border-color:var(--teal-border);"><div class="mono subtle" style="font-size:0.72rem;">AVG CONFIDENCE</div><div class="mono" style="font-size:1.55rem;font-weight:800;font-family:var(--font-display);">' + avgConf + '%</div><div class="subtle" style="font-size:0.76rem;">' + pinned.length + ' saved in vault</div></div>' +
       '</div>';
 
       const pinnedReportHtml = pinned.length
@@ -12065,12 +13254,15 @@
       return '<section class="hero-band">' +
         '<div class="container">' +
           '<div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:14px;">' +
-            '<div><span class="kicker">Easy-to-Read Verification Summary</span>' +
-            '<h1>Fact Verification Report</h1>' +
-            '<p class="muted" style="max-width:64ch;margin-top:6px;">Clear summary of every claim you checked, showing what passed, what failed, plain-English reasons, and direct source links.</p></div>' +
+            '<div><span class="kicker">Clear, Share-Ready Verification Dossier</span>' +
+            '<h1>Fact Verification &amp; Mastery Report</h1>' +
+            '<p class="muted" style="max-width:64ch;margin-top:6px;">Understand every checked claim in seconds—see your Truth Grade, plain-English takeaways, side-by-side verified facts vs. errors caught, and your full learning progress.</p></div>' +
             '<div class="btn-row no-print">' +
               '<button type="button" class="btn btn-sm" data-action="report-ai-summarize"' + (reportUI.aiBusy ? ' disabled' : '') + '>' + (reportUI.aiBusy ? 'Summarizing…' : 'AI Plain Summary') + '</button>' +
+              '<button type="button" class="btn btn-sm" data-action="report-copy-summary">Copy Summary</button>' +
               '<button type="button" class="btn btn-sm" data-action="report-demo-batch">Run 4-Claim Demo Batch</button>' +
+              '<button type="button" class="btn btn-sm" data-action="report-download-json">Export JSON</button>' +
+              '<button type="button" class="btn btn-sm" data-action="print-page">Print / PDF</button>' +
               '<button type="button" class="btn btn-primary btn-sm" data-action="report-download-md">Download .md</button>' +
             '</div>' +
           '</div>' +
@@ -12079,20 +13271,25 @@
       '<section class="section"><div class="container">' +
         dossierHtml +
         kpiHtml +
+        unifiedMasteryHtml +
+        keyFindingsHtml +
         attentionHtml +
         chartsHtml +
         pinnedReportHtml +
 
         '<div class="card" style="margin-bottom:20px;">' +
           '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">' +
-            '<h2>1. Checked Claims Summary (' + filteredHistory.length + (reportUI.verdictFilter !== 'All' ? ' of ' + h.length : '') + ')</h2>' +
-            '<div class="seg-group no-print">' +
-              filterTabs.map(function (ft) {
-                return '<button type="button" class="seg-btn' + (reportUI.verdictFilter === ft.value ? ' active' : '') + '" data-action="report-filter" data-filter="' + esc(ft.value) + '">' + esc(ft.label) + '</button>';
-              }).join('') +
+            '<h2>1. Checked Claims Summary (' + filteredHistory.length + ((reportUI.verdictFilter !== 'All' || qLower) ? ' of ' + h.length : '') + ')</h2>' +
+            '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;" class="no-print">' +
+              '<input type="search" id="report-search-input" value="' + esc(reportUI.searchQuery || '') + '" placeholder="Search claims or sources…" aria-label="Search checked claims" style="min-width:210px;padding:7px 11px;font-size:0.84rem;" />' +
+              '<div class="seg-group">' +
+                filterTabs.map(function (ft) {
+                  return '<button type="button" class="seg-btn' + (reportUI.verdictFilter === ft.value ? ' active' : '') + '" data-action="report-filter" data-filter="' + esc(ft.value) + '">' + esc(ft.label) + '</button>';
+                }).join('') +
+              '</div>' +
             '</div>' +
           '</div>' +
-          '<div class="table-wrap"><table><thead><tr><th>Claim</th><th>Result</th><th>Score</th><th>Plain-English Explanation</th><th>Source</th></tr></thead><tbody>' + claimsRows + '</tbody></table></div>' +
+          '<div class="table-wrap"><table><thead><tr><th>Claim</th><th>Result</th><th>Confidence</th><th>Plain-English Explanation</th><th>Source</th></tr></thead><tbody>' + claimsRows + '</tbody></table></div>' +
         '</div>' +
 
         '<div class="card">' +
@@ -12528,6 +13725,8 @@
       { id: 'go-court', label: 'Play Paradox Court (Logical Fallacy Tribunal)', tag: 'Arcade', run: function () { arcadeUI.activeGame = 'court'; startCourtTrial(); navigate('arcade'); } },
       { id: 'go-interceptor', label: 'Play Signal Interceptor (Viral Rumor Outbreak Defense)', tag: 'Arcade', run: function () { arcadeUI.activeGame = 'interceptor'; startInterceptorRun(); navigate('arcade'); } },
       { id: 'go-blitz', label: 'Play Lie Detector Blitz (2 Truths & 1 Subtle Lie)', tag: 'Arcade', run: function () { arcadeUI.activeGame = 'blitz'; startBlitzRun(); navigate('arcade'); } },
+      { id: 'go-chronoheist', label: 'Play Chrono-Heist: The Mind Thief (Story IQ + Vocab + Teasers)', tag: 'Arcade', run: function () { arcadeUI.activeGame = 'chronoheist'; startChronoHeistRun(); navigate('arcade'); } },
+      { id: 'go-riddleverse', label: 'Play Riddleverse: Escape the Dream Lab (Brain Teasers Story)', tag: 'Arcade', run: function () { arcadeUI.activeGame = 'riddleverse'; startRiddleverseRun(); navigate('arcade'); } },
       { id: 'cmd-motion', label: 'Toggle 3D Core Reduced Motion Mode', tag: 'Spatial', run: function () { if (window.__VERITAS_SPATIAL__) window.__VERITAS_SPATIAL__.toggleReducedMotion(); } },
       { id: 'cmd-futuristic', label: 'Toggle Futuristic HUD Glass Blur', tag: 'Setting', run: function () { state.futuristicMode = !(state.futuristicMode !== false); saveState(); applyTheme(); syncHeaderUI(); toast('Futuristic HUD ' + (state.futuristicMode ? 'enabled' : 'disabled') + '.', 'good'); } },
       { id: 'cmd-theme', label: 'Toggle Light / Obsidian Dark theme', tag: 'Setting', run: function () { toggleTheme(); } },
@@ -13601,6 +14800,8 @@
       if (action === 'arcade-go') {
         clearNewsTimer();
         arcadeUI.activeGame = btn.getAttribute('data-game');
+        if (arcadeUI.activeGame === 'chronoheist' && !chronoRun) startChronoHeistRun();
+        if (arcadeUI.activeGame === 'riddleverse' && !riddleRun) startRiddleverseRun();
         if (arcadeUI.activeGame === 'chronicles') startChroniclesCase();
         if (arcadeUI.activeGame === 'tower') startTowerFloor();
         if (arcadeUI.activeGame === 'newsroom') startNewsroomShift();
@@ -14118,6 +15319,210 @@
         return;
       }
 
+      // Game 11: Chrono-Heist: The Mind Thief
+      if (action === 'ch-hint' && chronoRun && !chronoRun.answered && !chronoRun.gameOver && !chronoRun.chapterComplete) {
+        if (chronoRun.hintsLeft > 0 && !chronoRun.hintRevealed) {
+          const st = chronoRun.chapterData.stages[chronoRun.stageIdx];
+          chronoRun.hintsLeft -= 1;
+          chronoRun.hintRevealed = true;
+          const wrongIndices = [];
+          st.options.forEach(function (_o, i) {
+            if (i !== st.answer) wrongIndices.push(i);
+          });
+          if (wrongIndices.length >= 2) {
+            const pick1 = wrongIndices.splice(Math.floor(Math.random() * wrongIndices.length), 1)[0];
+            const pick2 = wrongIndices[Math.floor(Math.random() * wrongIndices.length)];
+            chronoRun.eliminatedIndices = [pick1, pick2];
+          }
+          SFX.click();
+          toast('Quantum Hint activated — clue unlocked & 2 decoys removed!', 'good');
+          renderCurrentRoute();
+        }
+        return;
+      }
+      if (action === 'ch-pick' && chronoRun && !chronoRun.answered && !chronoRun.gameOver && !chronoRun.chapterComplete) {
+        const idx = parseInt(btn.getAttribute('data-idx'), 10);
+        const st = chronoRun.chapterData.stages[chronoRun.stageIdx];
+        const g = state.games.chronoheist;
+        if (!st || Number.isNaN(idx)) return;
+        chronoRun.answered = true;
+        chronoRun.pickedIdx = idx;
+        const ok = idx === st.answer;
+        chronoRun.wasCorrect = ok;
+        if (st.word) {
+          recordWordEncounter({ word: st.word, def: st.def || '', root: st.root || '' }, ok);
+        }
+        if (ok) {
+          chronoRun.combo += 1;
+          const mult = chronoRun.combo >= 4 ? 3 : chronoRun.combo >= 2 ? 2 : 1;
+          const pts = 120 * mult;
+          const iqDelta = st.kind.indexOf('IQ') !== -1 ? 4 : 3;
+          chronoRun.score += pts;
+          chronoRun.iqGain += iqDelta;
+          g.vaultsCracked += 1;
+          if (st.word) g.vocabLearned += 1;
+          if (chronoRun.score > g.bestScore) g.bestScore = chronoRun.score;
+          if (chronoRun.iqGain > g.bestIqGain) g.bestIqGain = chronoRun.iqGain;
+          chronoRun.feedback = '✓ VAULT LOCK CRACKED (+' + pts + ' pts · +' + iqDelta + ' IQ)!';
+          SFX.good();
+          addXP(18 * mult, 'Cracked Chrono-Heist ' + st.kind);
+        } else {
+          chronoRun.combo = 0;
+          chronoRun.shields -= 1;
+          chronoRun.feedback = '✕ Paradox Trap Triggered! Time-Loop Stability dropped.';
+          SFX.bad();
+          if (chronoRun.shields <= 0) {
+            chronoRun.gameOver = true;
+          }
+        }
+        saveState();
+        renderCurrentRoute();
+        return;
+      }
+      if (action === 'ch-next-stage' && chronoRun && !chronoRun.gameOver) {
+        const g = state.games.chronoheist;
+        if (chronoRun.stageIdx + 1 < chronoRun.chapterData.stages.length) {
+          chronoRun.stageIdx += 1;
+          chronoRun.answered = false;
+          chronoRun.pickedIdx = -1;
+          chronoRun.wasCorrect = false;
+          chronoRun.hintRevealed = false;
+          chronoRun.eliminatedIndices = [];
+          chronoRun.feedback = '';
+        } else {
+          chronoRun.chapterComplete = true;
+          const nextChap = chronoRun.chapterNum + 1;
+          g.chapter = nextChap;
+          if (nextChap > g.bestChapter) g.bestChapter = nextChap;
+          SFX.stamp();
+          addXP(40, 'Cleared Chrono-Heist Chapter ' + chronoRun.chapterNum);
+          saveState();
+        }
+        renderCurrentRoute();
+        return;
+      }
+      if (action === 'ch-next-chapter' && chronoRun) {
+        const nextNum = chronoRun.chapterNum + 1;
+        chronoRun.chapterNum = nextNum;
+        chronoRun.chapterData = getChronoChapter(nextNum);
+        chronoRun.stageIdx = 0;
+        chronoRun.answered = false;
+        chronoRun.pickedIdx = -1;
+        chronoRun.wasCorrect = false;
+        chronoRun.chapterComplete = false;
+        chronoRun.hintRevealed = false;
+        chronoRun.eliminatedIndices = [];
+        chronoRun.feedback = '';
+        if (chronoRun.shields < 3) chronoRun.shields += 1;
+        SFX.click();
+        renderCurrentRoute();
+        return;
+      }
+      if (action === 'ch-restart') {
+        const targetChap = parseInt(btn.getAttribute('data-chapter'), 10) || 1;
+        startChronoHeistRun(targetChap);
+        SFX.click();
+        renderCurrentRoute();
+        return;
+      }
+
+      // Game 12: Riddleverse: Escape the Dream Lab
+      if (action === 'rv-hint' && riddleRun && !riddleRun.answered && !riddleRun.gameOver && !riddleRun.layerChoicePending) {
+        if (riddleRun.hintsLeft > 0 && !riddleRun.hintShown) {
+          riddleRun.hintsLeft -= 1;
+          riddleRun.hintShown = true;
+          SFX.click();
+          toast('Lucid Clue revealed!', 'good');
+          renderCurrentRoute();
+        }
+        return;
+      }
+      if (action === 'rv-pick' && riddleRun && !riddleRun.answered && !riddleRun.gameOver && !riddleRun.layerChoicePending) {
+        const idx = parseInt(btn.getAttribute('data-idx'), 10);
+        const puz = riddleRun.layerData.puzzles[riddleRun.puzzleIdx];
+        const g = state.games.riddleverse;
+        if (!puz || Number.isNaN(idx)) return;
+        riddleRun.answered = true;
+        riddleRun.pickedIdx = idx;
+        const ok = idx === puz.answer;
+        riddleRun.wasCorrect = ok;
+        if (ok) {
+          riddleRun.streak += 1;
+          const pts = 100 + Math.min(riddleRun.streak, 5) * 20;
+          riddleRun.score += pts;
+          g.riddlesSolved += 1;
+          if (riddleRun.score > g.bestScore) g.bestScore = riddleRun.score;
+          riddleRun.feedback = '✓ TEASER CRACKED (+' + pts + ' pts · Streak ' + riddleRun.streak + ')!';
+          SFX.good();
+          addXP(16, 'Solved Riddleverse ' + puz.type);
+        } else {
+          riddleRun.streak = 0;
+          riddleRun.lucidity = Math.max(0, riddleRun.lucidity - 25);
+          riddleRun.feedback = '✕ Dream Fog! Lucidity dropped to ' + riddleRun.lucidity + '%.';
+          SFX.bad();
+          if (riddleRun.lucidity <= 0) {
+            riddleRun.gameOver = true;
+          }
+        }
+        saveState();
+        renderCurrentRoute();
+        return;
+      }
+      if (action === 'rv-next' && riddleRun && !riddleRun.gameOver) {
+        if (riddleRun.puzzleIdx + 1 < riddleRun.layerData.puzzles.length) {
+          riddleRun.puzzleIdx += 1;
+          riddleRun.answered = false;
+          riddleRun.pickedIdx = -1;
+          riddleRun.wasCorrect = false;
+          riddleRun.hintShown = false;
+          riddleRun.feedback = '';
+        } else {
+          riddleRun.layerChoicePending = true;
+          SFX.stamp();
+        }
+        renderCurrentRoute();
+        return;
+      }
+      if (action === 'rv-choose-path' && riddleRun && riddleRun.layerChoicePending) {
+        const cIdx = parseInt(btn.getAttribute('data-idx'), 10) || 0;
+        const choice = riddleRun.layerData.choices[cIdx] || riddleRun.layerData.choices[0];
+        const g = state.games.riddleverse;
+        if (!Array.isArray(g.artifacts)) g.artifacts = [];
+        if (choice && g.artifacts.indexOf(choice.artifact) === -1) {
+          g.artifacts.push(choice.artifact);
+        }
+        if (choice && choice.bonusType === 'lucidity') {
+          riddleRun.lucidity = Math.min(100, riddleRun.lucidity + (riddleRun.layerNum === 5 ? 20 : 15));
+        } else if (choice && choice.bonusType === 'hint') {
+          riddleRun.hintsLeft += (riddleRun.layerNum === 5 ? 2 : 1);
+        }
+        const nextLayer = riddleRun.layerNum + 1;
+        g.layer = nextLayer;
+        if (nextLayer > g.bestLayer) g.bestLayer = nextLayer;
+        riddleRun.layerNum = nextLayer;
+        riddleRun.layerData = getRiddleLayer(nextLayer);
+        riddleRun.puzzleIdx = 0;
+        riddleRun.answered = false;
+        riddleRun.pickedIdx = -1;
+        riddleRun.wasCorrect = false;
+        riddleRun.hintShown = false;
+        riddleRun.layerChoicePending = false;
+        riddleRun.feedback = '';
+        saveState();
+        SFX.good();
+        addXP(35, 'Unlocked Dream Artifact: ' + (choice ? choice.artifact : 'Artifact'));
+        toast('Unlocked ' + (choice ? choice.artifact : 'Dream Artifact') + '! Welcome to Layer ' + nextLayer + '.', 'good');
+        renderCurrentRoute();
+        return;
+      }
+      if (action === 'rv-restart') {
+        const targetLayer = parseInt(btn.getAttribute('data-layer'), 10) || 1;
+        startRiddleverseRun(targetLayer);
+        SFX.click();
+        renderCurrentRoute();
+        return;
+      }
+
       // Daily Challenge & Word Book
       if (action === 'daily-pick' && dailyRun && !dailyRun.done) {
         const item = dailyRun.items[dailyRun.idx];
@@ -14162,6 +15567,8 @@
       if (action === 'report-filter') { reportUI.verdictFilter = btn.getAttribute('data-filter') || 'All'; SFX.click(); renderCurrentRoute(); return; }
       if (action === 'report-toggle-edit') { reportUI.editMode = !reportUI.editMode; SFX.click(); renderCurrentRoute(); return; }
       if (action === 'report-download-md') { downloadReportMarkdown(); return; }
+      if (action === 'report-download-json') { downloadReportJson(); return; }
+      if (action === 'report-copy-summary') { copyText(buildReportPlainSummary(), 'Plain-English Verification Summary'); return; }
       if (action === 'report-chart-pick') {
         reportUI.selectedChartIdx = parseInt(btn.getAttribute('data-idx'), 10);
         SFX.click();
@@ -14332,6 +15739,18 @@
       if (el.id === 'enhancer-raw-input') {
         auditUI.enhancerRaw = el.value;
         updateEnhancerLive();
+        return;
+      }
+      if (el.id === 'report-search-input') {
+        const selStart = el.selectionStart;
+        const selEnd = el.selectionEnd;
+        reportUI.searchQuery = el.value;
+        renderCurrentRoute();
+        const nextInput = document.getElementById('report-search-input');
+        if (nextInput) {
+          nextInput.focus();
+          try { nextInput.setSelectionRange(selStart, selEnd); } catch (_e) {}
+        }
         return;
       }
       if (el.hasAttribute('data-report-meta')) {
