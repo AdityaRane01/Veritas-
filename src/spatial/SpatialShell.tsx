@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion } from 'motion/react';
 import {
   BookOpenCheck,
   ChevronDown,
@@ -111,7 +111,20 @@ export function SpatialShell() {
     };
   }, [settingsOpen]);
 
-  const isQuizOrArcade = spatial.activeModule === 'quiz' || spatial.activeModule === 'arcade';
+  const dockRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    const dock = dockRef.current;
+    if (!dock) return;
+    const activeEl = dock.querySelector<HTMLElement>('.orbital-dock-item.is-active');
+    if (activeEl && dock.scrollWidth > dock.clientWidth + 4) {
+      activeEl.scrollIntoView({
+        behavior: spatial.reducedMotion ? 'auto' : 'smooth',
+        inline: 'center',
+        block: 'nearest',
+      });
+    }
+  }, [spatial.activeModule, spatial.reducedMotion]);
 
   return (
     <>
@@ -363,40 +376,6 @@ export function SpatialShell() {
         className={`orbital-dock-shell no-print${spatial.dockCollapsed ? ' is-collapsed' : ''}`}
         aria-label="Orbital Navigation Dock"
       >
-        <AnimatePresence>
-          {isQuizOrArcade && !spatial.dockCollapsed && (
-            <motion.div
-              key="quiz-arcade-subswitch"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 6 }}
-              transition={{ duration: 0.18 }}
-              className="orbital-subswitch"
-              role="tablist"
-              aria-label="Switch between Quiz Studio and Truth Arcade"
-            >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={spatial.activeModule === 'quiz'}
-                className={`orbital-sub-btn${spatial.activeModule === 'quiz' ? ' is-active' : ''}`}
-                onClick={() => navigateHash('quiz')}
-              >
-                Source Quiz
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={spatial.activeModule === 'arcade'}
-                className={`orbital-sub-btn${spatial.activeModule === 'arcade' ? ' is-active' : ''}`}
-                onClick={() => navigateHash('arcade')}
-              >
-                Truth &amp; IQ Arcade
-              </button>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
         <button
           type="button"
           className="orbital-collapse-tab"
@@ -407,7 +386,7 @@ export function SpatialShell() {
           {spatial.dockCollapsed ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
         </button>
 
-        <nav className="orbital-dock" aria-label="Primary modules">
+        <nav ref={dockRef} className="orbital-dock" aria-label="Primary modules">
           {DOCK_ITEMS.map((item) => {
             const isActive = item.matches.includes(spatial.activeModule);
             const Icon = item.Icon;

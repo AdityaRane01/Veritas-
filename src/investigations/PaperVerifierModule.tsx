@@ -397,6 +397,7 @@ export function PaperVerifierModule({ initialText = '' }: { initialText?: string
       <div className="inv-workspace-header">
         <div className="inv-kicker-row">
           <span className="inv-sector-badge">SECTOR 03</span>
+          <span aria-hidden="true"> · </span>
           <span className="inv-kicker-text">URL &amp; PDF PAPER VERIFIER · CITATION CHECKER</span>
         </div>
         <h1 className="inv-workspace-title">Catch AI-fabricated citations &amp; verify paper claims.</h1>

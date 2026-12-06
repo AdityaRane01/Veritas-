@@ -329,11 +329,14 @@
     html[data-swgl="true"] .orbital-dock,
     html[data-swgl="true"] .card,
     html[data-swgl="true"] .home-command-dock {
-      background: rgba(8, 11, 18, 0.90);
+      background: rgba(8, 12, 20, 0.90);
+    }
+    html[data-swgl="true"][data-theme="light"] .spatial-top-bar {
+      background: rgba(255, 255, 255, 0.90);
     }
 
     /* =========================================================================
-       TOP TELEMETRY BAR (Minimal Transparent Frosted Bar)
+       TOP TELEMETRY BAR (High-Contrast 90% Opaque Frosted Bar)
        ========================================================================= */
     .spatial-top-bar {
       position: fixed;
@@ -350,8 +353,8 @@
       transition: background-color 220ms var(--ease), border-color 220ms var(--ease);
     }
     [data-theme="light"] .spatial-top-bar {
-      background: rgba(255, 255, 255, 0.94);
-      border-bottom-color: rgba(15, 23, 42, 0.10);
+      background: rgba(255, 255, 255, 0.90);
+      border-bottom-color: rgba(15, 23, 42, 0.12);
     }
 
     .spatial-top-inner {
@@ -654,7 +657,8 @@
       flex-direction: column;
       align-items: center;
       gap: 6px;
-      max-width: calc(100vw - 20px);
+      width: fit-content;
+      max-width: calc(100vw - 16px);
       pointer-events: none;
       transition: transform 260ms var(--ease);
     }
@@ -714,22 +718,29 @@
     }
 
     .orbital-dock {
-      display: inline-flex;
+      display: flex;
       align-items: center;
+      justify-content: flex-start;
       gap: 3px;
       padding: 5px;
       border-radius: 999px;
       border: 1px solid var(--border-soft);
-      background: rgba(6, 9, 16, 0.76);
+      background: rgba(6, 9, 16, 0.84);
       box-shadow: 0 20px 50px rgba(0, 0, 0, 0.68), inset 0 1px 0 rgba(255, 255, 255, 0.08);
       pointer-events: auto;
       overflow-x: auto;
-      max-width: calc(100vw - 16px);
+      overflow-y: hidden;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-x: contain;
+      scroll-snap-type: x proximity;
+      scroll-padding-inline: 10px;
+      width: fit-content;
+      max-width: 100%;
       scrollbar-width: none;
     }
     .orbital-dock::-webkit-scrollbar { display: none; }
     [data-theme="light"] .orbital-dock {
-      background: rgba(255, 255, 255, 0.88);
+      background: rgba(255, 255, 255, 0.90);
       box-shadow: 0 14px 36px rgba(15, 23, 42, 0.14);
     }
 
@@ -796,9 +807,19 @@
       .spatial-top-inner {
         padding: 0 12px;
       }
+      .orbital-dock-shell {
+        width: calc(100vw - 16px);
+        max-width: calc(100vw - 16px);
+      }
+      .orbital-dock {
+        max-width: 100%;
+        padding: 5px 6px;
+        gap: 3px;
+      }
       .orbital-dock-item {
         padding: 0 11px;
         font-size: 0.76rem;
+        scroll-snap-align: center;
       }
     }
 
@@ -2396,12 +2417,16 @@
       border-color: var(--teal-border) !important;
     }
 
-    /* Slide-Over Evidence Inspector Drawer */
+    /* Slide-Over Evidence Inspector Drawer (Mounted above top telemetry bar & bottom Orbital Dock) */
+    #report-inspector-root {
+      position: relative;
+      z-index: 420;
+    }
     .inspector-backdrop {
       position: fixed;
       inset: 0;
-      z-index: 260;
-      background: rgba(2, 6, 14, 0.62);
+      z-index: 420;
+      background: rgba(2, 6, 14, 0.66);
       backdrop-filter: blur(4px);
       -webkit-backdrop-filter: blur(4px);
       display: flex;
@@ -2409,11 +2434,14 @@
       pointer-events: auto;
     }
     [data-theme="light"] .inspector-backdrop {
-      background: rgba(15, 23, 42, 0.36);
+      background: rgba(15, 23, 42, 0.38);
     }
     .inspector-drawer {
+      position: relative;
+      z-index: 421;
       width: min(560px, 94vw);
       height: 100vh;
+      height: 100dvh;
       background: #0d1422;
       border-left: 1px solid rgba(148, 163, 184, 0.24);
       display: flex;
@@ -3203,6 +3231,9 @@
       </div>
     </footer>
   </div>
+
+  <!-- Root-Level Evidence Inspector Drawer Portal (Paints above Telemetry Bar & Orbital Dock) -->
+  <div id="report-inspector-root" class="no-print"></div>
 
   <!-- Command Palette Modal -->
   <div class="modal-backdrop" id="cmdk-modal" role="dialog" aria-modal="true" aria-labelledby="cmdk-title">
@@ -4010,10 +4041,11 @@
               { label: 'Consistency', value: 0 },
               { label: 'Specificity', value: 0 }
             ];
-        const size = 232;
-        const cx = 116;
-        const cy = 116;
-        const maxR = 72;
+        const W = 324;
+        const H = 236;
+        const cx = 162;
+        const cy = 118;
+        const maxR = 68;
         const angleFor = function (i) { return (-Math.PI / 2) + (i * (2 * Math.PI / 5)); };
         const ptFor = function (i, frac) {
           const a = angleFor(i);
@@ -4047,13 +4079,13 @@
         }).join('');
 
         const labels = list.map(function (ax, i) {
-          const p = ptFor(i, 1.24);
+          const p = ptFor(i, 1.22);
           const anchor = Math.abs(p.x - cx) < 12 ? 'middle' : (p.x > cx ? 'start' : 'end');
-          const ly = i === 0 ? p.y - 2 : (i === 2 || i === 3) ? p.y + 8 : p.y + 3;
-          return '<text x="' + p.x.toFixed(1) + '" y="' + ly.toFixed(1) + '" text-anchor="' + anchor + '" fill="var(--ink-muted)" font-family="JetBrains Mono, monospace" font-size="9.2" font-weight="600">' + esc(ax.label) + '</text>';
+          const ly = i === 0 ? p.y - 4 : (i === 2 || i === 3) ? p.y + 9 : p.y + 3;
+          return '<text x="' + p.x.toFixed(1) + '" y="' + ly.toFixed(1) + '" text-anchor="' + anchor + '" fill="var(--ink-muted)" font-family="JetBrains Mono, monospace" font-size="9.4" font-weight="600">' + esc(ax.label) + '</text>';
         }).join('');
 
-        return '<svg width="232" height="232" viewBox="0 0 ' + size + ' ' + size + '" style="flex-shrink:0;display:block;max-width:100%;height:auto;" role="img" aria-label="5-axis epistemic radar chart">' +
+        return '<svg width="296" height="216" viewBox="0 0 ' + W + ' ' + H + '" style="flex-shrink:0;display:block;max-width:100%;height:auto;overflow:visible;" role="img" aria-label="5-axis epistemic radar chart">' +
           rings +
           spokes +
           '<polygon points="' + dataPoly + '" fill="rgba(34,211,238,0.16)" stroke="var(--teal)" stroke-width="2" stroke-linejoin="round"/>' +
@@ -10125,6 +10157,13 @@
           : '');
       }
 
+      const playSubTabHtml = '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:16px;" class="no-print">' +
+        '<div class="seg-group" role="tablist" aria-label="Switch between Source Quiz and Truth Arcade">' +
+          '<a href="#quiz" role="tab" aria-selected="true" class="seg-btn active" style="text-decoration:none;">Source Quiz</a>' +
+          '<a href="#arcade" role="tab" aria-selected="false" class="seg-btn" style="text-decoration:none;">Truth &amp; IQ Arcade</a>' +
+        '</div>' +
+      '</div>';
+
       return '<section class="hero-band">' +
         '<div class="container">' +
           '<div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;">' +
@@ -10136,7 +10175,7 @@
           stepperHtml +
         '</div>' +
       '</section>' +
-      '<section class="section"><div class="container">' + content + '</div></section>';
+      '<section class="section"><div class="container">' + playSubTabHtml + content + '</div></section>';
     }
 
     /* =========================================================================
@@ -12919,6 +12958,13 @@
         '</div>';
       }
 
+      const arcadeSubTabHtml = '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:16px;" class="no-print">' +
+        '<div class="seg-group" role="tablist" aria-label="Switch between Source Quiz and Truth Arcade">' +
+          '<a href="#quiz" role="tab" aria-selected="false" class="seg-btn" style="text-decoration:none;">Source Quiz</a>' +
+          '<a href="#arcade" role="tab" aria-selected="true" class="seg-btn active" style="text-decoration:none;">Truth &amp; IQ Arcade</a>' +
+        '</div>' +
+      '</div>';
+
       return '<section class="hero-band">' +
         '<div class="container">' +
           '<div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:14px;">' +
@@ -12933,7 +12979,7 @@
           '</div>' +
         '</div>' +
       '</section>' +
-      '<section class="section"><div class="container">' + inner + '</div></section>';
+      '<section class="section"><div class="container">' + arcadeSubTabHtml + inner + '</div></section>';
     }
 
     /* =========================================================================
@@ -13470,11 +13516,20 @@
         const score = Number(auditItem.trustScore) || 0;
         const scoreCol = score >= 75 ? 'var(--green)' : score >= 48 ? 'var(--amber)' : 'var(--red)';
         const dt = auditItem.timestamp ? String(auditItem.timestamp).slice(0, 16).replace('T', ' ') : 'Archived';
-        const sentences = (auditItem.report && Array.isArray(auditItem.report.sentences))
-          ? auditItem.report.sentences
-          : (auditItem.report && Array.isArray(auditItem.report.items))
-            ? auditItem.report.items
+        let sentences = [];
+        if (auditItem.report && Array.isArray(auditItem.report.items) && auditItem.report.items.length) {
+          sentences = auditItem.report.items;
+        } else if (auditItem.report && Array.isArray(auditItem.report.sentences) && auditItem.report.sentences.length) {
+          sentences = auditItem.report.sentences;
+        } else if (auditItem.mode === 'compare' && (auditItem.reportA || auditItem.reportB)) {
+          const listA = (auditItem.reportA && Array.isArray(auditItem.reportA.items))
+            ? auditItem.reportA.items.map(function (it) { return Object.assign({ _side: 'Response A' }, it); })
             : [];
+          const listB = (auditItem.reportB && Array.isArray(auditItem.reportB.items))
+            ? auditItem.reportB.items.map(function (it) { return Object.assign({ _side: 'Response B' }, it); })
+            : [];
+          sentences = listA.concat(listB);
+        }
         const hasFull = !!(auditItem.report || (auditItem.reportA && auditItem.reportB));
 
         return '<div class="inspector-backdrop" data-action="report-inspector-close" role="dialog" aria-modal="true" aria-label="Hallucination Audit Inspector">' +
@@ -13502,7 +13557,7 @@
 
               '<div class="inspector-diff-pane is-claim">' +
                 '<div class="mono subtle" style="font-size:0.72rem;margin-bottom:6px;">AUDITED PASSAGE EXCERPT</div>' +
-                '<p style="margin:0;font-size:0.9rem;line-height:1.58;">' + esc(auditItem.excerpt || 'Hallucination Audit Record') + '</p>' +
+                '<p style="margin:0;font-size:0.9rem;line-height:1.58;">' + esc(auditItem.text || auditItem.excerpt || 'Hallucination Audit Record') + '</p>' +
               '</div>' +
 
               (sentences.length
@@ -13510,15 +13565,35 @@
                     '<div class="mono subtle" style="font-size:0.72rem;margin-bottom:8px;">SENTENCE-LEVEL EVIDENCE DIFF (' + sentences.length + ')</div>' +
                     '<div style="display:flex;flex-direction:column;gap:8px;">' +
                       sentences.slice(0, 12).map(function (sn) {
-                        const sv = sn.verdict || (sn.status === 'green' ? 'Supported' : sn.status === 'red' ? 'Contradicted' : 'Unverified');
-                        const paneCls = sv === 'Supported' ? 'is-corroborated' : sv === 'Contradicted' ? 'is-disputed' : '';
+                        const ver = (sn && sn.verification && typeof sn.verification === 'object') ? sn.verification : {};
+                        const colorTag = sn.color || sn.status || '';
+                        const sv = ver.verdict || sn.verdict || (colorTag === 'green' ? 'Supported' : colorTag === 'red' ? 'Contradicted' : colorTag === 'amber' ? 'Partially supported' : 'Unverified');
+                        const rawConf = ver.confidence != null
+                          ? Number(ver.confidence)
+                          : (sn.confidence != null
+                              ? Number(sn.confidence)
+                              : (sn.sentenceTrust != null ? Number(sn.sentenceTrust) : 0));
+                        const confPct = Math.max(0, Math.min(100, Math.round(Number.isFinite(rawConf) ? rawConf : 0)));
+                        const reasonText = sn.colorReason || ver.reason || ver.evidence || sn.reason || sn.evidence || 'Evaluated against primary reference sources.';
+                        const flags = Array.isArray(sn.flags) ? sn.flags : [];
+                        const paneCls = (colorTag === 'red' || sv === 'Contradicted')
+                          ? 'is-disputed'
+                          : (colorTag === 'green' || sv === 'Supported')
+                            ? 'is-corroborated'
+                            : '';
                         return '<div class="inspector-diff-pane ' + paneCls + '" style="padding:10px 12px;">' +
-                          '<div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:4px;font-size:0.76rem;">' +
-                            '<strong class="verdict-label ' + verdictClass(sv) + '">' + esc(plainVerdictLabel(sv)) + '</strong>' +
-                            '<span class="mono subtle">' + Math.round(Number(sn.confidence) || 0) + '%</span>' +
+                          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;font-size:0.76rem;">' +
+                            '<span>' +
+                              (sn._side ? '<span class="mono subtle" style="margin-right:6px;">[' + esc(sn._side) + ']</span>' : '') +
+                              '<strong class="verdict-label ' + verdictClass(sv) + '">' + esc(plainVerdictLabel(sv)) + '</strong>' +
+                            '</span>' +
+                            '<span class="mono subtle">' + confPct + '%' + (sn.sentenceTrust != null ? ' · Trust ' + Math.round(Number(sn.sentenceTrust) || 0) : '') + '</span>' +
                           '</div>' +
                           '<div style="font-size:0.86rem;font-weight:500;margin-bottom:4px;">“' + esc(sn.sentence || sn.claim || '') + '”</div>' +
-                          '<div class="muted" style="font-size:0.8rem;line-height:1.45;">' + esc(sn.reason || sn.evidence || 'Evaluated against reference sources.') + '</div>' +
+                          '<div class="muted" style="font-size:0.8rem;line-height:1.45;">' + esc(reasonText) + '</div>' +
+                          (flags.length
+                            ? '<div class="mono" style="font-size:0.72rem;color:var(--amber);margin-top:6px;">Scanners: ' + esc(flags.map(function (f) { return f.label || f.code; }).join(' · ')) + '</div>'
+                            : '') +
                         '</div>';
                       }).join('') +
                     '</div>' +
@@ -13858,8 +13933,6 @@
           '</div>'
         : '';
 
-      const inspectorDrawerHtml = renderReportInspectorDrawer(stats);
-
       return '<section class="hero-band">' +
         '<div class="container">' +
           '<div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:14px;">' +
@@ -13935,8 +14008,7 @@
               '</tbody></table></div>'
             : '<p class="muted" style="margin:0;font-size:0.86rem;">No Hallucination Audits archived yet. Run a passage scan in <a href="#audit">Hallucination Audit</a> to populate this ledger.</p>') +
         '</div>' +
-      '</div></section>' +
-      inspectorDrawerHtml;
+      '</div></section>';
     }
 
     /* =========================================================================
@@ -14228,6 +14300,13 @@
       else if (route === 'quiz') main.innerHTML = renderQuizView();
       else if (route === 'arcade') main.innerHTML = renderArcadeView();
       else if (route === 'report') main.innerHTML = renderReportView();
+
+      const inspectorRoot = document.getElementById('report-inspector-root');
+      if (inspectorRoot) {
+        inspectorRoot.innerHTML = (route === 'report' && reportUI.inspector)
+          ? renderReportInspectorDrawer(computeReportStats())
+          : '';
+      }
 
       if (route === 'arcade' && arcadeUI.activeGame === 'hub' && typeof window.__VERITAS_MOUNT_ARCADE_STREAK_CHART__ === 'function') {
         const streakPayload = buildArcadeStreakPayload();
