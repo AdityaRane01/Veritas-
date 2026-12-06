@@ -342,13 +342,16 @@
       right: 0;
       z-index: 140;
       height: var(--header-h);
-      background: rgba(3, 4, 7, 0.62);
+      background: rgba(8, 12, 20, 0.90);
+      backdrop-filter: blur(18px) saturate(140%);
+      -webkit-backdrop-filter: blur(18px) saturate(140%);
       border-bottom: 1px solid var(--border-soft);
       pointer-events: auto;
       transition: background-color 220ms var(--ease), border-color 220ms var(--ease);
     }
     [data-theme="light"] .spatial-top-bar {
-      background: rgba(248, 250, 252, 0.80);
+      background: rgba(255, 255, 255, 0.94);
+      border-bottom-color: rgba(15, 23, 42, 0.10);
     }
 
     .spatial-top-inner {
@@ -2213,6 +2216,271 @@
     .trend-badge-btn:hover { transform: translateY(-1px); border-color: var(--teal); }
     .trend-badge-btn.peak { border-color: var(--green-border); color: var(--green); }
     .trend-badge-btn.trough { border-color: var(--red-border); color: var(--red); }
+
+    /* =========================================================================
+       INSTITUTIONAL VERIFICATION DOSSIER (#report) & SLIDE-OVER INSPECTOR
+       ========================================================================= */
+    html[data-route="report"] {
+      --dossier-bg: #0b111c;
+      --dossier-surface: #111827;
+      --dossier-surface-2: #0f172a;
+      --dossier-border: rgba(148, 163, 184, 0.20);
+      --dossier-border-strong: rgba(148, 163, 184, 0.30);
+    }
+    html[data-route="report"][data-theme="light"] {
+      --dossier-bg: #f8fafc;
+      --dossier-surface: #ffffff;
+      --dossier-surface-2: #f8fafc;
+      --dossier-border: rgba(15, 23, 42, 0.11);
+      --dossier-border-strong: rgba(15, 23, 42, 0.18);
+    }
+    /* Dim/fade 3D orb and particles inside #report for crisp high-contrast legibility */
+    html[data-route="report"] #veritas-spatial-bg {
+      opacity: 0.14 !important;
+      filter: blur(4px) saturate(0.45);
+      pointer-events: none !important;
+    }
+    html[data-route="report"][data-theme="light"] #veritas-spatial-bg {
+      opacity: 0.06 !important;
+      filter: blur(5px) saturate(0.3);
+    }
+    html[data-route="report"] .spatial-stage {
+      padding-bottom: 152px;
+      pointer-events: auto;
+    }
+    html[data-route="report"] .spatial-stage main,
+    html[data-route="report"] .spatial-stage .hero-band,
+    html[data-route="report"] .spatial-stage .section,
+    html[data-route="report"] .spatial-stage .container {
+      pointer-events: auto;
+    }
+    html[data-route="report"] .hero-band {
+      background: transparent;
+      border-bottom: 1px solid var(--dossier-border);
+      padding-bottom: 22px;
+    }
+    html[data-route="report"] .card,
+    html[data-route="report"] .dossier-header,
+    html[data-route="report"] .kpi-card,
+    html[data-route="report"] .attention-card {
+      background: var(--dossier-surface) !important;
+      border: 1px solid var(--dossier-border) !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      box-shadow: none !important;
+    }
+    html[data-route="report"] .card-flat,
+    html[data-route="report"] .attention-item {
+      background: var(--dossier-surface-2) !important;
+      border: 1px solid var(--dossier-border) !important;
+    }
+    html[data-route="report"] .dossier-section {
+      margin-bottom: 24px;
+    }
+    .dossier-intel-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.95fr);
+      gap: 20px;
+      margin-bottom: 24px;
+      align-items: stretch;
+    }
+    @media (max-width: 980px) {
+      .dossier-intel-grid { grid-template-columns: 1fr; }
+    }
+    .dossier-score-readout {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      font-variant-numeric: tabular-nums;
+    }
+    .dossier-score-num {
+      font-family: var(--font-display);
+      font-size: 2.85rem;
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -0.03em;
+    }
+    .dossier-rigor-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 12px 16px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--dossier-border);
+      background: var(--dossier-surface-2);
+      margin-top: 16px;
+    }
+    .dossier-radar-wrap {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+      height: 100%;
+    }
+    .dossier-radar-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .dossier-axis-list {
+      flex: 1;
+      min-width: 155px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .dossier-axis-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.78rem;
+      padding-bottom: 5px;
+      border-bottom: 1px solid var(--dossier-border);
+    }
+    .dossier-axis-row:last-child { border-bottom: 0; padding-bottom: 0; }
+    .dossier-table-wrap {
+      width: 100%;
+      max-width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      border: 1px solid var(--dossier-border);
+      border-radius: var(--radius-md);
+      background: var(--dossier-surface);
+    }
+    .dossier-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+      table-layout: auto;
+    }
+    .dossier-table th,
+    .dossier-table td {
+      padding: 11px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--dossier-border);
+      vertical-align: top;
+      word-break: break-word;
+    }
+    .dossier-table th {
+      background: var(--dossier-surface-2);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      letter-spacing: 0.03em;
+    }
+    .dossier-row-clickable {
+      cursor: pointer;
+      transition: background-color 140ms var(--ease);
+    }
+    .dossier-row-clickable:hover {
+      background: rgba(34, 211, 238, 0.06) !important;
+    }
+    [data-theme="light"] .dossier-row-clickable:hover {
+      background: rgba(14, 116, 144, 0.05) !important;
+    }
+    .dossier-row-clickable.is-selected {
+      background: rgba(34, 211, 238, 0.10) !important;
+    }
+    .dossier-finding-item {
+      cursor: pointer;
+      transition: border-color 150ms var(--ease), background-color 150ms var(--ease);
+    }
+    .dossier-finding-item:hover {
+      border-color: var(--teal-border) !important;
+    }
+
+    /* Slide-Over Evidence Inspector Drawer */
+    .inspector-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 260;
+      background: rgba(2, 6, 14, 0.62);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      display: flex;
+      justify-content: flex-end;
+      pointer-events: auto;
+    }
+    [data-theme="light"] .inspector-backdrop {
+      background: rgba(15, 23, 42, 0.36);
+    }
+    .inspector-drawer {
+      width: min(560px, 94vw);
+      height: 100vh;
+      background: #0d1422;
+      border-left: 1px solid rgba(148, 163, 184, 0.24);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: -16px 0 42px rgba(0, 0, 0, 0.45);
+      pointer-events: auto;
+    }
+    [data-theme="light"] .inspector-drawer {
+      background: #ffffff;
+      border-left: 1px solid rgba(15, 23, 42, 0.14);
+      box-shadow: -12px 0 36px rgba(15, 23, 42, 0.14);
+    }
+    .inspector-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 18px 20px;
+      border-bottom: 1px solid var(--border-soft);
+      background: var(--surface-2);
+      flex-shrink: 0;
+    }
+    .inspector-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .inspector-diff-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+    .inspector-diff-pane {
+      padding: 14px 16px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-soft);
+      background: var(--surface-2);
+    }
+    .inspector-diff-pane.is-claim {
+      border-color: var(--teal-border);
+    }
+    .inspector-diff-pane.is-corroborated {
+      border-color: var(--green-border);
+      background: var(--green-soft);
+    }
+    .inspector-diff-pane.is-disputed {
+      border-color: var(--red-border);
+      background: var(--red-soft);
+    }
+    .inspector-foot {
+      padding: 14px 20px;
+      border-top: 1px solid var(--border-soft);
+      background: var(--surface-2);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+    @media print {
+      .inspector-backdrop { display: none !important; }
+    }
     .arcade-card {
       transition: transform 160ms var(--ease), box-shadow 160ms var(--ease), border-color 160ms var(--ease);
     }
@@ -3090,9 +3358,9 @@
         achievements: [],
         daily: { lastDate: '', streak: 0, bestStreak: 0, completedToday: false, streakHistory: {} },
         reportMeta: {
-          studentName: 'B.Tech CSE Student',
-          course: 'B.Tech CSE (Cybersecurity)',
-          projectTitle: 'AI Fact Verification Assistant — Veritas Truth Lab Dossier'
+          projectTitle: 'Epistemic Verification Dossier',
+          classification: 'Institutional Intelligence Brief',
+          analystDesk: 'Veritas Research Desk'
         },
         games: {
           chronicles: {
@@ -3732,15 +4000,78 @@
           '</svg>';
       },
 
-      confidenceTrendChart: function (items, selectedIdx) {
+      epistemicRadarChart: function (axes) {
+        const list = Array.isArray(axes) && axes.length === 5
+          ? axes
+          : [
+              { label: 'Accuracy', value: 0 },
+              { label: 'Precision', value: 0 },
+              { label: 'Grounding', value: 0 },
+              { label: 'Consistency', value: 0 },
+              { label: 'Specificity', value: 0 }
+            ];
+        const size = 232;
+        const cx = 116;
+        const cy = 116;
+        const maxR = 72;
+        const angleFor = function (i) { return (-Math.PI / 2) + (i * (2 * Math.PI / 5)); };
+        const ptFor = function (i, frac) {
+          const a = angleFor(i);
+          return {
+            x: cx + Math.cos(a) * maxR * frac,
+            y: cy + Math.sin(a) * maxR * frac
+          };
+        };
+
+        const rings = [0.25, 0.5, 0.75, 1.0].map(function (frac) {
+          const poly = [0, 1, 2, 3, 4].map(function (i) {
+            const p = ptFor(i, frac);
+            return p.x.toFixed(1) + ',' + p.y.toFixed(1);
+          }).join(' ');
+          return '<polygon points="' + poly + '" fill="none" stroke="var(--border-soft)" stroke-width="' + (frac === 1 ? '1.2' : '0.9') + '" stroke-dasharray="' + (frac === 1 ? 'none' : '3 3') + '"/>';
+        }).join('');
+
+        const spokes = [0, 1, 2, 3, 4].map(function (i) {
+          const p = ptFor(i, 1);
+          return '<line x1="' + cx + '" y1="' + cy + '" x2="' + p.x.toFixed(1) + '" y2="' + p.y.toFixed(1) + '" stroke="var(--border-soft)" stroke-width="0.9"/>';
+        }).join('');
+
+        const dataPts = list.map(function (ax, i) {
+          const v = Math.max(0, Math.min(100, Number(ax.value) || 0));
+          return ptFor(i, Math.max(0.06, v / 100));
+        });
+        const dataPoly = dataPts.map(function (p) { return p.x.toFixed(1) + ',' + p.y.toFixed(1); }).join(' ');
+
+        const dots = dataPts.map(function (p, i) {
+          return '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="3.4" fill="var(--teal)" stroke="var(--surface)" stroke-width="1.4"><title>' + esc(list[i].label) + ': ' + Math.round(list[i].value) + '/100</title></circle>';
+        }).join('');
+
+        const labels = list.map(function (ax, i) {
+          const p = ptFor(i, 1.24);
+          const anchor = Math.abs(p.x - cx) < 12 ? 'middle' : (p.x > cx ? 'start' : 'end');
+          const ly = i === 0 ? p.y - 2 : (i === 2 || i === 3) ? p.y + 8 : p.y + 3;
+          return '<text x="' + p.x.toFixed(1) + '" y="' + ly.toFixed(1) + '" text-anchor="' + anchor + '" fill="var(--ink-muted)" font-family="JetBrains Mono, monospace" font-size="9.2" font-weight="600">' + esc(ax.label) + '</text>';
+        }).join('');
+
+        return '<svg width="232" height="232" viewBox="0 0 ' + size + ' ' + size + '" style="flex-shrink:0;display:block;max-width:100%;height:auto;" role="img" aria-label="5-axis epistemic radar chart">' +
+          rings +
+          spokes +
+          '<polygon points="' + dataPoly + '" fill="rgba(34,211,238,0.16)" stroke="var(--teal)" stroke-width="2" stroke-linejoin="round"/>' +
+          dots +
+          labels +
+        '</svg>';
+      },
+
+      confidenceTrendChart: function (items, selectedIdx, rigorThreshold) {
         const list = Array.isArray(items) ? items : [];
         if (!list.length) return '';
 
-        const W = 760;
-        const H = 250;
+        const rigorFloor = Number.isFinite(Number(rigorThreshold)) ? Math.max(50, Math.min(99, Number(rigorThreshold))) : 70;
+        const W = 780;
+        const H = 264;
         const padL = 46;
-        const padR = 24;
-        const padT = 36;
+        const padR = 82;
+        const padT = 46;
         const padB = 34;
         const plotW = W - padL - padR;
         const plotH = H - padT - padB;
@@ -3765,6 +4096,7 @@
         });
         const avg = Math.round(sum / n);
         const avgY = padT + (1 - avg / 100) * plotH;
+        const floorY = padT + (1 - rigorFloor / 100) * plotH;
 
         const gridHtml = [0, 25, 50, 75, 100].map(function (tick) {
           const gy = (padT + (1 - tick / 100) * plotH).toFixed(1);
@@ -3777,40 +4109,43 @@
           ? (pts[0].x.toFixed(1) + ',' + (padT + plotH) + ' ' + lineCoords + ' ' + pts[n - 1].x.toFixed(1) + ',' + (padT + plotH))
           : '';
 
+        // Prevent X-axis tick overlap by enforcing >= 38px horizontal spacing
+        let lastTickX = -999;
         const xLabels = pts.map(function (p, i) {
-          if (n > 10 && i !== 0 && i !== n - 1 && i !== peakIdx && i !== troughIdx && i % 4 !== 0) return '';
+          const isEdge = i === 0 || i === n - 1;
+          if (!isEdge && (p.x - lastTickX < 38 || (pts[n - 1].x - p.x < 34))) return '';
+          if (i === n - 1 && p.x - lastTickX < 28 && n > 1) return '';
+          lastTickX = p.x;
           return '<text x="' + p.x.toFixed(1) + '" y="' + (H - 10) + '" text-anchor="middle" fill="var(--ink-subtle)" font-family="JetBrains Mono, monospace" font-size="10">#' + (i + 1) + '</text>';
         }).join('');
 
         const layoutAnnoBadge = function (pt, text, strokeCol, fillSoft, preferAbove, avoidBox) {
-          const bw = Math.max(96, text.length * 6.8 + 18);
-          const bh = 22;
+          const bw = Math.max(94, text.length * 6.5 + 16);
+          const bh = 21;
           let bx = Math.max(padL, Math.min(W - padR - bw, pt.x - bw / 2));
           let above = preferAbove;
-          if (above && pt.y - bh - 12 < 4) above = false;
-          if (!above && pt.y + bh + 12 > H - 20) above = true;
-          let by = above ? Math.max(4, pt.y - bh - 12) : Math.min(H - bh - 20, pt.y + 12);
+          if (above && pt.y - bh - 12 < 6) above = false;
+          if (!above && pt.y + bh + 12 > H - padB - 2) above = true;
+          let by = above ? Math.max(6, pt.y - bh - 12) : Math.min(H - padB - bh - 4, pt.y + 12);
 
           const overlaps = function (ax, ay) {
             if (!avoidBox) return false;
-            return ax < avoidBox.x + avoidBox.w + 6 &&
-              ax + bw + 6 > avoidBox.x &&
-              ay < avoidBox.y + avoidBox.h + 4 &&
-              ay + bh + 4 > avoidBox.y;
+            return ax < avoidBox.x + avoidBox.w + 8 &&
+              ax + bw + 8 > avoidBox.x &&
+              ay < avoidBox.y + avoidBox.h + 6 &&
+              ay + bh + 6 > avoidBox.y;
           };
 
           if (overlaps(bx, by)) {
-            const altBy = above ? Math.min(H - bh - 20, by + bh + 6) : Math.max(4, by - bh - 6);
-            if (!overlaps(bx, altBy) && Math.abs(altBy - pt.y) < 58) {
+            const altBy = above ? Math.min(H - padB - bh - 4, pt.y + 14) : Math.max(6, pt.y - bh - 14);
+            if (!overlaps(bx, altBy)) {
               by = altBy;
             } else {
-              const shiftRight = Math.min(W - padR - bw, avoidBox.x + avoidBox.w + 8);
-              const shiftLeft = Math.max(padL, avoidBox.x - bw - 8);
-              if (!overlaps(shiftRight, by) && pt.x >= avoidBox.cx) bx = shiftRight;
-              else if (!overlaps(shiftLeft, by) && pt.x <= avoidBox.cx) bx = shiftLeft;
-              else if (!overlaps(shiftRight, by)) bx = shiftRight;
+              const shiftRight = Math.min(W - padR - bw, avoidBox.x + avoidBox.w + 10);
+              const shiftLeft = Math.max(padL, avoidBox.x - bw - 10);
+              if (!overlaps(shiftRight, by)) bx = shiftRight;
               else if (!overlaps(shiftLeft, by)) bx = shiftLeft;
-              else by = avoidBox.y >= H / 2 ? Math.max(4, avoidBox.y - bh - 6) : Math.min(H - bh - 20, avoidBox.y + avoidBox.h + 6);
+              else by = avoidBox.y >= H / 2 ? Math.max(6, avoidBox.y - bh - 8) : Math.min(H - padB - bh - 4, avoidBox.y + avoidBox.h + 8);
             }
           }
 
@@ -3818,10 +4153,10 @@
           const lineY2 = by + bh < pt.y ? (by + bh) : (by > pt.y ? by : (by + bh / 2));
           const boxCenter = bx + bw / 2;
           const svg = '<g class="trend-annotation" aria-label="' + esc(text) + '">' +
-            '<circle cx="' + pt.x.toFixed(1) + '" cy="' + pt.y.toFixed(1) + '" r="9" fill="none" stroke="' + strokeCol + '" stroke-width="2" stroke-dasharray="3 2"/>' +
-            '<line x1="' + pt.x.toFixed(1) + '" y1="' + lineY1.toFixed(1) + '" x2="' + Math.max(bx + 6, Math.min(bx + bw - 6, pt.x)).toFixed(1) + '" y2="' + lineY2.toFixed(1) + '" stroke="' + strokeCol + '" stroke-width="1.5" stroke-dasharray="2 2"/>' +
-            '<rect x="' + bx.toFixed(1) + '" y="' + by.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bh + '" rx="5" fill="' + fillSoft + '" stroke="' + strokeCol + '" stroke-width="1.6"/>' +
-            '<text x="' + boxCenter.toFixed(1) + '" y="' + (by + 14.5).toFixed(1) + '" text-anchor="middle" fill="' + strokeCol + '" font-family="JetBrains Mono, monospace" font-weight="700" font-size="10.5">' + esc(text) + '</text>' +
+            '<circle cx="' + pt.x.toFixed(1) + '" cy="' + pt.y.toFixed(1) + '" r="8.5" fill="none" stroke="' + strokeCol + '" stroke-width="1.8" stroke-dasharray="3 2"/>' +
+            '<line x1="' + pt.x.toFixed(1) + '" y1="' + lineY1.toFixed(1) + '" x2="' + Math.max(bx + 6, Math.min(bx + bw - 6, pt.x)).toFixed(1) + '" y2="' + lineY2.toFixed(1) + '" stroke="' + strokeCol + '" stroke-width="1.4" stroke-dasharray="2 2"/>' +
+            '<rect x="' + bx.toFixed(1) + '" y="' + by.toFixed(1) + '" width="' + bw.toFixed(1) + '" height="' + bh + '" rx="4" fill="' + fillSoft + '" stroke="' + strokeCol + '" stroke-width="1.4"/>' +
+            '<text x="' + boxCenter.toFixed(1) + '" y="' + (by + 14).toFixed(1) + '" text-anchor="middle" fill="' + strokeCol + '" font-family="JetBrains Mono, monospace" font-weight="700" font-size="10">' + esc(text) + '</text>' +
           '</g>';
           return { svg: svg, box: { x: bx, y: by, w: bw, h: bh, cx: pt.x } };
         };
@@ -3830,33 +4165,48 @@
         const peakPt = pts[peakIdx];
         const troughPt = pts[troughIdx];
         if (n === 1) {
-          annoHtml = layoutAnnoBadge(peakPt, 'CURRENT · ' + peakPt.conf + '%', 'var(--teal)', 'var(--surface)', true, null).svg;
+          annoHtml = layoutAnnoBadge(peakPt, 'POINT · ' + peakPt.conf + '%', 'var(--teal)', 'var(--surface)', true, null).svg;
         } else if (peakPt.conf === troughPt.conf) {
-          annoHtml = layoutAnnoBadge(peakPt, 'STEADY · ALL ' + peakPt.conf + '%', 'var(--teal)', 'var(--surface)', true, null).svg;
+          annoHtml = layoutAnnoBadge(peakPt, 'FLAT · ' + peakPt.conf + '%', 'var(--teal)', 'var(--surface)', true, null).svg;
         } else {
-          const peakBadge = layoutAnnoBadge(peakPt, '▲ HIGHEST ' + peakPt.conf + '% (#' + (peakIdx + 1) + ')', 'var(--green)', 'var(--surface)', true, null);
-          const troughBadge = layoutAnnoBadge(troughPt, '▼ LOWEST ' + troughPt.conf + '% (#' + (troughIdx + 1) + ')', 'var(--red)', 'var(--surface)', false, peakBadge.box);
+          const peakBadge = layoutAnnoBadge(peakPt, 'PEAK ' + peakPt.conf + '% (#' + (peakIdx + 1) + ')', 'var(--green)', 'var(--surface)', true, null);
+          const troughBadge = layoutAnnoBadge(troughPt, 'LOW ' + troughPt.conf + '% (#' + (troughIdx + 1) + ')', 'var(--red)', 'var(--surface)', false, peakBadge.box);
           annoHtml = peakBadge.svg + troughBadge.svg;
         }
 
+        // Dedicated right-margin callouts for AVG and RIGOR so they NEVER overlap points or each other
+        let avgLabelY = avgY + 3.5;
+        let floorLabelY = floorY + 3.5;
+        if (Math.abs(avgLabelY - floorLabelY) < 15) {
+          if (avgLabelY <= floorLabelY) {
+            avgLabelY = Math.max(padT, floorLabelY - 15);
+          } else {
+            floorLabelY = Math.max(padT, avgLabelY - 15);
+          }
+        }
+        const rightMarginLabels =
+          '<line x1="' + padL + '" y1="' + floorY.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + floorY.toFixed(1) + '" stroke="var(--amber)" stroke-width="1.2" stroke-dasharray="3 4" opacity="0.72"/>' +
+          '<text x="' + (W - padR + 8) + '" y="' + floorLabelY.toFixed(1) + '" text-anchor="start" fill="var(--amber)" font-family="JetBrains Mono, monospace" font-weight="700" font-size="9.5">MIN ' + rigorFloor + '%</text>' +
+          '<line x1="' + padL + '" y1="' + avgY.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + avgY.toFixed(1) + '" stroke="var(--teal)" stroke-width="1.4" stroke-dasharray="6 4" opacity="0.82"/>' +
+          '<text x="' + (W - padR + 8) + '" y="' + avgLabelY.toFixed(1) + '" text-anchor="start" fill="var(--teal)" font-family="JetBrains Mono, monospace" font-weight="700" font-size="9.5">AVG ' + avg + '%</text>';
+
         const dotsHtml = pts.map(function (p) {
           const isSel = selectedIdx === p.idx;
-          const r = (p.idx === peakIdx || p.idx === troughIdx || isSel) ? 6 : 4.3;
-          return '<circle class="trend-pt" cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="' + r + '" fill="' + p.color + '" stroke="' + (isSel ? 'var(--ink)' : 'var(--surface)') + '" stroke-width="' + (isSel ? 2.6 : 1.8) + '" data-action="report-chart-pick" data-idx="' + p.idx + '">' +
+          const r = (p.idx === peakIdx || p.idx === troughIdx || isSel) ? 5.8 : 4.2;
+          return '<circle class="trend-pt" cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="' + r + '" fill="' + p.color + '" stroke="' + (isSel ? 'var(--ink)' : 'var(--surface)') + '" stroke-width="' + (isSel ? 2.5 : 1.6) + '" data-action="report-chart-pick" data-idx="' + p.idx + '">' +
             '<title>Claim #' + (p.idx + 1) + ': ' + p.conf + '% (' + esc(p.verdict) + ') — ' + esc(p.claim.slice(0, 70)) + '</title>' +
           '</circle>';
         }).join('');
 
-        return '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block;min-width:460px;" role="img" aria-label="Confidence score trend across last ' + n + ' verified claims with peak ' + peakPt.conf + '% and trough ' + troughPt.conf + '%">' +
+        return '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto;display:block;min-width:480px;" role="img" aria-label="Confidence score trend across last ' + n + ' verified claims with peak ' + peakPt.conf + '% and trough ' + troughPt.conf + '%">' +
           '<defs><linearGradient id="confAreaGrad" x1="0" y1="0" x2="0" y2="1">' +
-            '<stop offset="0%" stop-color="var(--teal)" stop-opacity="0.26"/>' +
+            '<stop offset="0%" stop-color="var(--teal)" stop-opacity="0.22"/>' +
             '<stop offset="100%" stop-color="var(--teal)" stop-opacity="0.02"/>' +
           '</linearGradient></defs>' +
           gridHtml +
-          '<line x1="' + padL + '" y1="' + avgY.toFixed(1) + '" x2="' + (W - padR) + '" y2="' + avgY.toFixed(1) + '" stroke="var(--teal)" stroke-width="1.4" stroke-dasharray="6 4" opacity="0.75"/>' +
-          '<text x="' + (W - padR - 4) + '" y="' + Math.max(padT + 10, avgY - 5).toFixed(1) + '" text-anchor="end" fill="var(--teal)" font-family="JetBrains Mono, monospace" font-weight="700" font-size="9.5">AVG ' + avg + '%</text>' +
+          rightMarginLabels +
           (areaCoords ? '<polygon points="' + areaCoords + '" fill="url(#confAreaGrad)"/>' : '') +
-          (pts.length > 1 ? '<polyline fill="none" stroke="var(--teal)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" points="' + lineCoords + '"/>' : '') +
+          (pts.length > 1 ? '<polyline fill="none" stroke="var(--teal)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="' + lineCoords + '"/>' : '') +
           xLabels +
           annoHtml +
           dotsHtml +
@@ -12587,15 +12937,27 @@
     }
 
     /* =========================================================================
-       SECTION 9: EXECUTIVE FACT VERIFICATION REPORT (PRESENTATION, CHARTS, FILTERS)
+       SECTION 9: INSTITUTIONAL VERIFICATION DOSSIER (INTELLIGENCE REPORT & INSPECTOR)
        ========================================================================= */
     let reportUI = {
       verdictFilter: 'All',
       searchQuery: '',
+      rigor: 70, // 70 = Standard, 85 = Peer-Review, 95 = Forensic
       editMode: false,
       selectedChartIdx: -1,
+      inspector: null, // { kind: 'claim' | 'audit', idx: number }
       aiBusy: false
     };
+
+    const RIGOR_PROFILES = {
+      70: { threshold: 70, key: 'standard', label: 'Standard', desc: '70% calibration floor' },
+      85: { threshold: 85, key: 'peer', label: 'Peer-Review', desc: '85% calibration floor' },
+      95: { threshold: 95, key: 'forensic', label: 'Forensic', desc: '95% calibration floor' }
+    };
+
+    function getActiveRigor() {
+      return RIGOR_PROFILES[reportUI.rigor] || RIGOR_PROFILES[70];
+    }
 
     function mdCell(val) {
       return String(val == null ? '' : val)
@@ -12605,118 +12967,197 @@
         .trim();
     }
 
+    function plainVerdictLabel(verdict) {
+      if (verdict === 'Supported') return 'Corroborated';
+      if (verdict === 'Contradicted') return 'Disputed';
+      if (verdict === 'Partially supported') return 'Partially Corroborated';
+      return 'Unverified';
+    }
+
+    function sanitizeDossierMeta(raw) {
+      const m = (raw && typeof raw === 'object') ? raw : {};
+      const legacyTitle = String(m.projectTitle || '').trim();
+      const title = (!legacyTitle || /B\.Tech|Assistant — Veritas/i.test(legacyTitle))
+        ? 'Epistemic Verification Dossier'
+        : legacyTitle;
+      const classification = String(m.classification || 'Institutional Intelligence Brief').trim();
+      const analystDesk = String(m.analystDesk || 'Veritas Research Desk').trim();
+      return { projectTitle: title, classification: classification, analystDesk: analystDesk };
+    }
+
     function computeReportStats() {
+      const rigor = getActiveRigor();
+      const floor = rigor.threshold;
       const h = Array.isArray(state.history) ? state.history.filter(function (r) { return r && typeof r === 'object'; }) : [];
       const pinned = Array.isArray(state.pinned) ? state.pinned : [];
-      const audits = Array.isArray(state.audits) ? state.audits : [];
-      const customQuizzes = Array.isArray(state.customQuizzes) ? state.customQuizzes : [];
-      const studioFlashcards = Array.isArray(state.studioFlashcards) ? state.studioFlashcards : [];
-      const leitner = Array.isArray(state.leitner) ? state.leitner : [];
-      const vocabCount = state.wordBook && typeof state.wordBook === 'object' ? Object.keys(state.wordBook).length : 0;
+      const audits = Array.isArray(state.audits) ? state.audits.filter(function (a) { return a && typeof a === 'object'; }) : [];
 
       const counts = { Supported: 0, Contradicted: 0, 'Partially supported': 0, Unverified: 0 };
       let confSum = 0;
       let liveCount = 0;
       let offlineCount = 0;
+      let citedCount = 0;
+      let detailedRationaleCount = 0;
+      let calibratedPassCount = 0;
+      let belowFloorSupportedCount = 0;
+      const confValues = [];
+
       h.forEach(function (r) {
         const v = counts.hasOwnProperty(r.verdict) ? r.verdict : 'Unverified';
+        const c = Math.max(0, Math.min(100, Math.round(Number(r.confidence) || 0)));
         counts[v] = (counts[v] || 0) + 1;
-        confSum += Math.max(0, Math.min(100, Number(r.confidence) || 0));
+        confSum += c;
+        confValues.push(c);
         if (String(r.mode || '').toLowerCase() === 'live') liveCount += 1;
         else offlineCount += 1;
+        if (r.evidenceUrl && isHttpUrl(r.evidenceUrl)) citedCount += 1;
+        if (String(r.reason || r.evidence || '').trim().length >= 28) detailedRationaleCount += 1;
+        if (v === 'Supported' && c >= floor) calibratedPassCount += 1;
+        else if (v === 'Supported' && c < floor) belowFloorSupportedCount += 1;
       });
+
       const avgConf = h.length ? Math.round(confSum / h.length) : 0;
       const supportRate = h.length ? Math.round((counts.Supported / h.length) * 100) : 0;
       const contradictRate = h.length ? Math.round((counts.Contradicted / h.length) * 100) : 0;
       const partialRate = h.length ? Math.round((counts['Partially supported'] / h.length) * 100) : 0;
       const unverifiedRate = h.length ? Math.max(0, 100 - supportRate - contradictRate - partialRate) : 0;
+      const calibratedPassRate = h.length ? Math.round((calibratedPassCount / h.length) * 100) : 0;
 
-      // Transparent Truth Readiness Score (0-100) & Grade
-      let truthScore = 0;
-      let truthGrade = '—';
-      let truthSummaryLabel = 'Ready to Start';
-      if (h.length > 0) {
-        const weightedAcc = ((counts.Supported * 1) + (counts['Partially supported'] * 0.55) + (counts.Unverified * 0.35)) / h.length;
-        truthScore = Math.max(0, Math.min(100, Math.round((weightedAcc * 70) + (avgConf * 0.30))));
-        if (truthScore >= 90 && counts.Contradicted === 0) {
-          truthGrade = 'A+';
-          truthSummaryLabel = 'Highly Reliable';
-        } else if (truthScore >= 80) {
-          truthGrade = 'A';
-          truthSummaryLabel = 'Strong Accuracy';
-        } else if (truthScore >= 68) {
-          truthGrade = 'B';
-          truthSummaryLabel = 'Mostly Reliable';
-        } else if (truthScore >= 52) {
-          truthGrade = 'C';
-          truthSummaryLabel = 'Mixed — Review Carefully';
+      const avgAuditTrust = audits.length
+        ? Math.round(audits.reduce(function (acc, a) { return acc + (Number(a.trustScore) || 0); }, 0) / audits.length)
+        : 0;
+
+      // 5-Axis Epistemic Telemetry (derived strictly from #verify + #audit data & active Rigor)
+      let accuracyAxis = 0;
+      let precisionAxis = 0;
+      let groundingAxis = 0;
+      let consistencyAxis = 0;
+      let specificityAxis = 0;
+
+      if (h.length > 0 || audits.length > 0) {
+        const claimAcc = h.length
+          ? Math.max(0, Math.min(100, Math.round(((counts.Supported * 1 + counts['Partially supported'] * 0.5 - counts.Contradicted * 0.6) / h.length) * 100)))
+          : avgAuditTrust;
+        accuracyAxis = audits.length && h.length
+          ? Math.round(claimAcc * 0.72 + avgAuditTrust * 0.28)
+          : claimAcc;
+
+        const rigorAdj = h.length
+          ? Math.round((calibratedPassRate * 0.65) + (Math.min(100, Math.round((avgConf / floor) * 85)) * 0.35))
+          : Math.max(0, Math.min(100, Math.round((avgAuditTrust / floor) * 85)));
+        precisionAxis = Math.max(0, Math.min(100, rigorAdj));
+
+        const urlCoverage = h.length ? (citedCount / h.length) : 0;
+        const liveCoverage = h.length ? (liveCount / h.length) : 0;
+        groundingAxis = h.length
+          ? Math.max(15, Math.min(100, Math.round((urlCoverage * 60) + (liveCoverage * 40))))
+          : Math.min(92, Math.max(45, avgAuditTrust));
+
+        if (confValues.length > 1) {
+          const variance = confValues.reduce(function (acc, x) { return acc + Math.pow(x - avgConf, 2); }, 0) / confValues.length;
+          const stdDev = Math.sqrt(variance);
+          const stability = Math.max(20, Math.min(100, Math.round(100 - stdDev * 1.45)));
+          const alignmentPenalty = audits.length ? Math.round(Math.abs(avgConf - avgAuditTrust) * 0.25) : 0;
+          consistencyAxis = Math.max(15, Math.min(100, stability - alignmentPenalty));
+        } else if (confValues.length === 1) {
+          consistencyAxis = Math.min(92, Math.max(40, confValues[0]));
         } else {
-          truthGrade = 'D';
-          truthSummaryLabel = 'High Risk — Fix Errors First';
+          consistencyAxis = Math.min(90, Math.max(40, avgAuditTrust));
+        }
+
+        const rationaleRatio = h.length ? (detailedRationaleCount / h.length) : 0;
+        const auditDepthBoost = audits.length ? Math.min(20, audits.length * 7) : 0;
+        specificityAxis = h.length
+          ? Math.max(20, Math.min(100, Math.round(rationaleRatio * 75 + (urlCoverage * 15) + auditDepthBoost * 0.5)))
+          : Math.min(90, 50 + auditDepthBoost);
+      }
+
+      const radarAxes = [
+        { label: 'Accuracy', value: accuracyAxis },
+        { label: 'Precision', value: precisionAxis },
+        { label: 'Grounding', value: groundingAxis },
+        { label: 'Consistency', value: consistencyAxis },
+        { label: 'Specificity', value: specificityAxis }
+      ];
+
+      // Epistemic Integrity Score (0–100) weighted across all 5 axes
+      let integrityScore = 0;
+      let integrityTier = 'Awaiting Evidence';
+      let integrityTone = '';
+      if (h.length > 0 || audits.length > 0) {
+        integrityScore = Math.max(
+          0,
+          Math.min(
+            100,
+            Math.round(
+              accuracyAxis * 0.30 +
+              precisionAxis * 0.25 +
+              groundingAxis * 0.20 +
+              consistencyAxis * 0.12 +
+              specificityAxis * 0.13
+            )
+          )
+        );
+        if (integrityScore >= 85 && counts.Contradicted === 0) {
+          integrityTier = 'Institutional Grade';
+          integrityTone = 'good';
+        } else if (integrityScore >= 70 && counts.Contradicted === 0) {
+          integrityTier = 'High Integrity';
+          integrityTone = 'good';
+        } else if (integrityScore >= 55) {
+          integrityTier = 'Conditional — Review Required';
+          integrityTone = 'warn';
+        } else {
+          integrityTier = 'Compromised — Disputed Evidence';
+          integrityTone = 'bad';
         }
       }
 
-      const avgAuditTrust = audits.length
-        ? Math.round(audits.reduce(function (acc, a) { return acc + (Number(a && a.trustScore) || 0); }, 0) / audits.length)
-        : 0;
-      const customQuizQuestions = customQuizzes.reduce(function (acc, q) {
-        return acc + (Array.isArray(q && q.questions) ? q.questions.length : 0);
-      }, 0);
+      const corroboratedList = h.map(function (r, idx) { return { item: r, idx: idx }; }).filter(function (x) { return x.item.verdict === 'Supported'; });
+      const disputedList = h.map(function (r, idx) { return { item: r, idx: idx }; }).filter(function (x) { return x.item.verdict === 'Contradicted'; });
+      const unresolvedList = h.map(function (r, idx) { return { item: r, idx: idx }; }).filter(function (x) { return x.item.verdict === 'Partially supported' || x.item.verdict === 'Unverified'; });
 
-      const g = state.games || {};
-      const ch = g.chronoheist || {};
-      const rv = g.riddleverse || {};
-      const vault = g.vault || {};
-      const totalPuzzlesSolved =
-        (Number(ch.vaultsCracked) || 0) +
-        (Number(rv.riddlesSolved) || 0) +
-        (Number(vault.solved) || 0) +
-        (Number(g.blitz && g.blitz.liesCaught) || 0) +
-        (Number(g.interceptor && g.interceptor.intercepted) || 0) +
-        (Number(g.chronicles && g.chronicles.casesSolved) || 0) +
-        (Number(g.court && g.court.sustained) || 0) +
-        (Number(g.forge && g.forge.forged) || 0) +
-        (Number(g.newsroom && g.newsroom.caught) || 0) +
-        (Number(g.tower && g.tower.defeated) || 0);
-      const peakIq = Math.max(100, Number(vault.bestIq) || 100) + (Number(ch.bestIqGain) || 0);
-
-      const topVerified = h.filter(function (r) { return r.verdict === 'Supported'; });
-      const topFlagged = h.filter(function (r) { return r.verdict === 'Contradicted'; });
-      const needsReview = h.filter(function (r) { return r.verdict === 'Partially supported' || r.verdict === 'Unverified'; });
-
-      // Auto-generated plain-English takeaways so the report is crystal clear immediately
-      const autoTakeaways = [];
-      if (h.length === 0) {
-        autoTakeaways.push('No claims have been verified yet. Click "Run 4-Claim Demo Batch" above to see how a finished report looks, or check your own claim in Verify.');
-        autoTakeaways.push('Your report automatically combines verified claims, AI Hallucination Audits, uploaded Quizzes, Word Book vocabulary, and Arcade IQ progress in one place.');
-        autoTakeaways.push('When you are ready to submit or share, export in one click as Markdown (.md), JSON, Plain Summary, or Print/PDF.');
+      const autoFindings = [];
+      if (h.length === 0 && audits.length === 0) {
+        autoFindings.push('No verification records logged yet. Run a claim in Claim Verifier, complete a Hallucination Audit, or run the 4-claim calibration batch above.');
+        autoFindings.push('Calibration Rigor is set to ' + rigor.label + ' (' + floor + '% floor). Switching rigor dynamically recalibrates the Epistemic Integrity Score and 5-axis radar.');
+        autoFindings.push('Click any row in the Claim Ledger or Hallucination Audit Log to open the slide-over Inspector Drawer for Claim vs. Source diff analysis.');
       } else {
-        autoTakeaways.push(
-          'Overall reliability is ' + truthSummaryLabel + ' (Grade ' + truthGrade + ', ' + truthScore + '/100): ' +
-          counts.Supported + ' of ' + h.length + ' claim' + (h.length === 1 ? '' : 's') + ' verified true (' + supportRate + '%), ' +
-          'with an average evidence confidence of ' + avgConf + '%.'
+        autoFindings.push(
+          'Epistemic Integrity Score stands at ' + integrityScore + '/100 (' + integrityTier + ') under ' + rigor.label + ' calibration (' + floor + '% floor): ' +
+          counts.Supported + ' corroborated, ' + counts.Contradicted + ' disputed, and ' + (counts['Partially supported'] + counts.Unverified) + ' unresolved across ' + h.length + ' verified claim' + (h.length === 1 ? '' : 's') + '.'
         );
-        if (topFlagged.length > 0) {
-          autoTakeaways.push(
-            'Biggest error caught: “' + String(topFlagged[0].claim || '').slice(0, 110) + (String(topFlagged[0].claim || '').length > 110 ? '…' : '') + '” — ' +
-            (topFlagged[0].reason || 'contradicted by trusted sources.')
+        if (belowFloorSupportedCount > 0) {
+          autoFindings.push(
+            belowFloorSupportedCount + ' corroborated claim' + (belowFloorSupportedCount === 1 ? ' falls' : 's fall') + ' below the ' + rigor.label + ' ' + floor + '% confidence floor and require stronger primary corroboration.'
           );
-        } else if (topVerified.length > 0) {
-          autoTakeaways.push(
-            'Strongest verified fact: “' + String(topVerified[0].claim || '').slice(0, 110) + (String(topVerified[0].claim || '').length > 110 ? '…' : '') + '” (' + Math.round(Number(topVerified[0].confidence) || 0) + '% confidence).'
+        } else if (disputedList.length > 0) {
+          const topD = disputedList[0].item;
+          autoFindings.push(
+            'Primary dispute: “' + String(topD.claim || '').slice(0, 110) + (String(topD.claim || '').length > 110 ? '…' : '') + '” — ' +
+            (topD.reason || 'contradicted by primary evidence.')
+          );
+        } else if (corroboratedList.length > 0) {
+          const topC = corroboratedList[0].item;
+          autoFindings.push(
+            'Lead corroborated finding: “' + String(topC.claim || '').slice(0, 110) + (String(topC.claim || '').length > 110 ? '…' : '') + '” (' + Math.round(Number(topC.confidence) || 0) + '% confidence).'
           );
         }
-        if (topFlagged.length > 0 || needsReview.length > 0) {
-          autoTakeaways.push(
-            'Recommended next step: Review the ' + (topFlagged.length + needsReview.length) + ' flagged or uncertain item' + ((topFlagged.length + needsReview.length) === 1 ? '' : 's') +
-            ' highlighted below before publishing or citing them.'
+        if (audits.length > 0) {
+          autoFindings.push(
+            'Hallucination Audit coverage: ' + audits.length + ' passage audit' + (audits.length === 1 ? '' : 's') + ' archived with a mean trust score of ' + avgAuditTrust + '/100.'
+          );
+        } else if (disputedList.length > 0 || unresolvedList.length > 0) {
+          autoFindings.push(
+            'Action required: Inspect the ' + (disputedList.length + unresolvedList.length) + ' disputed or unresolved claim' + ((disputedList.length + unresolvedList.length) === 1 ? '' : 's') + ' via the Inspector Drawer before publication.'
           );
         } else {
-          autoTakeaways.push('Recommended next step: All checked claims passed verification—you can safely copy the plain summary or download the full report.');
+          autoFindings.push('All logged claims satisfy ' + rigor.label + ' calibration with zero disputes; dossier is cleared for institutional export.');
         }
       }
 
       return {
+        rigor,
         h,
         pinned,
         audits,
@@ -12728,57 +13169,75 @@
         unverifiedRate,
         liveCount,
         offlineCount,
-        truthScore,
-        truthGrade,
-        truthSummaryLabel,
+        citedCount,
+        calibratedPassCount,
+        calibratedPassRate,
+        belowFloorSupportedCount,
         avgAuditTrust,
-        customQuizzesCount: customQuizzes.length,
-        customQuizQuestions,
-        vocabCount,
-        flashcardsCount: studioFlashcards.length + leitner.length,
-        totalPuzzlesSolved,
-        peakIq,
-        chronoBestChapter: Number(ch.bestChapter) || 1,
-        riddleBestLayer: Number(rv.bestLayer) || 1,
-        topVerified,
-        topFlagged,
-        needsReview,
-        autoTakeaways
+        radarAxes,
+        integrityScore,
+        integrityTier,
+        integrityTone,
+        corroboratedList,
+        disputedList,
+        unresolvedList,
+        autoFindings
       };
     }
 
-    function plainVerdictLabel(verdict) {
-      if (verdict === 'Supported') return 'Verified True';
-      if (verdict === 'Contradicted') return 'Flagged False';
-      if (verdict === 'Partially supported') return 'Partially True';
-      return 'Unverified';
+    function buildClientExecutiveBrief(stats) {
+      const s = stats || computeReportStats();
+      const floor = s.rigor.threshold;
+      const summary = s.h.length === 0 && s.audits.length === 0
+        ? 'No verification claims or hallucination audits have been logged yet. Submit claims in Claim Verifier or run the 4-claim calibration batch to synthesize an executive intelligence brief.'
+        : 'Under ' + s.rigor.label + ' calibration (' + floor + '% confidence threshold), this dossier achieves an Epistemic Integrity Score of ' + s.integrityScore + '/100 (' + s.integrityTier + '). ' +
+          'Across ' + s.h.length + ' verified claim' + (s.h.length === 1 ? '' : 's') + ', ' + s.counts.Supported + ' (' + s.supportRate + '%) are corroborated, ' + s.counts.Contradicted + ' (' + s.contradictRate + '%) are disputed, and ' + (s.counts['Partially supported'] + s.counts.Unverified) + ' remain unresolved, with ' + s.calibratedPassCount + '/' + s.h.length + ' clearing the ' + floor + '% calibration floor.' +
+          (s.audits.length ? ' Archived Hallucination Audits (' + s.audits.length + ') average ' + s.avgAuditTrust + '/100 trust.' : '');
+
+      const recs = [];
+      if (s.disputedList.length > 0) {
+        recs.push('Remediate or retract the ' + s.disputedList.length + ' disputed claim' + (s.disputedList.length === 1 ? '' : 's') + ' flagged against primary reference sources before distribution.');
+      }
+      if (s.belowFloorSupportedCount > 0) {
+        recs.push('Gather secondary primary citations for the ' + s.belowFloorSupportedCount + ' corroborated claim' + (s.belowFloorSupportedCount === 1 ? '' : 's') + ' scoring below the ' + floor + '% ' + s.rigor.label + ' floor.');
+      }
+      if (s.offlineCount > 0 && s.liveCount < s.h.length) {
+        recs.push('Re-verify ' + s.offlineCount + ' offline-resolved claim' + (s.offlineCount === 1 ? '' : 's') + ' against live external sources to increase Grounding (' + s.radarAxes[2].value + '/100).');
+      }
+      if (!recs.length) {
+        recs.push('Evidence quality satisfies ' + s.rigor.label + ' calibration. Archive or export this dossier in Markdown, JSON, or PDF format.');
+      }
+      return {
+        summary: summary,
+        recommendations: recs.slice(0, 3),
+        generatedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        source: 'Local Synthesis'
+      };
     }
 
     function buildReportPlainSummary() {
       const stats = computeReportStats();
-      const meta = state.reportMeta || {};
+      const meta = sanitizeDossierMeta(state.reportMeta);
       const lines = [
-        (meta.projectTitle || 'Veritas Fact Verification Report') + ' (' + todayKey() + ')',
-        'Author: ' + (meta.studentName || 'Student') + ' | Course: ' + (meta.course || 'Veritas Truth Lab'),
-        'Truth Readiness Grade: ' + stats.truthGrade + ' (' + stats.truthScore + '/100 — ' + stats.truthSummaryLabel + ')',
-        'Claims Checked: ' + stats.h.length + ' (Verified True: ' + stats.counts.Supported + ', Flagged False: ' + stats.counts.Contradicted + ', Partially True: ' + stats.counts['Partially supported'] + ', Unverified: ' + stats.counts.Unverified + ')',
-        'Average Confidence: ' + stats.avgConf + '%',
+        meta.projectTitle + ' (' + todayKey() + ')',
+        'Classification: ' + meta.classification + ' | Desk: ' + meta.analystDesk,
+        'Calibration Rigor: ' + stats.rigor.label + ' (' + stats.rigor.threshold + '% floor)',
+        'Epistemic Integrity Score: ' + stats.integrityScore + '/100 — ' + stats.integrityTier,
+        'Radar Metrics: ' + stats.radarAxes.map(function (a) { return a.label + ' ' + a.value; }).join(' · '),
+        'Claims Logged: ' + stats.h.length + ' (Corroborated: ' + stats.counts.Supported + ', Disputed: ' + stats.counts.Contradicted + ', Partially Corroborated: ' + stats.counts['Partially supported'] + ', Unverified: ' + stats.counts.Unverified + ')',
+        'Average Confidence: ' + stats.avgConf + '% | Calibrated Pass Rate: ' + stats.calibratedPassRate + '%',
         '',
-        'Key Takeaways:'
+        'Executive Findings:'
       ];
-      stats.autoTakeaways.forEach(function (t, i) {
+      stats.autoFindings.forEach(function (t, i) {
         lines.push((i + 1) + '. ' + t);
       });
-      if (stats.topFlagged.length) {
-        lines.push('', 'Errors Caught:');
-        stats.topFlagged.slice(0, 5).forEach(function (r) {
-          lines.push('- "' + r.claim + '" -> ' + (r.reason || 'Flagged False'));
+      if (stats.disputedList.length) {
+        lines.push('', 'Disputed Claims:');
+        stats.disputedList.slice(0, 5).forEach(function (entry) {
+          lines.push('- "' + entry.item.claim + '" -> ' + (entry.item.reason || 'Disputed'));
         });
       }
-      lines.push(
-        '',
-        'Learning & Brain Mastery: ' + stats.audits.length + ' AI Audits | ' + stats.customQuizzesCount + ' Uploaded Quizzes | ' + stats.vocabCount + ' Word Book words | ' + stats.totalPuzzlesSolved + ' Arcade puzzles solved (Peak IQ ' + stats.peakIq + ').'
-      );
       return lines.join('\n');
     }
 
@@ -12787,56 +13246,58 @@
       const h = stats.h;
       const pinned = stats.pinned;
       const counts = stats.counts;
-      const meta = state.reportMeta || {};
+      const meta = sanitizeDossierMeta(state.reportMeta);
 
       const lines = [
-        '# ' + mdCell(meta.projectTitle || 'Veritas Truth Lab — Fact Verification Report'),
+        '# ' + mdCell(meta.projectTitle),
         '',
-        '**Author / Student:** ' + mdCell(meta.studentName || 'B.Tech CSE Student') + '  ',
-        '**Course / Department:** ' + mdCell(meta.course || 'B.Tech CSE (Cybersecurity)') + '  ',
-        '**Truth Readiness Grade:** ' + stats.truthGrade + ' (' + stats.truthScore + '/100 — ' + stats.truthSummaryLabel + ')  ',
-        '**Sources Checked:** ' + stats.liveCount + ' Live Wikipedia · ' + stats.offlineCount + ' Offline Reference Notes  ',
+        '**Classification:** ' + mdCell(meta.classification) + '  ',
+        '**Research Desk:** ' + mdCell(meta.analystDesk) + '  ',
+        '**Calibration Rigor:** ' + stats.rigor.label + ' (' + stats.rigor.threshold + '% threshold)  ',
+        '**Epistemic Integrity Score:** ' + stats.integrityScore + '/100 (' + stats.integrityTier + ')  ',
+        '**Evidence Provenance:** ' + stats.liveCount + ' Live Wikipedia · ' + stats.offlineCount + ' Curated Reference Notes  ',
         '**Generated:** ' + new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC',
         '',
         '---',
         '',
-        '## What This Report Means (Plain-English Summary)',
+        '## Executive Verdict',
         ''
       ];
 
-      stats.autoTakeaways.forEach(function (t) {
+      stats.autoFindings.forEach(function (t) {
         lines.push('- ' + mdCell(t));
       });
 
       lines.push(
         '',
-        '## Key Verification Numbers',
+        '## Epistemic Telemetry (5-Axis Profile)',
         '',
-        '- **Claims Checked:** ' + h.length + ' (' + stats.supportRate + '% Verified True · ' + stats.contradictRate + '% Flagged False · ' + stats.partialRate + '% Partially True)',
-        '- **Breakdown:** Verified True: ' + counts.Supported + ' | Flagged False: ' + counts.Contradicted + ' | Partially True: ' + counts['Partially supported'] + ' | Unverified: ' + counts.Unverified,
-        '- **Average Evidence Confidence:** ' + stats.avgConf + '%',
-        '- **Saved in Fact Vault:** ' + pinned.length + ' item(s)',
-        '- **Unified Learning Progress:** ' + stats.audits.length + ' AI Audits (avg trust ' + stats.avgAuditTrust + '/100) · ' + stats.customQuizzesCount + ' Uploaded Quizzes · ' + stats.vocabCount + ' Vocabulary Words · ' + stats.totalPuzzlesSolved + ' Arcade IQ/Brain Puzzles Solved (Peak IQ ' + stats.peakIq + ')',
+        stats.radarAxes.map(function (a) { return '- **' + a.label + ':** ' + a.value + '/100'; }).join('\n'),
         '',
-        '## 1. Checked Claims Summary (' + h.length + ')'
+        '- **Claims Evaluated:** ' + h.length + ' (' + stats.supportRate + '% Corroborated · ' + stats.contradictRate + '% Disputed · ' + stats.partialRate + '% Partially Corroborated)',
+        '- **Calibrated Pass Rate (≥ ' + stats.rigor.threshold + '%):** ' + stats.calibratedPassCount + '/' + h.length + ' (' + stats.calibratedPassRate + '%)',
+        '- **Mean Evidence Confidence:** ' + stats.avgConf + '%',
+        '- **Hallucination Audits Archived:** ' + stats.audits.length + (stats.audits.length ? ' (Mean Trust: ' + stats.avgAuditTrust + '/100)' : ''),
+        '',
+        '## 1. Claim Verification Ledger (' + h.length + ')'
       );
 
       if (h.length) {
-        lines.push('', '| # | Claim | Result | Score | Plain-English Explanation | Source |', '| ---: | --- | --- | ---: | --- | --- |');
+        lines.push('', '| # | Claim | Verdict | Confidence | Rationale | Source |', '| ---: | --- | --- | ---: | --- | --- |');
         h.forEach(function (r, idx) {
           const conf = Math.max(0, Math.min(100, Math.round(Number(r.confidence) || 0)));
-          const modeLabel = String(r.mode || '').toLowerCase() === 'live' ? 'Live Wikipedia' : 'Offline Notes';
+          const modeLabel = String(r.mode || '').toLowerCase() === 'live' ? 'Live Wikipedia' : 'Curated KB';
           const rationale = mdCell(r.reason || r.evidence || '—');
-          const srcTitle = mdCell(r.evidenceTitle || 'No match');
+          const srcTitle = mdCell(r.evidenceTitle || 'No source match');
           const srcCell = (r.evidenceUrl ? '[' + srcTitle + '](' + mdCell(r.evidenceUrl) + ')' : srcTitle) + ' (' + modeLabel + ')';
           lines.push('| ' + (idx + 1) + ' | ' + mdCell(r.claim) + ' | **' + mdCell(plainVerdictLabel(r.verdict || 'Unverified')) + '** | ' + conf + '% | ' + rationale + ' | ' + srcCell + ' |');
         });
       } else {
-        lines.push('', '_No claims checked yet. Check claims in the Verify tab or click "Run 4-Claim Demo Batch" in the Report tab._');
+        lines.push('', '_No claims logged yet._');
       }
 
       if (pinned.length) {
-        lines.push('', '### Saved Fact Vault Highlights (' + pinned.length + ')', '');
+        lines.push('', '### Fact Vault Exhibits (' + pinned.length + ')', '');
         pinned.forEach(function (p, idx) {
           if (!p || typeof p !== 'object') return;
           const pConf = Math.max(0, Math.min(100, Math.round(Number(p.confidence) || 0)));
@@ -12860,7 +13321,7 @@
         a.style.display = 'none';
         a.rel = 'noopener';
         a.href = url;
-        a.download = 'veritas-fact-verification-report-' + todayKey() + '.md';
+        a.download = 'veritas-verification-dossier-' + todayKey() + '.md';
         document.body.appendChild(a);
         a.click();
         a.remove();
@@ -12868,9 +13329,9 @@
           try { URL.revokeObjectURL(url); } catch (_e) {}
         }, 1000);
         SFX.good();
-        toast('Report downloaded as Markdown (.md).', 'good');
+        toast('Verification Dossier exported as Markdown (.md).', 'good');
       } catch (_err) {
-        copyText(md, 'Fact Verification Report (Markdown)');
+        copyText(md, 'Verification Dossier (Markdown)');
       }
     }
 
@@ -12878,23 +13339,24 @@
       const stats = computeReportStats();
       const payload = {
         generatedAt: new Date().toISOString(),
-        meta: state.reportMeta || {},
-        truthGrade: stats.truthGrade,
-        truthScore: stats.truthScore,
-        truthSummaryLabel: stats.truthSummaryLabel,
+        meta: sanitizeDossierMeta(state.reportMeta),
+        calibrationRigor: stats.rigor,
+        epistemicIntegrityScore: stats.integrityScore,
+        integrityTier: stats.integrityTier,
+        radarAxes: stats.radarAxes,
         counts: stats.counts,
         avgConfidence: stats.avgConf,
-        takeaways: stats.autoTakeaways,
-        mastery: {
-          auditsCount: stats.audits.length,
-          avgAuditTrust: stats.avgAuditTrust,
-          customQuizzesCount: stats.customQuizzesCount,
-          vocabCount: stats.vocabCount,
-          flashcardsCount: stats.flashcardsCount,
-          totalPuzzlesSolved: stats.totalPuzzlesSolved,
-          peakIq: stats.peakIq
-        },
-        claims: stats.h
+        calibratedPassRate: stats.calibratedPassRate,
+        findings: stats.autoFindings,
+        claims: stats.h,
+        audits: stats.audits.map(function (a) {
+          return {
+            excerpt: a.excerpt,
+            trustScore: a.trustScore,
+            counts: a.counts,
+            timestamp: a.timestamp
+          };
+        })
       };
       const jsonStr = JSON.stringify(payload, null, 2);
       try {
@@ -12907,7 +13369,7 @@
         a.style.display = 'none';
         a.rel = 'noopener';
         a.href = url;
-        a.download = 'veritas-verification-report-' + todayKey() + '.json';
+        a.download = 'veritas-verification-dossier-' + todayKey() + '.json';
         document.body.appendChild(a);
         a.click();
         a.remove();
@@ -12915,10 +13377,165 @@
           try { URL.revokeObjectURL(url); } catch (_e) {}
         }, 1000);
         SFX.good();
-        toast('Report exported as JSON (.json).', 'good');
+        toast('Verification Dossier exported as JSON (.json).', 'good');
       } catch (_err) {
-        copyText(jsonStr, 'Verification Report (JSON)');
+        copyText(jsonStr, 'Verification Dossier (JSON)');
       }
+    }
+
+    function renderReportInspectorDrawer(stats) {
+      const insp = reportUI.inspector;
+      if (!insp) return '';
+
+      if (insp.kind === 'claim') {
+        const claimItem = stats.h[insp.idx];
+        if (!claimItem) return '';
+        const verdict = claimItem.verdict || 'Unverified';
+        const conf = Math.max(0, Math.min(100, Math.round(Number(claimItem.confidence) || 0)));
+        const floor = stats.rigor.threshold;
+        const delta = conf - floor;
+        const meetsFloor = verdict === 'Supported' && conf >= floor;
+        const modeLabel = String(claimItem.mode || '').toLowerCase() === 'live' ? 'Live Wikipedia API' : 'Curated Reference KB';
+        const diffClass = verdict === 'Supported' ? 'is-corroborated' : verdict === 'Contradicted' ? 'is-disputed' : '';
+        const sourceExcerpt = claimItem.evidence || claimItem.reason || 'No direct source excerpt captured for this claim.';
+        const rationaleText = claimItem.reason && claimItem.reason !== sourceExcerpt ? claimItem.reason : '';
+        const safeUrl = claimItem.evidenceUrl && isHttpUrl(claimItem.evidenceUrl) ? claimItem.evidenceUrl : '';
+
+        return '<div class="inspector-backdrop" data-action="report-inspector-close" role="dialog" aria-modal="true" aria-label="Claim vs. Source Inspector">' +
+          '<aside class="inspector-drawer" data-inspector-stop="1">' +
+            '<div class="inspector-head">' +
+              '<div>' +
+                '<div class="mono subtle" style="font-size:0.72rem;">EVIDENCE INSPECTOR · CLAIM #' + (insp.idx + 1) + '</div>' +
+                '<h3 style="margin:3px 0 0;">Claim vs. Source Diff</h3>' +
+              '</div>' +
+              '<button type="button" class="btn btn-sm" data-action="report-inspector-close" aria-label="Close inspector">Close ×</button>' +
+            '</div>' +
+            '<div class="inspector-body">' +
+              '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:12px 14px;border-radius:var(--radius-sm);border:1px solid var(--border-soft);background:var(--surface-2);">' +
+                '<div>' +
+                  '<div class="mono subtle" style="font-size:0.7rem;">VERDICT</div>' +
+                  '<strong class="verdict-label ' + verdictClass(verdict) + '" style="font-size:0.95rem;">' + esc(plainVerdictLabel(verdict)) + '</strong>' +
+                '</div>' +
+                '<div style="text-align:center;">' +
+                  '<div class="mono subtle" style="font-size:0.7rem;">CONFIDENCE</div>' +
+                  '<strong class="mono" style="font-size:1.05rem;">' + conf + '%</strong>' +
+                '</div>' +
+                '<div style="text-align:right;">' +
+                  '<div class="mono subtle" style="font-size:0.7rem;">' + esc(stats.rigor.label.toUpperCase()) + ' (' + floor + '%)</div>' +
+                  '<strong class="mono" style="font-size:0.84rem;color:' + (meetsFloor ? 'var(--green)' : verdict === 'Contradicted' ? 'var(--red)' : 'var(--amber)') + ';">' +
+                    (verdict === 'Contradicted' ? 'Disputed' : meetsFloor ? 'Pass (+' + delta + ' pts)' : 'Below Floor (' + (delta >= 0 ? '+' + delta : delta) + ' pts)') +
+                  '</strong>' +
+                '</div>' +
+              '</div>' +
+
+              '<div class="inspector-diff-grid">' +
+                '<div class="inspector-diff-pane is-claim">' +
+                  '<div class="mono subtle" style="font-size:0.72rem;margin-bottom:6px;">SUBMITTED CLAIM</div>' +
+                  '<p style="margin:0;font-size:0.95rem;font-weight:600;line-height:1.55;">“' + esc(claimItem.claim || '') + '”</p>' +
+                '</div>' +
+                '<div class="inspector-diff-pane ' + diffClass + '">' +
+                  '<div class="mono subtle" style="font-size:0.72rem;margin-bottom:6px;">RETRIEVED SOURCE EVIDENCE · ' + esc(plainVerdictLabel(verdict).toUpperCase()) + '</div>' +
+                  '<p style="margin:0;font-size:0.9rem;line-height:1.58;">' + esc(sourceExcerpt) + '</p>' +
+                  (rationaleText ? '<p class="muted" style="margin:10px 0 0;padding-top:10px;border-top:1px solid var(--border-soft);font-size:0.84rem;line-height:1.5;"><strong>Analysis:</strong> ' + esc(rationaleText) + '</p>' : '') +
+                '</div>' +
+              '</div>' +
+
+              '<div style="padding:12px 14px;border-radius:var(--radius-sm);border:1px solid var(--border-soft);background:var(--surface-2);font-size:0.84rem;">' +
+                '<div class="mono subtle" style="font-size:0.72rem;margin-bottom:6px;">PROVENANCE &amp; CITATION</div>' +
+                '<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px;">' +
+                  '<span class="muted">Reference Record</span>' +
+                  (safeUrl
+                    ? '<a href="' + esc(safeUrl) + '" target="_blank" rel="noopener noreferrer" style="font-weight:600;">' + esc(claimItem.evidenceTitle || 'Open Source') + ' ↗</a>'
+                    : '<strong>' + esc(claimItem.evidenceTitle || 'No external match') + '</strong>') +
+                '</div>' +
+                '<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;">' +
+                  '<span class="muted">Verification Engine</span>' +
+                  '<span class="mono">' + esc(modeLabel) + '</span>' +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="inspector-foot">' +
+              '<button type="button" class="btn btn-sm" data-action="report-inspector-copy" data-kind="claim" data-idx="' + insp.idx + '">Copy Diff</button>' +
+              '<div class="btn-row">' +
+                '<button type="button" class="btn btn-primary btn-sm" data-action="report-inspector-reverify" data-idx="' + insp.idx + '">Re-verify Claim →</button>' +
+              '</div>' +
+            '</div>' +
+          '</aside>' +
+        '</div>';
+      }
+
+      if (insp.kind === 'audit') {
+        const auditItem = stats.audits[insp.idx];
+        if (!auditItem) return '';
+        const score = Number(auditItem.trustScore) || 0;
+        const scoreCol = score >= 75 ? 'var(--green)' : score >= 48 ? 'var(--amber)' : 'var(--red)';
+        const dt = auditItem.timestamp ? String(auditItem.timestamp).slice(0, 16).replace('T', ' ') : 'Archived';
+        const sentences = (auditItem.report && Array.isArray(auditItem.report.sentences))
+          ? auditItem.report.sentences
+          : (auditItem.report && Array.isArray(auditItem.report.items))
+            ? auditItem.report.items
+            : [];
+        const hasFull = !!(auditItem.report || (auditItem.reportA && auditItem.reportB));
+
+        return '<div class="inspector-backdrop" data-action="report-inspector-close" role="dialog" aria-modal="true" aria-label="Hallucination Audit Inspector">' +
+          '<aside class="inspector-drawer" data-inspector-stop="1">' +
+            '<div class="inspector-head">' +
+              '<div>' +
+                '<div class="mono subtle" style="font-size:0.72rem;">HALLUCINATION AUDIT INSPECTOR · #' + (insp.idx + 1) + '</div>' +
+                '<h3 style="margin:3px 0 0;">Passage &amp; Sentence Diff</h3>' +
+              '</div>' +
+              '<button type="button" class="btn btn-sm" data-action="report-inspector-close" aria-label="Close inspector">Close ×</button>' +
+            '</div>' +
+            '<div class="inspector-body">' +
+              '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:12px 14px;border-radius:var(--radius-sm);border:1px solid var(--border-soft);background:var(--surface-2);">' +
+                '<div>' +
+                  '<div class="mono subtle" style="font-size:0.7rem;">TRUST SCORE</div>' +
+                  '<strong class="mono" style="font-size:1.15rem;color:' + scoreCol + ';">' + score + '/100</strong>' +
+                '</div>' +
+                '<div class="mono" style="font-size:0.82rem;">' +
+                  '<span style="color:var(--green);">Corroborated ' + ((auditItem.counts && auditItem.counts.green) || 0) + '</span> · ' +
+                  '<span style="color:var(--amber);">Uncertain ' + ((auditItem.counts && auditItem.counts.amber) || 0) + '</span> · ' +
+                  '<span style="color:var(--red);">Disputed ' + ((auditItem.counts && auditItem.counts.red) || 0) + '</span>' +
+                '</div>' +
+                '<div class="mono subtle" style="font-size:0.74rem;">' + esc(dt) + '</div>' +
+              '</div>' +
+
+              '<div class="inspector-diff-pane is-claim">' +
+                '<div class="mono subtle" style="font-size:0.72rem;margin-bottom:6px;">AUDITED PASSAGE EXCERPT</div>' +
+                '<p style="margin:0;font-size:0.9rem;line-height:1.58;">' + esc(auditItem.excerpt || 'Hallucination Audit Record') + '</p>' +
+              '</div>' +
+
+              (sentences.length
+                ? '<div>' +
+                    '<div class="mono subtle" style="font-size:0.72rem;margin-bottom:8px;">SENTENCE-LEVEL EVIDENCE DIFF (' + sentences.length + ')</div>' +
+                    '<div style="display:flex;flex-direction:column;gap:8px;">' +
+                      sentences.slice(0, 12).map(function (sn) {
+                        const sv = sn.verdict || (sn.status === 'green' ? 'Supported' : sn.status === 'red' ? 'Contradicted' : 'Unverified');
+                        const paneCls = sv === 'Supported' ? 'is-corroborated' : sv === 'Contradicted' ? 'is-disputed' : '';
+                        return '<div class="inspector-diff-pane ' + paneCls + '" style="padding:10px 12px;">' +
+                          '<div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:4px;font-size:0.76rem;">' +
+                            '<strong class="verdict-label ' + verdictClass(sv) + '">' + esc(plainVerdictLabel(sv)) + '</strong>' +
+                            '<span class="mono subtle">' + Math.round(Number(sn.confidence) || 0) + '%</span>' +
+                          '</div>' +
+                          '<div style="font-size:0.86rem;font-weight:500;margin-bottom:4px;">“' + esc(sn.sentence || sn.claim || '') + '”</div>' +
+                          '<div class="muted" style="font-size:0.8rem;line-height:1.45;">' + esc(sn.reason || sn.evidence || 'Evaluated against reference sources.') + '</div>' +
+                        '</div>';
+                      }).join('') +
+                    '</div>' +
+                  '</div>'
+                : '<p class="muted" style="margin:0;font-size:0.86rem;">Open the full audit workspace below to inspect interactive sentence highlights and side-by-side comparisons.</p>') +
+            '</div>' +
+            '<div class="inspector-foot">' +
+              '<button type="button" class="btn btn-sm" data-action="report-inspector-close">Close</button>' +
+              (hasFull
+                ? '<button type="button" class="btn btn-primary btn-sm" data-action="audit-open-saved" data-idx="' + insp.idx + '">Open Full Audit →</button>'
+                : '<a href="#audit" class="btn btn-primary btn-sm">Open Audit Workspace →</a>') +
+            '</div>' +
+          '</aside>' +
+        '</div>';
+      }
+
+      return '';
     }
 
     function renderReportView() {
@@ -12927,10 +13544,13 @@
       const pinned = stats.pinned;
       const counts = stats.counts;
       const avgConf = stats.avgConf;
-      const meta = state.reportMeta || { studentName: 'B.Tech CSE Student', course: 'B.Tech CSE (Cybersecurity)', projectTitle: 'AI Fact Verification Assistant' };
+      const rigor = stats.rigor;
+      const meta = sanitizeDossierMeta(state.reportMeta);
 
       const qLower = String(reportUI.searchQuery || '').trim().toLowerCase();
-      const filteredHistory = h.filter(function (r) {
+      const indexedHistory = h.map(function (r, idx) { return { r: r, idx: idx }; });
+      const filteredHistory = indexedHistory.filter(function (entry) {
+        const r = entry.r;
         if (!r) return false;
         const vMatch = reportUI.verdictFilter === 'All' || (r.verdict || 'Unverified') === reportUI.verdictFilter;
         if (!vMatch) return false;
@@ -12941,224 +13561,236 @@
 
       const filterTabs = [
         { value: 'All', label: 'All (' + h.length + ')' },
-        { value: 'Supported', label: 'True (' + counts.Supported + ')' },
-        { value: 'Contradicted', label: 'False (' + counts.Contradicted + ')' },
+        { value: 'Supported', label: 'Corroborated (' + counts.Supported + ')' },
+        { value: 'Contradicted', label: 'Disputed (' + counts.Contradicted + ')' },
         { value: 'Partially supported', label: 'Partial (' + counts['Partially supported'] + ')' },
         { value: 'Unverified', label: 'Unverified (' + counts.Unverified + ')' }
       ];
 
       const claimsRows = filteredHistory.length
-        ? filteredHistory.map(function (r) {
+        ? filteredHistory.map(function (entry) {
+            const r = entry.r;
+            const origIdx = entry.idx;
             const conf = Math.max(0, Math.min(100, Math.round(Number(r.confidence) || 0)));
             const verdict = r.verdict || 'Unverified';
-            const barColor = verdict === 'Supported' ? 'var(--green)' : verdict === 'Contradicted' ? 'var(--red)' : verdict === 'Partially supported' ? 'var(--amber)' : 'var(--ink-subtle)';
-            const modeLabel = String(r.mode || '').toLowerCase() === 'live' ? 'Live Wikipedia' : 'Offline Notes';
-            const rationale = r.reason || r.evidence || 'No extra explanation available.';
-            return '<tr>' +
-              '<td style="min-width:210px;font-weight:500;">' + esc(r.claim || '') + '</td>' +
-              '<td style="white-space:nowrap;"><strong class="verdict-label ' + verdictClass(verdict) + '">' + esc(plainVerdictLabel(verdict)) + '</strong></td>' +
-              '<td style="min-width:105px;">' +
-                '<div class="mono" style="font-size:0.84rem;font-weight:700;">' + conf + '%</div>' +
-                '<div style="height:5px;border-radius:999px;background:var(--border-soft);overflow:hidden;margin-top:4px;"><div style="height:100%;width:' + conf + '%;background:' + barColor + ';"></div></div>' +
+            const belowFloor = verdict === 'Supported' && conf < rigor.threshold;
+            const barColor = verdict === 'Supported'
+              ? (belowFloor ? 'var(--amber)' : 'var(--green)')
+              : verdict === 'Contradicted'
+                ? 'var(--red)'
+                : verdict === 'Partially supported'
+                  ? 'var(--amber)'
+                  : 'var(--ink-subtle)';
+            const modeLabel = String(r.mode || '').toLowerCase() === 'live' ? 'Live Wikipedia' : 'Curated KB';
+            const rationale = r.reason || r.evidence || 'No analytical rationale recorded.';
+            const isSel = reportUI.inspector && reportUI.inspector.kind === 'claim' && reportUI.inspector.idx === origIdx;
+            const safeUrl = r.evidenceUrl && isHttpUrl(r.evidenceUrl) ? r.evidenceUrl : '';
+            return '<tr class="dossier-row-clickable' + (isSel ? ' is-selected' : '') + '" data-action="report-inspect-claim" data-idx="' + origIdx + '">' +
+              '<td style="min-width:190px;max-width:290px;font-weight:500;">' + esc(r.claim || '') + '</td>' +
+              '<td style="white-space:nowrap;">' +
+                '<strong class="verdict-label ' + verdictClass(verdict) + '">' + esc(plainVerdictLabel(verdict)) + '</strong>' +
+                (belowFloor ? '<div class="mono" style="font-size:0.68rem;color:var(--amber);margin-top:3px;">Below ' + rigor.threshold + '% floor</div>' : '') +
               '</td>' +
-              '<td style="min-width:240px;font-size:0.86rem;line-height:1.45;">' + esc(rationale) + '</td>' +
-              '<td>' + (r.evidenceUrl ? '<a href="' + esc(r.evidenceUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(r.evidenceTitle || 'Source') + ' ↗</a>' : '<span class="subtle">' + esc(r.evidenceTitle || 'No match') + '</span>') + '<div class="subtle" style="font-size:0.74rem;margin-top:2px;">' + esc(modeLabel) + '</div></td>' +
+              '<td style="min-width:96px;white-space:nowrap;">' +
+                '<div class="mono" style="font-size:0.84rem;font-weight:700;">' + conf + '%</div>' +
+                '<div style="height:5px;border-radius:999px;background:var(--border-soft);overflow:hidden;margin-top:4px;max-width:86px;"><div style="height:100%;width:' + conf + '%;background:' + barColor + ';"></div></div>' +
+              '</td>' +
+              '<td style="min-width:200px;max-width:340px;font-size:0.83rem;line-height:1.45;color:var(--ink-muted);">' + esc(rationale) + '</td>' +
+              '<td style="min-width:140px;">' +
+                (safeUrl
+                  ? '<a href="' + esc(safeUrl) + '" target="_blank" rel="noopener noreferrer" data-inspector-stop="1">' + esc(r.evidenceTitle || 'Source') + ' ↗</a>'
+                  : '<span class="subtle">' + esc(r.evidenceTitle || 'No match') + '</span>') +
+                '<div class="subtle mono" style="font-size:0.71rem;margin-top:2px;">' + esc(modeLabel) + '</div>' +
+              '</td>' +
+              '<td class="no-print" style="white-space:nowrap;text-align:right;">' +
+                '<button type="button" class="btn btn-sm" data-action="report-inspect-claim" data-idx="' + origIdx + '">Inspect</button>' +
+              '</td>' +
             '</tr>';
           }).join('')
-        : '<tr><td colspan="5" class="muted">No claims match your current filter or search. Try clearing the search box, or click “Run 4-Claim Demo Batch” above.</td></tr>';
+        : '<tr><td colspan="6" class="muted" style="padding:18px;">No claims match the active filter or search query. Adjust filters or run the 4-claim calibration batch above.</td></tr>';
 
-      let bannerTone = '';
-      let bannerBadge = 'READY TO SUMMARIZE';
-      let bannerHeadline = 'No claims checked yet';
-      let bannerDetail = 'Check claims in the Verify tab or click “Run 4-Claim Demo Batch” to generate your complete pass/fail report.';
+      let bannerTone = stats.integrityTone;
+      let bannerHeadline = 'Awaiting verification evidence';
+      let bannerDetail = 'Submit claims in Claim Verifier or run the 4-claim calibration batch to populate the Executive Verdict.';
       if (h.length > 0) {
         if (counts.Contradicted > 0) {
-          bannerTone = 'bad';
-          bannerBadge = 'ERRORS FOUND · GRADE ' + stats.truthGrade;
-          bannerHeadline = counts.Contradicted + ' false claim' + (counts.Contradicted === 1 ? '' : 's') + ' caught out of ' + h.length + ' checked';
-          bannerDetail = counts.Supported + ' matched trusted sources, ' + counts.Contradicted + ' contradicted the facts, and ' + (counts['Partially supported'] + counts.Unverified) + ' need closer review.';
-        } else if (counts['Partially supported'] + counts.Unverified > 0) {
-          bannerTone = 'warn';
-          bannerBadge = 'NEEDS REVIEW · GRADE ' + stats.truthGrade;
-          bannerHeadline = 'No false claims found, but ' + (counts['Partially supported'] + counts.Unverified) + ' need extra checking';
-          bannerDetail = counts.Supported + ' verified true out of ' + h.length + ' checked (' + avgConf + '% average confidence).';
+          bannerHeadline = counts.Contradicted + ' disputed claim' + (counts.Contradicted === 1 ? '' : 's') + ' identified across ' + h.length + ' evaluated record' + (h.length === 1 ? '' : 's');
+          bannerDetail = counts.Supported + ' corroborated (' + stats.calibratedPassCount + ' clearing the ' + rigor.threshold + '% ' + rigor.label + ' floor), ' + counts.Contradicted + ' disputed, and ' + (counts['Partially supported'] + counts.Unverified) + ' unresolved.';
+        } else if (stats.belowFloorSupportedCount > 0 || (counts['Partially supported'] + counts.Unverified > 0)) {
+          bannerHeadline = 'Zero disputed claims, with ' + (stats.belowFloorSupportedCount + counts['Partially supported'] + counts.Unverified) + ' item(s) below ' + rigor.label + ' calibration';
+          bannerDetail = stats.calibratedPassCount + ' of ' + h.length + ' claim' + (h.length === 1 ? '' : 's') + ' satisfy the ' + rigor.threshold + '% confidence threshold (' + avgConf + '% mean confidence).';
         } else {
-          bannerTone = 'good';
-          bannerBadge = 'ALL VERIFIED · GRADE ' + stats.truthGrade;
-          bannerHeadline = 'All ' + h.length + ' checked claim' + (h.length === 1 ? '' : 's') + ' matched trusted sources';
-          bannerDetail = 'Zero errors or contradictions found (' + avgConf + '% average confidence).';
+          bannerHeadline = 'All ' + h.length + ' evaluated claim' + (h.length === 1 ? '' : 's') + ' corroborated above ' + rigor.label + ' calibration';
+          bannerDetail = 'Zero disputes detected · ' + avgConf + '% mean confidence across ' + stats.liveCount + ' live and ' + stats.offlineCount + ' reference checks.';
         }
       }
 
+      const scoreAccent = stats.integrityScore >= 80
+        ? 'var(--green)'
+        : stats.integrityScore >= 60
+          ? 'var(--teal)'
+          : stats.integrityScore >= 40
+            ? 'var(--amber)'
+            : h.length || stats.audits.length
+              ? 'var(--red)'
+              : 'var(--ink-subtle)';
+
       const proportionBarHtml = h.length > 0
-        ? '<div style="margin-top:14px;">' +
-            '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px;font-size:0.78rem;" class="mono subtle">' +
-              '<span>Verdict Breakdown Bar</span>' +
-              '<span>True ' + stats.supportRate + '% · Partial ' + stats.partialRate + '% · False ' + stats.contradictRate + '% · Unverified ' + stats.unverifiedRate + '%</span>' +
+        ? '<div style="margin-top:16px;">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:6px;font-size:0.75rem;" class="mono subtle">' +
+              '<span>Verdict Distribution</span>' +
+              '<span>Corroborated ' + stats.supportRate + '% · Partial ' + stats.partialRate + '% · Disputed ' + stats.contradictRate + '% · Unverified ' + stats.unverifiedRate + '%</span>' +
             '</div>' +
-            '<div style="display:flex;height:10px;border-radius:999px;overflow:hidden;background:var(--border-soft);gap:2px;">' +
-              (counts.Supported ? '<div style="width:' + stats.supportRate + '%;background:var(--green);" title="Verified True: ' + counts.Supported + '"></div>' : '') +
-              (counts['Partially supported'] ? '<div style="width:' + stats.partialRate + '%;background:var(--amber);" title="Partially True: ' + counts['Partially supported'] + '"></div>' : '') +
-              (counts.Contradicted ? '<div style="width:' + stats.contradictRate + '%;background:var(--red);" title="Flagged False: ' + counts.Contradicted + '"></div>' : '') +
+            '<div style="display:flex;height:8px;border-radius:999px;overflow:hidden;background:var(--border-soft);gap:2px;">' +
+              (counts.Supported ? '<div style="width:' + stats.supportRate + '%;background:var(--green);" title="Corroborated: ' + counts.Supported + '"></div>' : '') +
+              (counts['Partially supported'] ? '<div style="width:' + stats.partialRate + '%;background:var(--amber);" title="Partially Corroborated: ' + counts['Partially supported'] + '"></div>' : '') +
+              (counts.Contradicted ? '<div style="width:' + stats.contradictRate + '%;background:var(--red);" title="Disputed: ' + counts.Contradicted + '"></div>' : '') +
               (counts.Unverified ? '<div style="width:' + stats.unverifiedRate + '%;background:var(--ink-subtle);" title="Unverified: ' + counts.Unverified + '"></div>' : '') +
             '</div>' +
           '</div>'
         : '';
 
-      const gradeAccent = stats.truthGrade === 'A+' || stats.truthGrade === 'A' ? 'var(--green)' : stats.truthGrade === 'B' ? 'var(--teal)' : stats.truthGrade === 'C' ? 'var(--amber)' : stats.truthGrade === 'D' ? 'var(--red)' : 'var(--ink-subtle)';
-
-      const dossierHtml = '<div class="dossier-header">' +
-        '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;">' +
-          '<div style="flex:1;min-width:240px;">' +
-            '<span class="kicker">Executive Verification Dossier · ' + todayKey() + '</span>' +
-            (reportUI.editMode
-              ? '<div class="grid-3" style="gap:10px;margin-top:8px;">' +
-                  '<div><label class="field-label" for="rm-title">Report Title</label><input type="text" id="rm-title" data-report-meta="projectTitle" value="' + esc(meta.projectTitle || '') + '" /></div>' +
-                  '<div><label class="field-label" for="rm-student">Author / Student</label><input type="text" id="rm-student" data-report-meta="studentName" value="' + esc(meta.studentName || '') + '" /></div>' +
-                  '<div><label class="field-label" for="rm-course">Course / Department</label><input type="text" id="rm-course" data-report-meta="course" value="' + esc(meta.course || '') + '" /></div>' +
-                '</div>'
-              : '<h2 style="margin-bottom:4px;">' + esc(meta.projectTitle || 'AI Fact Verification Report') + '</h2>' +
-                '<div class="meta-row"><span><strong>Author:</strong> ' + esc(meta.studentName || 'Student') + '</span><span>·</span><span><strong>Course:</strong> ' + esc(meta.course || 'B.Tech CSE') + '</span><span>·</span><span><strong>Sources:</strong> ' + stats.liveCount + ' Live Wikipedia · ' + stats.offlineCount + ' Offline</span></div>') +
-          '</div>' +
-          '<div style="display:flex;align-items:center;gap:12px;">' +
-            '<div style="text-align:center;padding:8px 14px;border-radius:12px;border:1px solid var(--border-soft);background:var(--surface);min-width:112px;">' +
-              '<div class="mono subtle" style="font-size:0.68rem;">TRUTH GRADE</div>' +
-              '<div class="mono" style="font-size:1.65rem;font-weight:800;line-height:1.1;color:' + gradeAccent + ';">' + esc(stats.truthGrade) + '</div>' +
-              '<div class="mono subtle" style="font-size:0.72rem;">' + (h.length ? stats.truthScore + '/100' : 'No data') + '</div>' +
-            '</div>' +
-            '<button type="button" class="btn btn-sm no-print" data-action="report-toggle-edit">' + (reportUI.editMode ? '✓ Done Editing' : '✎ Edit Details') + '</button>' +
-          '</div>' +
-        '</div>' +
-        '<div class="report-verdict-banner ' + bannerTone + '">' +
+      const executiveIntelHtml = '<div class="dossier-intel-grid">' +
+        '<div class="dossier-header" style="margin-bottom:0;display:flex;flex-direction:column;justify-content:space-between;">' +
           '<div>' +
-            '<div class="mono" style="font-size:0.74rem;font-weight:800;letter-spacing:0.04em;">' + esc(bannerBadge) + '</div>' +
-            '<strong style="font-size:1.05rem;">' + esc(bannerHeadline) + '</strong>' +
-            '<p class="muted" style="margin:3px 0 0;font-size:0.86rem;">' + esc(bannerDetail) + '</p>' +
+            '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;">' +
+              '<div style="flex:1;min-width:220px;">' +
+                '<div class="mono subtle" style="font-size:0.74rem;">' + esc(meta.classification) + ' · ' + esc(meta.analystDesk) + ' · ' + todayKey() + '</div>' +
+                (reportUI.editMode
+                  ? '<div class="grid-3" style="gap:10px;margin-top:10px;">' +
+                      '<div><label class="field-label" for="rm-title">Dossier Title</label><input type="text" id="rm-title" data-report-meta="projectTitle" value="' + esc(meta.projectTitle) + '" /></div>' +
+                      '<div><label class="field-label" for="rm-class">Classification</label><input type="text" id="rm-class" data-report-meta="classification" value="' + esc(meta.classification) + '" /></div>' +
+                      '<div><label class="field-label" for="rm-desk">Research Desk</label><input type="text" id="rm-desk" data-report-meta="analystDesk" value="' + esc(meta.analystDesk) + '" /></div>' +
+                    '</div>'
+                  : '<h2 style="margin:6px 0 4px;">' + esc(meta.projectTitle) + '</h2>' +
+                    '<div class="meta-row" style="font-size:0.8rem;"><span>Live Sources: <strong class="mono">' + stats.liveCount + '</strong></span><span>·</span><span>Reference Notes: <strong class="mono">' + stats.offlineCount + '</strong></span><span>·</span><span>Audits Archived: <strong class="mono">' + stats.audits.length + '</strong></span></div>') +
+              '</div>' +
+              '<div style="display:flex;align-items:flex-start;gap:12px;">' +
+                '<div style="text-align:right;">' +
+                  '<div class="mono subtle" style="font-size:0.7rem;letter-spacing:0.04em;">EPISTEMIC INTEGRITY</div>' +
+                  '<div class="dossier-score-readout" style="justify-content:flex-end;">' +
+                    '<span class="dossier-score-num" style="color:' + scoreAccent + ';">' + (h.length || stats.audits.length ? stats.integrityScore : '—') + '</span>' +
+                    '<span class="mono subtle" style="font-size:0.82rem;">/ 100</span>' +
+                  '</div>' +
+                  '<div class="mono" style="font-size:0.72rem;color:' + scoreAccent + ';margin-top:2px;">' + esc(stats.integrityTier) + '</div>' +
+                '</div>' +
+                '<button type="button" class="btn btn-sm no-print" data-action="report-toggle-edit">' + (reportUI.editMode ? 'Done' : 'Edit') + '</button>' +
+              '</div>' +
+            '</div>' +
+
+            '<div class="report-verdict-banner ' + bannerTone + '" style="margin-top:16px;">' +
+              '<div>' +
+                '<div class="mono subtle" style="font-size:0.72rem;font-weight:700;letter-spacing:0.05em;">EXECUTIVE VERDICT · ' + esc(rigor.label.toUpperCase()) + ' CALIBRATION</div>' +
+                '<strong style="font-size:1.02rem;display:block;margin-top:2px;">' + esc(bannerHeadline) + '</strong>' +
+                '<p class="muted" style="margin:4px 0 0;font-size:0.85rem;line-height:1.5;">' + esc(bannerDetail) + '</p>' +
+              '</div>' +
+            '</div>' +
+
+            proportionBarHtml +
+
+            '<div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--dossier-border);">' +
+              '<div class="mono subtle" style="font-size:0.72rem;margin-bottom:6px;">KEY ANALYTICAL FINDINGS</div>' +
+              '<ul style="margin:0 0 0 18px;padding:0;display:flex;flex-direction:column;gap:5px;font-size:0.86rem;line-height:1.52;">' +
+                stats.autoFindings.map(function (item) {
+                  return '<li>' + esc(item) + '</li>';
+                }).join('') +
+              '</ul>' +
+            '</div>' +
+
+            (state.reportAiSummary && state.reportAiSummary.summary
+              ? '<div class="card-flat" style="margin-top:14px;padding:12px 14px;border-color:var(--teal-border);">' +
+                  '<div class="mono subtle" style="font-size:0.72rem;margin-bottom:4px;">EXECUTIVE BRIEF' + (state.reportAiSummary.source ? ' · ' + esc(state.reportAiSummary.source) : '') + (state.reportAiSummary.generatedAt ? ' · ' + esc(state.reportAiSummary.generatedAt) : '') + '</div>' +
+                  '<p style="margin:0 0 6px;font-size:0.88rem;line-height:1.55;">' + esc(state.reportAiSummary.summary) + '</p>' +
+                  ((state.reportAiSummary.recommendations || []).length
+                    ? '<ul style="margin:4px 0 0 18px;padding:0;font-size:0.83rem;line-height:1.5;color:var(--ink-muted);">' + state.reportAiSummary.recommendations.map(function (rc) { return '<li>' + esc(rc) + '</li>'; }).join('') + '</ul>'
+                    : '') +
+                '</div>'
+              : '') +
+          '</div>' +
+
+          '<div class="dossier-rigor-bar no-print">' +
+            '<div>' +
+              '<div style="font-weight:600;font-size:0.84rem;">Calibration Rigor</div>' +
+              '<div class="subtle" style="font-size:0.76rem;">Adjust confidence pass floor across metrics and charts</div>' +
+            '</div>' +
+            '<div class="seg-group" role="tablist" aria-label="Calibration Rigor">' +
+              '<button type="button" class="seg-btn' + (rigor.threshold === 70 ? ' active' : '') + '" data-action="report-rigor" data-rigor="70">Standard 70%</button>' +
+              '<button type="button" class="seg-btn' + (rigor.threshold === 85 ? ' active' : '') + '" data-action="report-rigor" data-rigor="85">Peer-Review 85%</button>' +
+              '<button type="button" class="seg-btn' + (rigor.threshold === 95 ? ' active' : '') + '" data-action="report-rigor" data-rigor="95">Forensic 95%</button>' +
+            '</div>' +
           '</div>' +
         '</div>' +
-        proportionBarHtml +
-        '<div class="card-flat" style="margin-top:14px;padding:12px 16px;">' +
-          '<span class="kicker">What This Report Means (Plain-English Takeaways)</span>' +
-          '<ul style="margin:6px 0 0 18px;padding:0;display:flex;flex-direction:column;gap:5px;font-size:0.88rem;line-height:1.5;">' +
-            stats.autoTakeaways.map(function (item) {
-              return '<li>' + esc(item) + '</li>';
-            }).join('') +
-          '</ul>' +
+
+        '<div class="card dossier-radar-wrap">' +
+          '<div>' +
+            '<div class="mono subtle" style="font-size:0.72rem;letter-spacing:0.04em;">5-AXIS EPISTEMIC PROFILE</div>' +
+            '<h3 style="margin:3px 0 4px;">Integrity Radar</h3>' +
+            '<p class="muted" style="font-size:0.82rem;margin:0;">Calibrated live against your verified claims and hallucination audits.</p>' +
+          '</div>' +
+          '<div class="dossier-radar-inner">' +
+            SVG.epistemicRadarChart(stats.radarAxes) +
+            '<div class="dossier-axis-list">' +
+              stats.radarAxes.map(function (ax) {
+                const col = ax.value >= 75 ? 'var(--green)' : ax.value >= 50 ? 'var(--teal)' : ax.value > 0 ? 'var(--amber)' : 'var(--ink-subtle)';
+                return '<div class="dossier-axis-row">' +
+                  '<span class="muted">' + esc(ax.label) + '</span>' +
+                  '<strong class="mono" style="color:' + col + ';">' + ax.value + '<span class="subtle" style="font-weight:400;">/100</span></strong>' +
+                '</div>';
+              }).join('') +
+            '</div>' +
+          '</div>' +
+          '<div style="padding-top:10px;border-top:1px solid var(--dossier-border);display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:0.76rem;" class="mono subtle">' +
+            '<span>Calibrated Pass Rate</span>' +
+            '<strong style="color:var(--ink);">' + stats.calibratedPassCount + ' / ' + h.length + ' (' + stats.calibratedPassRate + '%)</strong>' +
+          '</div>' +
         '</div>' +
-        (state.reportAiSummary && state.reportAiSummary.summary
-          ? '<div class="card-flat" style="margin-top:10px;padding:12px 16px;border-color:var(--teal-border);background:var(--teal-soft);">' +
-              '<span class="kicker">AI Plain-Language Executive Summary' + (state.reportAiSummary.generatedAt ? ' · ' + esc(state.reportAiSummary.generatedAt) : '') + '</span>' +
-              '<p style="margin:4px 0 6px;font-size:0.9rem;line-height:1.55;">' + esc(state.reportAiSummary.summary) + '</p>' +
-              ((state.reportAiSummary.recommendations || []).length
-                ? '<ul style="margin:4px 0 0 18px;padding:0;font-size:0.86rem;line-height:1.5;">' + state.reportAiSummary.recommendations.map(function (rc) { return '<li>' + esc(rc) + '</li>'; }).join('') + '</ul>'
-                : '') +
-            '</div>'
-          : '') +
       '</div>';
 
-      const unifiedMasteryHtml = '<div class="card" style="margin-bottom:20px;">' +
-        '<div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:8px;margin-bottom:12px;">' +
-          '<div>' +
-            '<span class="kicker">All-In-One Veritas Progress</span>' +
-            '<h2 style="margin:0;">Your Truth, Study &amp; Brain-Power Snapshot</h2>' +
-          '</div>' +
-          '<span class="subtle" style="font-size:0.82rem;">Every tool you use automatically updates this report</span>' +
-        '</div>' +
-        '<div class="kpi-grid" style="margin-bottom:0;">' +
-          '<div class="kpi-card">' +
-            '<div class="mono subtle" style="font-size:0.72rem;">FACT CHECKS &amp; AUDITS</div>' +
-            '<div class="mono" style="font-size:1.45rem;font-weight:800;">' + (h.length + stats.audits.length) + '</div>' +
-            '<div class="subtle" style="font-size:0.78rem;margin:2px 0 8px;">' + h.length + ' claims · ' + stats.audits.length + ' AI audits' + (stats.audits.length ? ' (avg ' + stats.avgAuditTrust + '/100)' : '') + '</div>' +
-            '<a href="#verify" class="mono no-print" style="font-size:0.76rem;">Open Verifier →</a>' +
-          '</div>' +
-          '<div class="kpi-card">' +
-            '<div class="mono subtle" style="font-size:0.72rem;">QUIZZES &amp; UPLOADS</div>' +
-            '<div class="mono" style="font-size:1.45rem;font-weight:800;">' + stats.customQuizzesCount + '</div>' +
-            '<div class="subtle" style="font-size:0.78rem;margin:2px 0 8px;">PDF/image quizzes · ' + stats.customQuizQuestions + ' saved questions</div>' +
-            '<a href="#quiz" class="mono no-print" style="font-size:0.76rem;">Open Quiz Studio →</a>' +
-          '</div>' +
-          '<div class="kpi-card">' +
-            '<div class="mono subtle" style="font-size:0.72rem;">VOCABULARY &amp; MEMORY</div>' +
-            '<div class="mono" style="font-size:1.45rem;font-weight:800;">' + stats.vocabCount + ' words</div>' +
-            '<div class="subtle" style="font-size:0.78rem;margin:2px 0 8px;">Word Book + ' + stats.flashcardsCount + ' flashcards saved</div>' +
-            '<a href="#flashcards" class="mono no-print" style="font-size:0.76rem;">Review Flashcards →</a>' +
-          '</div>' +
-          '<div class="kpi-card">' +
-            '<div class="mono subtle" style="font-size:0.72rem;">ARCADE IQ &amp; TEASERS</div>' +
-            '<div class="mono" style="font-size:1.45rem;font-weight:800;">IQ ' + stats.peakIq + '</div>' +
-            '<div class="subtle" style="font-size:0.78rem;margin:2px 0 8px;">' + stats.totalPuzzlesSolved + ' puzzles solved · Heist Ch.' + stats.chronoBestChapter + ' · Dream L' + stats.riddleBestLayer + '</div>' +
-            '<a href="#arcade" class="mono no-print" style="font-size:0.76rem;">Play Brain Arcade →</a>' +
-          '</div>' +
-        '</div>' +
+      const kpiHtml = '<div class="kpi-grid dossier-section">' +
+        '<div class="kpi-card"><div class="mono subtle" style="font-size:0.71rem;">CLAIMS EVALUATED</div><div class="mono" style="font-size:1.55rem;font-weight:800;font-family:var(--font-display);">' + h.length + '</div><div class="subtle" style="font-size:0.76rem;">' + stats.liveCount + ' Live · ' + stats.offlineCount + ' Reference</div></div>' +
+        '<div class="kpi-card"><div class="mono subtle" style="font-size:0.71rem;">CORROBORATED CLAIMS</div><div class="mono" style="font-size:1.55rem;font-weight:800;font-family:var(--font-display);color:var(--green);">' + counts.Supported + '</div><div class="subtle" style="font-size:0.76rem;">' + stats.calibratedPassCount + ' clear ' + rigor.threshold + '% floor</div></div>' +
+        '<div class="kpi-card"><div class="mono subtle" style="font-size:0.71rem;">DISPUTED CLAIMS</div><div class="mono" style="font-size:1.55rem;font-weight:800;font-family:var(--font-display);color:' + (counts.Contradicted ? 'var(--red)' : 'var(--ink)') + ';">' + counts.Contradicted + '</div><div class="subtle" style="font-size:0.76rem;">' + counts['Partially supported'] + ' partial · ' + counts.Unverified + ' unverified</div></div>' +
+        '<div class="kpi-card"><div class="mono subtle" style="font-size:0.71rem;">MEAN CONFIDENCE</div><div class="mono" style="font-size:1.55rem;font-weight:800;font-family:var(--font-display);">' + avgConf + '%</div><div class="subtle" style="font-size:0.76rem;">' + stats.audits.length + ' audit' + (stats.audits.length === 1 ? '' : 's') + (stats.audits.length ? ' · ' + stats.avgAuditTrust + '/100 trust' : ' logged') + '</div></div>' +
       '</div>';
 
       const keyFindingsHtml = h.length > 0
-        ? '<div class="grid-2" style="margin-bottom:20px;gap:16px;">' +
+        ? '<div class="grid-2 dossier-section" style="gap:18px;">' +
             '<div class="card">' +
-              '<span class="kicker" style="color:var(--green);">Verified Facts You Can Trust (' + stats.topVerified.length + ')</span>' +
-              '<h3 style="margin:2px 0 10px;">Confirmed by Trusted Sources</h3>' +
-              (stats.topVerified.length
+              '<div class="mono" style="font-size:0.72rem;color:var(--green);letter-spacing:0.04em;">CORROBORATED CLAIMS (' + stats.corroboratedList.length + ')</div>' +
+              '<h3 style="margin:4px 0 12px;">Primary-Source Verified Findings</h3>' +
+              (stats.corroboratedList.length
                 ? '<div style="display:flex;flex-direction:column;gap:10px;">' +
-                    stats.topVerified.slice(0, 3).map(function (r) {
+                    stats.corroboratedList.slice(0, 3).map(function (entry) {
+                      const r = entry.item;
                       const c = Math.max(0, Math.min(100, Math.round(Number(r.confidence) || 0)));
-                      return '<div class="card-flat" style="padding:10px 12px;border-color:var(--green-border);background:var(--green-soft);">' +
-                        '<div style="font-weight:600;font-size:0.88rem;margin-bottom:3px;">“' + esc(r.claim || '') + '”</div>' +
-                        '<div class="muted" style="font-size:0.82rem;line-height:1.45;">' + esc(r.reason || r.evidence || 'Supported by source evidence.') + '</div>' +
-                        '<div class="mono subtle" style="font-size:0.74rem;margin-top:4px;">Confidence ' + c + '% · ' + esc(r.evidenceTitle || 'Source verified') + '</div>' +
+                      return '<div class="card-flat dossier-finding-item" style="padding:12px 14px;" data-action="report-inspect-claim" data-idx="' + entry.idx + '">' +
+                        '<div style="font-weight:600;font-size:0.88rem;margin-bottom:4px;">“' + esc(r.claim || '') + '”</div>' +
+                        '<div class="muted" style="font-size:0.82rem;line-height:1.48;">' + esc(r.reason || r.evidence || 'Corroborated by reference evidence.') + '</div>' +
+                        '<div class="mono subtle" style="font-size:0.72rem;margin-top:6px;display:flex;justify-content:space-between;gap:8px;"><span>Confidence ' + c + '% · ' + esc(r.evidenceTitle || 'Source match') + '</span><span style="color:var(--teal);">Inspect diff →</span></div>' +
                       '</div>';
                     }).join('') +
                   '</div>'
-                : '<p class="muted" style="margin:0;font-size:0.86rem;">No fully verified claims in this list yet.</p>') +
+                : '<p class="muted" style="margin:0;font-size:0.85rem;">No corroborated claims logged in this dossier yet.</p>') +
             '</div>' +
             '<div class="card">' +
-              '<span class="kicker" style="color:var(--red);">Myths &amp; Errors Caught (' + stats.topFlagged.length + ')</span>' +
-              '<h3 style="margin:2px 0 10px;">Do Not Share Without Fixing</h3>' +
-              (stats.topFlagged.length
+              '<div class="mono" style="font-size:0.72rem;color:var(--red);letter-spacing:0.04em;">DISPUTED CLAIMS (' + stats.disputedList.length + ')</div>' +
+              '<h3 style="margin:4px 0 12px;">Contradictions Requiring Remediation</h3>' +
+              (stats.disputedList.length
                 ? '<div style="display:flex;flex-direction:column;gap:10px;">' +
-                    stats.topFlagged.slice(0, 3).map(function (r) {
+                    stats.disputedList.slice(0, 3).map(function (entry) {
+                      const r = entry.item;
                       const c = Math.max(0, Math.min(100, Math.round(Number(r.confidence) || 0)));
-                      return '<div class="card-flat" style="padding:10px 12px;border-color:var(--red-border);background:var(--red-soft);">' +
-                        '<div style="font-weight:600;font-size:0.88rem;margin-bottom:3px;">“' + esc(r.claim || '') + '”</div>' +
-                        '<div class="muted" style="font-size:0.82rem;line-height:1.45;">' + esc(r.reason || r.evidence || 'Contradicted by trusted evidence.') + '</div>' +
-                        '<div class="mono subtle" style="font-size:0.74rem;margin-top:4px;">Confidence ' + c + '% · ' + esc(r.evidenceTitle || 'Reference check') + '</div>' +
+                      return '<div class="card-flat dossier-finding-item" style="padding:12px 14px;border-color:var(--red-border);" data-action="report-inspect-claim" data-idx="' + entry.idx + '">' +
+                        '<div style="font-weight:600;font-size:0.88rem;margin-bottom:4px;">“' + esc(r.claim || '') + '”</div>' +
+                        '<div class="muted" style="font-size:0.82rem;line-height:1.48;">' + esc(r.reason || r.evidence || 'Contradicted by primary reference source.') + '</div>' +
+                        '<div class="mono subtle" style="font-size:0.72rem;margin-top:6px;display:flex;justify-content:space-between;gap:8px;"><span>Confidence ' + c + '% · ' + esc(r.evidenceTitle || 'Reference check') + '</span><span style="color:var(--teal);">Inspect diff →</span></div>' +
                       '</div>';
                     }).join('') +
                   '</div>'
-                : '<div class="card-flat" style="padding:12px 14px;border-color:var(--green-border);background:var(--green-soft);"><strong style="color:var(--green);">✓ Zero False Claims Caught</strong><p class="muted" style="margin:4px 0 0;font-size:0.84rem;">None of your checked claims contradicted trusted sources.</p></div>') +
+                : '<div class="card-flat" style="padding:14px;"><strong style="color:var(--green);">Zero Disputed Claims</strong><p class="muted" style="margin:4px 0 0;font-size:0.84rem;">No evaluated claims contradicted primary sources.</p></div>') +
             '</div>' +
           '</div>'
         : '';
-
-      const attentionItems = h.filter(function (r) {
-        return r && (r.verdict || 'Unverified') !== 'Supported';
-      });
-      const attentionHtml = (h.length === 0 || attentionItems.length === 0)
-        ? ''
-        : '<div class="attention-card">' +
-            '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:4px;">' +
-              '<div><span class="kicker" style="color:var(--red);">Action Checklist · Items Needing Attention (' + attentionItems.length + ')</span><h3 style="margin:0;">False or Uncertain Claims to Fix First</h3></div>' +
-              '<span class="subtle" style="font-size:0.82rem;">Double-check these before citing or sharing</span>' +
-            '</div>' +
-            attentionItems.slice(0, 6).map(function (r) {
-              const v = r.verdict || 'Unverified';
-              const c = Math.max(0, Math.min(100, Math.round(Number(r.confidence) || 0)));
-              return '<div class="attention-item">' +
-                '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px;">' +
-                  '<strong class="verdict-label ' + verdictClass(v) + '" style="font-size:0.8rem;">' + esc(plainVerdictLabel(v)) + ' · ' + c + '%</strong>' +
-                  (r.evidenceUrl ? '<a href="' + esc(r.evidenceUrl) + '" target="_blank" rel="noopener noreferrer" style="font-size:0.8rem;">' + esc(r.evidenceTitle || 'Source') + ' ↗</a>' : '<span class="subtle" style="font-size:0.8rem;">' + esc(r.evidenceTitle || 'No source match') + '</span>') +
-                '</div>' +
-                '<div style="font-weight:600;margin-bottom:3px;">“' + esc(r.claim || '') + '”</div>' +
-                '<div class="muted" style="font-size:0.84rem;">' + esc(r.reason || r.evidence || 'Needs manual verification.') + '</div>' +
-              '</div>';
-            }).join('') +
-          '</div>';
-
-      const donutSlices = [
-        { label: 'Verified True', value: counts.Supported, color: 'var(--green)' },
-        { label: 'Flagged False', value: counts.Contradicted, color: 'var(--red)' },
-        { label: 'Partially True', value: counts['Partially supported'], color: 'var(--amber)' },
-        { label: 'Unverified', value: counts.Unverified, color: 'var(--ink-subtle)' }
-      ];
 
       const recent20 = h.slice(0, 20).reverse();
       let trendCardHtml = '';
@@ -13180,87 +13812,66 @@
         const selItem = recent20[selIdx] || recent20[0];
         const selConf = Math.max(0, Math.min(100, Math.round(Number(selItem && selItem.confidence) || 0)));
 
-        trendCardHtml = '<div class="card" style="margin-bottom:20px;">' +
-          '<div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;margin-bottom:10px;">' +
-            '<div><span class="kicker">Confidence Score History · Last ' + recent20.length + ' Checked Claim' + (recent20.length === 1 ? '' : 's') + '</span>' +
-            '<h3>Confidence Scores Over Time</h3></div>' +
+        trendCardHtml = '<div class="card dossier-section">' +
+          '<div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;margin-bottom:12px;">' +
+            '<div><div class="mono subtle" style="font-size:0.72rem;">CONFIDENCE TELEMETRY · LAST ' + recent20.length + ' CLAIM' + (recent20.length === 1 ? '' : 'S') + '</div>' +
+            '<h3 style="margin:3px 0 0;">Confidence Trajectory vs. ' + esc(rigor.label) + ' Floor (' + rigor.threshold + '%)</h3></div>' +
             '<div class="btn-row">' +
-              '<button type="button" class="trend-badge-btn peak" data-action="report-chart-pick" data-idx="' + pkIdx + '">▲ Highest: ' + pkConf + '% (#' + (pkIdx + 1) + ')</button>' +
-              '<button type="button" class="trend-badge-btn trough" data-action="report-chart-pick" data-idx="' + trIdx + '">▼ Lowest: ' + trConf + '% (#' + (trIdx + 1) + ')</button>' +
-              '<span class="mono subtle" style="font-size:0.74rem;padding:4px 6px;">Range: ' + (pkConf - trConf) + ' pts</span>' +
+              '<button type="button" class="trend-badge-btn peak" data-action="report-chart-pick" data-idx="' + pkIdx + '">Peak ' + pkConf + '% (#' + (pkIdx + 1) + ')</button>' +
+              '<button type="button" class="trend-badge-btn trough" data-action="report-chart-pick" data-idx="' + trIdx + '">Low ' + trConf + '% (#' + (trIdx + 1) + ')</button>' +
+              '<span class="mono subtle" style="font-size:0.74rem;padding:4px 6px;">Spread ' + (pkConf - trConf) + ' pts</span>' +
             '</div>' +
           '</div>' +
-          '<div class="trend-chart-wrap">' + SVG.confidenceTrendChart(recent20, selIdx) + '</div>' +
+          '<div class="trend-chart-wrap">' + SVG.confidenceTrendChart(recent20, selIdx, rigor.threshold) + '</div>' +
           '<div class="trend-stat-strip">' +
             '<div style="flex:1;min-width:240px;">' +
-              '<span class="mono subtle" style="font-size:0.74rem;">Claim #' + (selIdx + 1) + ' · </span>' +
+              '<span class="mono subtle" style="font-size:0.74rem;">Point #' + (selIdx + 1) + ' · </span>' +
               '<strong class="verdict-label ' + verdictClass(selItem.verdict || 'Unverified') + '">' + esc(plainVerdictLabel(selItem.verdict || 'Unverified')) + ' (' + selConf + '%)</strong>' +
               '<span style="margin-left:6px;">“' + esc((selItem.claim || '').slice(0, 110)) + ((selItem.claim || '').length > 110 ? '…' : '') + '”</span>' +
             '</div>' +
-            '<span class="mono subtle" style="font-size:0.72rem;">Click any dot to see that claim</span>' +
+            '<span class="mono subtle" style="font-size:0.72rem;">Select any point to inspect confidence</span>' +
           '</div>' +
         '</div>';
       } else {
-        trendCardHtml = '<div class="card" style="margin-bottom:20px;">' +
-          '<span class="kicker">Confidence Score History</span>' +
-          '<h3 style="margin-bottom:6px;">Confidence Scores Over Time</h3>' +
-          '<p class="muted" style="margin:0;">Check claims in the Verify tab or click “Run 4-Claim Demo Batch” above to view your score chart.</p>' +
+        trendCardHtml = '<div class="card dossier-section">' +
+          '<div class="mono subtle" style="font-size:0.72rem;">CONFIDENCE TELEMETRY</div>' +
+          '<h3 style="margin:3px 0 6px;">Confidence Trajectory</h3>' +
+          '<p class="muted" style="margin:0;font-size:0.86rem;">Evaluate claims in Claim Verifier or run the 4-claim calibration batch above to plot confidence against the active rigor floor.</p>' +
         '</div>';
       }
 
-      const chartsHtml = '<div class="chart-grid">' +
-        '<div class="card" style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;">' +
-          SVG.donutChart(donutSlices, String(h.length), 'CLAIMS') +
-          '<div style="flex:1;min-width:180px;">' +
-            '<span class="kicker">Results at a Glance</span>' +
-            '<div style="display:flex;flex-direction:column;gap:5px;margin-top:6px;font-size:0.86rem;">' +
-              '<div class="meta-row" style="justify-content:space-between;"><span><span class="legend-dot" style="background:var(--green);"></span>Verified True</span><strong class="mono">' + counts.Supported + ' (' + stats.supportRate + '%)</strong></div>' +
-              '<div class="meta-row" style="justify-content:space-between;"><span><span class="legend-dot" style="background:var(--red);"></span>Flagged False</span><strong class="mono">' + counts.Contradicted + ' (' + stats.contradictRate + '%)</strong></div>' +
-              '<div class="meta-row" style="justify-content:space-between;"><span><span class="legend-dot" style="background:var(--amber);"></span>Partially True</span><strong class="mono">' + counts['Partially supported'] + ' (' + stats.partialRate + '%)</strong></div>' +
-              '<div class="meta-row" style="justify-content:space-between;"><span><span class="legend-dot" style="background:var(--ink-subtle);"></span>Unverified</span><strong class="mono">' + counts.Unverified + ' (' + stats.unverifiedRate + '%)</strong></div>' +
-            '</div>' +
-          '</div>' +
-        '</div>' +
-        '<div class="card" style="display:flex;align-items:center;justify-content:space-around;gap:14px;flex-wrap:wrap;">' +
-          '<div style="text-align:center;">' + SVG.radialGauge(avgConf, 'AVG SCORE', 'var(--teal)') + '<div class="mono subtle" style="font-size:0.78rem;margin-top:6px;">Average Confidence</div></div>' +
-          '<div style="text-align:center;">' + SVG.radialGauge(stats.supportRate, 'TRUE RATE', 'var(--green)') + '<div class="mono subtle" style="font-size:0.78rem;margin-top:6px;">Verified True (' + counts.Supported + '/' + h.length + ')</div></div>' +
-        '</div>' +
-      '</div>' + trendCardHtml;
-
-      const kpiHtml = '<div class="kpi-grid">' +
-        '<div class="kpi-card"><div class="mono subtle" style="font-size:0.72rem;">CLAIMS CHECKED</div><div class="mono" style="font-size:1.55rem;font-weight:800;font-family:var(--font-display);">' + h.length + '</div><div class="subtle" style="font-size:0.76rem;">' + stats.liveCount + ' Live · ' + stats.offlineCount + ' Offline</div></div>' +
-        '<div class="kpi-card" style="border-color:var(--green-border);"><div class="mono subtle" style="font-size:0.72rem;">VERIFIED TRUE</div><div class="mono" style="font-size:1.55rem;font-weight:800;font-family:var(--font-display);">' + counts.Supported + '</div><div class="subtle" style="font-size:0.76rem;">' + stats.supportRate + '% passed</div></div>' +
-        '<div class="kpi-card" style="border-color:var(--red-border);"><div class="mono subtle" style="font-size:0.72rem;">FLAGGED FALSE</div><div class="mono" style="font-size:1.55rem;font-weight:800;font-family:var(--font-display);">' + counts.Contradicted + '</div><div class="subtle" style="font-size:0.76rem;">' + counts['Partially supported'] + ' partial · ' + counts.Unverified + ' unverified</div></div>' +
-        '<div class="kpi-card" style="border-color:var(--teal-border);"><div class="mono subtle" style="font-size:0.72rem;">AVG CONFIDENCE</div><div class="mono" style="font-size:1.55rem;font-weight:800;font-family:var(--font-display);">' + avgConf + '%</div><div class="subtle" style="font-size:0.76rem;">' + pinned.length + ' saved in vault</div></div>' +
-      '</div>';
-
       const pinnedReportHtml = pinned.length
-        ? '<div class="card" style="margin-bottom:20px;">' +
-            '<h2 style="margin-bottom:10px;">Saved Fact Vault Highlights (' + pinned.length + ')</h2>' +
+        ? '<div class="card dossier-section">' +
+            '<div class="mono subtle" style="font-size:0.72rem;">ARCHIVED EXHIBITS</div>' +
+            '<h3 style="margin:3px 0 12px;">Fact Vault Exhibits (' + pinned.length + ')</h3>' +
             '<div class="grid-2" style="gap:10px;">' +
               pinned.slice(0, 6).map(function (p) {
                 const pConf = Math.max(0, Math.min(100, Math.round(Number(p && p.confidence) || 0)));
                 const pVerdict = (p && p.verdict) || 'Unverified';
-                return '<div class="card-flat" style="padding:10px 12px;">' +
-                  '<strong class="verdict-label ' + verdictClass(pVerdict) + '" style="font-size:0.78rem;">' + esc(plainVerdictLabel(pVerdict)) + ' (' + pConf + '%)</strong>' +
-                  '<p style="font-weight:600;font-size:0.88rem;margin:4px 0;">“' + esc((p && p.claim) || '') + '”</p>' +
-                  '<div class="subtle mono" style="font-size:0.74rem;">Source: ' + esc((p && p.evidenceTitle) || 'None') + '</div>' +
+                return '<div class="card-flat" style="padding:11px 13px;">' +
+                  '<strong class="verdict-label ' + verdictClass(pVerdict) + '" style="font-size:0.76rem;">' + esc(plainVerdictLabel(pVerdict)) + ' · ' + pConf + '%</strong>' +
+                  '<p style="font-weight:600;font-size:0.86rem;margin:4px 0;">“' + esc((p && p.claim) || '') + '”</p>' +
+                  '<div class="subtle mono" style="font-size:0.72rem;">Source: ' + esc((p && p.evidenceTitle) || 'Reference') + '</div>' +
                 '</div>';
               }).join('') +
             '</div>' +
           '</div>'
         : '';
 
+      const inspectorDrawerHtml = renderReportInspectorDrawer(stats);
+
       return '<section class="hero-band">' +
         '<div class="container">' +
           '<div style="display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:14px;">' +
-            '<div><span class="kicker">Clear, Share-Ready Verification Dossier</span>' +
-            '<h1>Fact Verification &amp; Mastery Report</h1>' +
-            '<p class="muted" style="max-width:64ch;margin-top:6px;">Understand every checked claim in seconds—see your Truth Grade, plain-English takeaways, side-by-side verified facts vs. errors caught, and your full learning progress.</p></div>' +
+            '<div>' +
+              '<div class="mono subtle" style="font-size:0.74rem;letter-spacing:0.06em;">VERITAS INTELLIGENCE DOSSIER</div>' +
+              '<h1 style="margin:4px 0 0;">Verification Dossier</h1>' +
+              '<p class="muted" style="max-width:64ch;margin-top:6px;">Institutional synthesis of verified claims and hallucination audits with calibrated epistemic scoring and claim-vs-source diff inspection.</p>' +
+            '</div>' +
             '<div class="btn-row no-print">' +
-              '<button type="button" class="btn btn-sm" data-action="report-ai-summarize"' + (reportUI.aiBusy ? ' disabled' : '') + '>' + (reportUI.aiBusy ? 'Summarizing…' : 'AI Plain Summary') + '</button>' +
-              '<button type="button" class="btn btn-sm" data-action="report-copy-summary">Copy Summary</button>' +
-              '<button type="button" class="btn btn-sm" data-action="report-demo-batch">Run 4-Claim Demo Batch</button>' +
+              '<button type="button" class="btn btn-sm" data-action="report-ai-summarize"' + (reportUI.aiBusy ? ' disabled' : '') + '>' + (reportUI.aiBusy ? 'Synthesizing…' : 'AI Plain Summary') + '</button>' +
+              '<button type="button" class="btn btn-sm" data-action="report-copy-summary">Copy Brief</button>' +
+              '<button type="button" class="btn btn-sm" data-action="report-demo-batch">Run 4-Claim Batch</button>' +
               '<button type="button" class="btn btn-sm" data-action="report-download-json">Export JSON</button>' +
               '<button type="button" class="btn btn-sm" data-action="print-page">Print / PDF</button>' +
               '<button type="button" class="btn btn-primary btn-sm" data-action="report-download-md">Download .md</button>' +
@@ -13269,19 +13880,20 @@
         '</div>' +
       '</section>' +
       '<section class="section"><div class="container">' +
-        dossierHtml +
+        executiveIntelHtml +
         kpiHtml +
-        unifiedMasteryHtml +
         keyFindingsHtml +
-        attentionHtml +
-        chartsHtml +
+        trendCardHtml +
         pinnedReportHtml +
 
-        '<div class="card" style="margin-bottom:20px;">' +
-          '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">' +
-            '<h2>1. Checked Claims Summary (' + filteredHistory.length + ((reportUI.verdictFilter !== 'All' || qLower) ? ' of ' + h.length : '') + ')</h2>' +
+        '<div class="card dossier-section">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px;">' +
+            '<div>' +
+              '<div class="mono subtle" style="font-size:0.72rem;">SECTION 01 · CLICK ANY ROW FOR CLAIM VS. SOURCE DIFF</div>' +
+              '<h2 style="margin:2px 0 0;">Claim Verification Ledger (' + filteredHistory.length + ((reportUI.verdictFilter !== 'All' || qLower) ? ' of ' + h.length : '') + ')</h2>' +
+            '</div>' +
             '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;" class="no-print">' +
-              '<input type="search" id="report-search-input" value="' + esc(reportUI.searchQuery || '') + '" placeholder="Search claims or sources…" aria-label="Search checked claims" style="min-width:210px;padding:7px 11px;font-size:0.84rem;" />' +
+              '<input type="search" id="report-search-input" value="' + esc(reportUI.searchQuery || '') + '" placeholder="Filter claims or sources…" aria-label="Filter claims or sources" style="min-width:200px;padding:7px 11px;font-size:0.82rem;" />' +
               '<div class="seg-group">' +
                 filterTabs.map(function (ft) {
                   return '<button type="button" class="seg-btn' + (reportUI.verdictFilter === ft.value ? ' active' : '') + '" data-action="report-filter" data-filter="' + esc(ft.value) + '">' + esc(ft.label) + '</button>';
@@ -13289,32 +13901,42 @@
               '</div>' +
             '</div>' +
           '</div>' +
-          '<div class="table-wrap"><table><thead><tr><th>Claim</th><th>Result</th><th>Confidence</th><th>Plain-English Explanation</th><th>Source</th></tr></thead><tbody>' + claimsRows + '</tbody></table></div>' +
+          '<div class="dossier-table-wrap"><table class="dossier-table"><thead><tr><th>Claim</th><th>Verdict</th><th>Confidence</th><th>Rationale</th><th>Source</th><th class="no-print" style="text-align:right;">Diff</th></tr></thead><tbody>' + claimsRows + '</tbody></table></div>' +
         '</div>' +
 
         '<div class="card">' +
-          '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;">' +
-            '<div><h2>2. AI Hallucination Audit Reports (' + (state.audits || []).length + ')</h2><p class="muted" style="font-size:0.84rem;margin:3px 0 0;">Saved sentence-by-sentence hallucination scans from AI Audit stay visible here permanently.</p></div>' +
-            '<a href="#audit" class="btn btn-sm no-print">New Hallucination Audit →</a>' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">' +
+            '<div>' +
+              '<div class="mono subtle" style="font-size:0.72rem;">SECTION 02 · CLICK ANY ROW TO INSPECT SENTENCE DIFF</div>' +
+              '<h2 style="margin:2px 0 0;">Hallucination Audit Log (' + stats.audits.length + ')</h2>' +
+            '</div>' +
+            '<a href="#audit" class="btn btn-sm no-print">New Audit →</a>' +
           '</div>' +
-          ((state.audits || []).length
-            ? '<div class="table-wrap"><table><thead><tr><th>Audited AI Passage</th><th>Trust Score</th><th>Sentence Breakdown</th><th>Date</th><th class="no-print">Action</th></tr></thead><tbody>' +
-                (state.audits || []).map(function (a, idx) {
+          (stats.audits.length
+            ? '<div class="dossier-table-wrap"><table class="dossier-table"><thead><tr><th>Audited Passage</th><th>Trust Score</th><th>Sentence Tally</th><th>Timestamp</th><th class="no-print" style="text-align:right;">Action</th></tr></thead><tbody>' +
+                stats.audits.map(function (a, idx) {
                   const scoreCol = a.trustScore >= 75 ? 'var(--green)' : a.trustScore >= 48 ? 'var(--amber)' : 'var(--red)';
                   const hasFull = !!(a.report || (a.reportA && a.reportB));
                   const dt = a.timestamp ? String(a.timestamp).slice(0, 16).replace('T', ' ') : '—';
-                  return '<tr>' +
-                    '<td style="min-width:220px;">' + esc(a.excerpt || 'AI Hallucination Audit') + '</td>' +
+                  const isSel = reportUI.inspector && reportUI.inspector.kind === 'audit' && reportUI.inspector.idx === idx;
+                  return '<tr class="dossier-row-clickable' + (isSel ? ' is-selected' : '') + '" data-action="report-inspect-audit" data-idx="' + idx + '">' +
+                    '<td style="min-width:210px;max-width:380px;font-weight:500;">' + esc(a.excerpt || 'Hallucination Audit Record') + '</td>' +
                     '<td class="mono" style="white-space:nowrap;"><strong style="color:' + scoreCol + ';">' + a.trustScore + '/100</strong></td>' +
-                    '<td class="mono" style="white-space:nowrap;font-size:0.8rem;">✓ ' + ((a.counts && a.counts.green) || 0) + ' · ! ' + ((a.counts && a.counts.amber) || 0) + ' · ✕ ' + ((a.counts && a.counts.red) || 0) + '</td>' +
-                    '<td class="mono subtle" style="white-space:nowrap;font-size:0.78rem;">' + esc(dt) + '</td>' +
-                    '<td class="no-print" style="white-space:nowrap;">' + (hasFull ? '<button type="button" class="btn btn-sm" data-action="audit-open-saved" data-idx="' + idx + '">Open Report →</button>' : '<a href="#audit" class="btn btn-sm">Open Audit</a>') + '</td>' +
+                    '<td class="mono" style="white-space:nowrap;font-size:0.78rem;">' + ((a.counts && a.counts.green) || 0) + ' ok · ' + ((a.counts && a.counts.amber) || 0) + ' warn · ' + ((a.counts && a.counts.red) || 0) + ' err</td>' +
+                    '<td class="mono subtle" style="white-space:nowrap;font-size:0.76rem;">' + esc(dt) + '</td>' +
+                    '<td class="no-print" style="white-space:nowrap;text-align:right;">' +
+                      '<div style="display:inline-flex;gap:6px;">' +
+                        '<button type="button" class="btn btn-sm" data-action="report-inspect-audit" data-idx="' + idx + '">Inspect</button>' +
+                        (hasFull ? '<button type="button" class="btn btn-sm" data-action="audit-open-saved" data-idx="' + idx + '" data-inspector-stop="1">Open Report</button>' : '<a href="#audit" class="btn btn-sm" data-inspector-stop="1">Open Audit</a>') +
+                      '</div>' +
+                    '</td>' +
                   '</tr>';
                 }).join('') +
               '</tbody></table></div>'
-            : '<p class="muted" style="margin:0;">No AI Hallucination Audits logged yet. Run a scan in <a href="#audit">AI Audit</a> and it will be saved here automatically.</p>') +
+            : '<p class="muted" style="margin:0;font-size:0.86rem;">No Hallucination Audits archived yet. Run a passage scan in <a href="#audit">Hallucination Audit</a> to populate this ledger.</p>') +
         '</div>' +
-      '</div></section>';
+      '</div></section>' +
+      inspectorDrawerHtml;
     }
 
     /* =========================================================================
@@ -13566,6 +14188,10 @@
         window.__VERITAS_UNMOUNT_FC_SPARKLINE__();
       }
       const route = currentRoute();
+      document.documentElement.setAttribute('data-route', route);
+      if (route !== 'report' && reportUI.inspector) {
+        reportUI.inspector = null;
+      }
       const isPaperRoute = route === 'paper-verifier';
       if (!isPaperRoute && typeof window.__VERITAS_UNMOUNT_PAPER_VERIFIER__ === 'function') {
         window.__VERITAS_UNMOUNT_PAPER_VERIFIER__();
@@ -14377,6 +15003,7 @@
           state.lastAuditReport = item.report;
           saveState();
         }
+        reportUI.inspector = null;
         SFX.click();
         if (currentRoute() !== 'audit') navigate('audit');
         else renderCurrentRoute();
@@ -15565,10 +16192,75 @@
 
       // Report Actions
       if (action === 'report-filter') { reportUI.verdictFilter = btn.getAttribute('data-filter') || 'All'; SFX.click(); renderCurrentRoute(); return; }
+      if (action === 'report-rigor') {
+        const nextRigor = parseInt(btn.getAttribute('data-rigor'), 10);
+        if (nextRigor === 70 || nextRigor === 85 || nextRigor === 95) {
+          reportUI.rigor = nextRigor;
+          SFX.click();
+          renderCurrentRoute();
+        }
+        return;
+      }
+      if (action === 'report-inspect-claim') {
+        if (ev.target && ev.target.closest('a[data-inspector-stop]')) return;
+        const idx = parseInt(btn.getAttribute('data-idx'), 10);
+        if (!Number.isNaN(idx) && Array.isArray(state.history) && state.history[idx]) {
+          reportUI.inspector = { kind: 'claim', idx: idx };
+          SFX.click();
+          renderCurrentRoute();
+        }
+        return;
+      }
+      if (action === 'report-inspect-audit') {
+        if (ev.target && ev.target.closest('a[data-inspector-stop]')) return;
+        const idx = parseInt(btn.getAttribute('data-idx'), 10);
+        if (!Number.isNaN(idx) && Array.isArray(state.audits) && state.audits[idx]) {
+          reportUI.inspector = { kind: 'audit', idx: idx };
+          SFX.click();
+          renderCurrentRoute();
+        }
+        return;
+      }
+      if (action === 'report-inspector-close') {
+        if (ev.target && ev.target.closest('.inspector-drawer') && btn.tagName !== 'BUTTON') return;
+        reportUI.inspector = null;
+        SFX.click();
+        renderCurrentRoute();
+        return;
+      }
+      if (action === 'report-inspector-copy') {
+        const idx = parseInt(btn.getAttribute('data-idx'), 10);
+        const rec = Array.isArray(state.history) ? state.history[idx] : null;
+        if (!rec) return;
+        const evExcerpt = rec.evidence || rec.reason || 'No source excerpt recorded.';
+        const srcLabel = rec.evidenceTitle || rec.sourceTitle || rec.source || 'Primary Reference';
+        const srcUrl = rec.evidenceUrl || rec.sourceUrl || '';
+        const diffLines = [
+          'VERITAS // CLAIM VS. SOURCE DIFF',
+          'Claim: "' + (rec.claim || '') + '"',
+          'Verdict: ' + plainVerdictLabel(rec.verdict) + ' (' + clamp(Math.round(rec.confidence || 0), 0, 100) + '% confidence)',
+          'Evidence: ' + evExcerpt,
+          (rec.reason && rec.reason !== evExcerpt ? 'Analysis: ' + rec.reason : ''),
+          'Source: ' + srcLabel + (srcUrl ? ' (' + srcUrl + ')' : '')
+        ].filter(Boolean);
+        copyText(diffLines.join('\n'), 'Claim vs. Source Diff');
+        return;
+      }
+      if (action === 'report-inspector-reverify') {
+        const idx = parseInt(btn.getAttribute('data-idx'), 10);
+        const rec = Array.isArray(state.history) ? state.history[idx] : null;
+        if (!rec || !rec.claim) return;
+        reportUI.inspector = null;
+        verifyUI.input = rec.claim;
+        SFX.click();
+        navigate('verify');
+        window.setTimeout(function () { runVerificationFromInput(rec.claim); }, 40);
+        return;
+      }
       if (action === 'report-toggle-edit') { reportUI.editMode = !reportUI.editMode; SFX.click(); renderCurrentRoute(); return; }
       if (action === 'report-download-md') { downloadReportMarkdown(); return; }
       if (action === 'report-download-json') { downloadReportJson(); return; }
-      if (action === 'report-copy-summary') { copyText(buildReportPlainSummary(), 'Plain-English Verification Summary'); return; }
+      if (action === 'report-copy-summary') { copyText(buildReportPlainSummary(), 'Executive Verification Brief'); return; }
       if (action === 'report-chart-pick') {
         reportUI.selectedChartIdx = parseInt(btn.getAttribute('data-idx'), 10);
         SFX.click();
@@ -15587,6 +16279,8 @@
           unverified: stats.counts.Unverified,
           avgConfidence: stats.avgConf,
           avgConfidencePct: stats.avgConf,
+          integrityScore: stats.integrityScore,
+          rigorThreshold: stats.rigor.threshold,
           counts: stats.counts,
           supportRatePct: stats.supportRate,
           contradictRatePct: stats.contradictRate,
@@ -15600,6 +16294,8 @@
         reportUI.aiBusy = true;
         renderCurrentRoute();
         (async function () {
+          let resolved = null;
+          let usedFallback = false;
           try {
             const resp = await fetch('/api/ai/automate', {
               method: 'POST',
@@ -15609,24 +16305,31 @@
                 stats: payloadStats
               })
             });
-            const data = await resp.json();
-            if (!resp.ok) throw new Error(data.error || ('Executive summary failed (' + resp.status + ')'));
-            state.reportAiSummary = {
-              summary: data.summary || '',
-              recommendations: Array.isArray(data.recommendations) ? data.recommendations : [],
-              generatedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-            };
-            reportUI.aiBusy = false;
-            saveState();
-            SFX.good();
-            addXP(15, 'Generated AI Report Executive Summary');
-            toast('AI Executive Summary added to your dossier!', 'good');
-            renderCurrentRoute();
-          } catch (err) {
-            reportUI.aiBusy = false;
-            toast(err && err.message ? err.message : 'Could not generate AI executive summary.', 'warn');
-            renderCurrentRoute();
+            const ct = (resp.headers && resp.headers.get('content-type')) || '';
+            if (resp.ok && ct.toLowerCase().indexOf('application/json') !== -1) {
+              const data = await resp.json();
+              if (data && typeof data.summary === 'string' && data.summary.trim()) {
+                resolved = {
+                  summary: data.summary.trim(),
+                  recommendations: Array.isArray(data.recommendations) ? data.recommendations : [],
+                  generatedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                };
+              }
+            }
+          } catch (_err) {
+            // Fall through cleanly to local executive synthesis
           }
+          if (!resolved) {
+            resolved = buildClientExecutiveBrief(stats);
+            usedFallback = true;
+          }
+          state.reportAiSummary = resolved;
+          reportUI.aiBusy = false;
+          saveState();
+          SFX.good();
+          addXP(15, 'Generated Executive Brief');
+          toast(usedFallback ? 'Executive brief synthesized from dossier evidence.' : 'AI Executive Brief added to your dossier.', 'good');
+          renderCurrentRoute();
         })();
         return;
       }
@@ -15781,6 +16484,10 @@
         hideHeatmapTooltip();
         closeCmdK();
         closeModal();
+        if (reportUI.inspector) {
+          reportUI.inspector = null;
+          renderCurrentRoute();
+        }
         return;
       }
       if (ev.target && ev.target.id === 'home-verify-input' && ev.key === 'Enter') {
