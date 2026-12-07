@@ -765,10 +765,11 @@ async function startServer(): Promise<void> {
         try {
           const { response } = await generateWithModelCascade(ai, (m) => ({
             model: m,
-            contents: `Write a concise, objective 3-sentence Executive Assessment and 3 actionable recommendations based strictly on these verification telemetry metrics:\n${JSON.stringify(stats)}`,
+            contents:
+              `Write a crisp, institutional 2-3 sentence qualitative risk summary ("summary") and up to 3 prioritized remediation steps ("recommendations") formatted as "P1 · <Domain>: <Action>" covering Disputed Claims, Low-Trust Hallucination Audits, and Flagged Paper Citations based strictly on this telemetry JSON. Do not repeat raw KPI counts robotically or include internal labels:\n${JSON.stringify(stats)}`,
             config: {
               systemInstruction:
-                'You are writing a clear academic/executive QA summary for a fact verification dossier. Do not invent numbers outside the provided JSON.',
+                'You are an institutional epistemic QA editor writing an executive verification synthesis. Be concise, qualitative, and actionable. Never invent facts or numbers outside the provided JSON.',
               responseMimeType: 'application/json',
               responseSchema: {
                 type: Type.OBJECT,
@@ -787,7 +788,7 @@ async function startServer(): Promise<void> {
           if (parsed.summary) {
             res.json({
               summary: parsed.summary,
-              recommendations: Array.isArray(parsed.recommendations) ? parsed.recommendations.slice(0, 4) : [],
+              recommendations: Array.isArray(parsed.recommendations) ? parsed.recommendations.slice(0, 3) : [],
             });
             return;
           }
@@ -795,21 +796,48 @@ async function startServer(): Promise<void> {
           // Fall back cleanly to deterministic telemetry summary
         }
         const countsObj = typeof stats.counts === 'object' && stats.counts ? (stats.counts as Record<string, unknown>) : {};
+        const auditObj = typeof stats.hallucinationAudits === 'object' && stats.hallucinationAudits ? (stats.hallucinationAudits as Record<string, unknown>) : {};
+        const paperObj = typeof stats.paperAudits === 'object' && stats.paperAudits ? (stats.paperAudits as Record<string, unknown>) : {};
         const total = Number(stats.totalClaims ?? stats.claimsVerified ?? 0);
-        const sup = Number(stats.supported ?? countsObj.Supported ?? 0);
         const con = Number(stats.contradicted ?? countsObj.Contradicted ?? 0);
         const part = Number(stats.partial ?? countsObj['Partially supported'] ?? 0);
         const unv = Number(stats.unverified ?? countsObj.Unverified ?? 0);
-        const avgC = Number(stats.avgConfidence ?? stats.avgConfidencePct ?? 0);
-        const supportRate = total > 0 ? Math.round((sup / total) * 100) : 0;
+        const integrityScore = Number(stats.integrityScore ?? 0);
+        const lowTrustAudits = Number(auditObj.lowTrustCount ?? 0);
+        const avgTrust = Number(auditObj.avgTrustScore ?? 0);
+        const mismatchedCites = Number(paperObj.mismatchedCitations ?? 0);
+        const notFoundCites = Number(paperObj.notFoundCitations ?? 0);
+        const flaggedCites = mismatchedCites + notFoundCites;
+
+        const riskParts: string[] = [];
+        if (con > 0) riskParts.push('direct factual contradictions');
+        if (lowTrustAudits > 0) riskParts.push('low-trust passage audits');
+        if (flaggedCites > 0) riskParts.push('mismatched or unverified paper citations');
+
+        const recs: string[] = [];
+        let p = 1;
+        if (con > 0) {
+          recs.push(`P${p++} · Disputed Claims: Correct or retract ${con} contradicted claim(s) against primary reference sources.`);
+        } else if (part + unv > 0) {
+          recs.push(`P${p++} · Claim Grounding: Re-verify ${part + unv} partial or unverified claim(s) as atomic single-fact statements.`);
+        }
+        if (lowTrustAudits > 0) {
+          recs.push(`P${p++} · Low-Trust Hallucination Audits: Revise ${lowTrustAudits} flagged passage audit(s) (mean trust ${avgTrust}/100) before distribution.`);
+        }
+        if (flaggedCites > 0) {
+          recs.push(`P${p++} · Flagged Paper Citations: Replace ${flaggedCites} irregular reference(s) (${mismatchedCites} mismatched, ${notFoundCites} unverified/possible fabrication).`);
+        }
+        if (!recs.length) {
+          recs.push('P1 · Export & Archive: Evidence satisfies current calibration thresholds and is ready for institutional export.');
+        }
+
         res.json({
-          summary: total > 0
-            ? `Out of ${total} claim(s) checked, ${sup} (${supportRate}%) matched trusted sources, ${con} contradicted the facts, and ${part + unv} need extra checking. Average confidence is ${avgC}%.`
-            : 'No claims have been checked yet in the current session.',
-          recommendations: [
-            con > 0 ? `Inspect the ${con} false claim(s) and replace incorrect names, dates, or numbers with verified facts.` : 'Maintain strict verification of named entities, units, and numeric bounds.',
-            part + unv > 0 ? `Re-test the ${part + unv} partial or unverified claim(s) as short single-fact sentences.` : 'Export the verified summary to Markdown or PDF for easy sharing.',
-          ],
+          summary: total > 0 || lowTrustAudits > 0 || flaggedCites > 0
+            ? (riskParts.length
+                ? `Overall epistemic reliability is constrained (${integrityScore}/100 Integrity Score), with active risk driven by ${riskParts.join(', ')}. Hold external publication until the prioritized remediations below are completed and re-verified.`
+                : `Overall epistemic reliability is strong (${integrityScore}/100 Integrity Score), with consistent primary-source corroboration and no active contradictions or citation integrity failures. The dossier is cleared for institutional distribution.`)
+            : 'No verification claims, passage audits, or paper runs have been logged yet in the current session.',
+          recommendations: recs.slice(0, 3),
           fallbackUsed: true,
         });
         return;
