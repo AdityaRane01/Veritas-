@@ -4870,6 +4870,7 @@
     const CURATED_KB = [
       // SPACE (9)
       { cat: 'Space', title: 'Solar System', url: 'https://en.wikipedia.org/wiki/Solar_System', text: 'The Solar System consists of the Sun and the objects that orbit it. There are eight planets in the Solar System: Mercury, Venus, Earth, Mars, Jupiter, Saturn, Uranus, and Neptune. Jupiter is the largest planet in the Solar System, while Mercury is the smallest planet and the closest to the Sun.' },
+      { cat: 'Space', title: 'Mercury (planet)', url: 'https://en.wikipedia.org/wiki/Mercury_(planet)', text: 'Mercury is the first planet from the Sun and the smallest in the Solar System. Mercury is the closest planet to the Sun, orbiting at an average distance of about 58 million kilometers.' },
       { cat: 'Space', title: 'Mars', url: 'https://en.wikipedia.org/wiki/Mars', text: 'Mars is the fourth planet from the Sun in the Solar System. Mars has two small moons named Phobos and Deimos. Its reddish appearance comes from iron oxide dust covering its rocky surface.' },
       { cat: 'Space', title: 'Pluto', url: 'https://en.wikipedia.org/wiki/Pluto', text: 'Pluto is a dwarf planet in the Kuiper belt beyond Neptune. In 2006, the International Astronomical Union reclassified Pluto as a dwarf planet rather than a major planet. Pluto has five known moons, the largest of which is Charon.' },
       { cat: 'Space', title: 'Sun', url: 'https://en.wikipedia.org/wiki/Sun', text: 'The Sun is the star at the center of the Solar System. The Sun produces light and heat through nuclear fusion, converting hydrogen into helium in its core. Light from the Sun takes about 8 minutes and 20 seconds to reach Earth.' },
@@ -6307,36 +6308,99 @@
           }
         }
       }
-      const superlativeList = claimInfo.lower.match(/\b(?:hottest|coldest|largest|biggest|smallest|tallest|highest|lowest|longest|shortest|fastest|slowest|oldest|newest|youngest|closest|farthest|deepest|heaviest|lightest|brightest|(?:most|least)\s+(?:abundant|common|popular|dense|massive|populous|spoken|used|important|famous|frequent|deadly|toxic|soluble|reactive))\b/g) || [];
+      const superlativeList = claimInfo.lower.match(/\b(?:hottest|coldest|largest|biggest|smallest|tallest|highest|lowest|longest|shortest|fastest|slowest|oldest|newest|youngest|closest|nearest|farthest|furthest|deepest|heaviest|lightest|brightest|(?:most|least)\s+(?:abundant|common|popular|dense|massive|populous|spoken|used|important|famous|frequent|deadly|toxic|soluble|reactive))\b/g) || [];
+      let superlativeBoost = false;
+      const isClassicalPlanetPage = /\bclassical\s+planet\b/i.test(titleLower);
       if (superlativeList.length) {
-        const sentNoParensLower = sentInfo.lower.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ');
-        const missingSup = superlativeList.some(function (sup) {
-          if (sup === 'largest' || sup === 'biggest') return !/\b(largest|biggest)\b/i.test(sentNoParensLower);
-          return sentNoParensLower.indexOf(sup) === -1;
-        });
-        if (missingSup) relTargetMismatch = true;
-        if (!entitySwap && !relTargetMismatch) {
-          const claimLeadSubjM = claimInfo.lower.match(/^(?:the\s+)?([a-z][a-z0-9\s'-]{1,28}?)\s+(?:is|are|was|were)\b/i);
-          const leadEntLow = ((claimLeadSubjM && claimLeadSubjM[1]) ? claimLeadSubjM[1].trim() : (claimInfo.entities[0] || '')).toLowerCase();
-          if (leadEntLow) {
-            const sup = superlativeList[0];
-            const supIdx = sentNoParensLower.indexOf(sup);
+        const sentNoParensLower = sentInfo.lower.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+        const claimLeadSubjM = claimInfo.lower.match(/^(?:the\s+)?([a-z][a-z0-9\s'-]{1,28}?)\s+(?:is|are|was|were)\b/i);
+        const leadEntRaw = (claimLeadSubjM && claimLeadSubjM[1]) ? claimLeadSubjM[1].trim() : (claimInfo.entities[0] || '');
+        const leadEntLow = leadEntRaw.toLowerCase();
+        const leadEntDisplay = leadEntRaw ? (leadEntRaw.charAt(0).toUpperCase() + leadEntRaw.slice(1)) : '';
+        const cleanPageLabel = String(pageTitle || '').replace(/\s*\([^)]*\)\s*$/, '').trim();
+        const sup = superlativeList[0];
+        const isClosestPlanetSunClaim = /\b(?:closest|nearest|innermost)\s+planet\b/i.test(claimInfo.lower) && /\bsun\b/i.test(claimInfo.lower);
+        const isFarthestPlanetSunClaim = /\b(?:farthest|furthest|outermost)\s+planet\b/i.test(claimInfo.lower) && /\bsun\b/i.test(claimInfo.lower);
+
+        // 1. Direct ordinal-rank contradiction on the claimed planet's own article (e.g., "Mars is the fourth planet from the Sun")
+        if (!entitySwap && leadEntLow && isClosestPlanetSunClaim) {
+          const ordPlanetM = sentNoParensLower.match(/\b(?:is|as)\s+the\s+(second|third|fourth|fifth|sixth|seventh|eighth|2nd|3rd|4th|5th|6th|7th|8th)\s+planet\s+(?:from|away\s+from)\s+the\s+sun\b/i);
+          if (ordPlanetM && ordPlanetM[1] && (sentNoParensLower.indexOf(leadEntLow) !== -1 || titleLower.indexOf(leadEntLow) !== -1)) {
+            entitySwap = true;
+            superlativeBoost = true;
+            relTargetMismatch = false;
+            entitySwapDetail = 'Claim states "' + leadEntDisplay + '" is the closest planet to the Sun, whereas source states "' + leadEntDisplay + '" is the ' + ordPlanetM[1] + ' planet from the Sun.';
+            conflictTerms.push(ordPlanetM[1]);
+          }
+        }
+        if (!entitySwap && leadEntLow && isFarthestPlanetSunClaim) {
+          const ordPlanetM = sentNoParensLower.match(/\b(?:is|as)\s+the\s+(first|second|third|fourth|fifth|sixth|seventh|1st|2nd|3rd|4th|5th|6th|7th)\s+planet\s+(?:from|away\s+from)\s+the\s+sun\b/i);
+          if (ordPlanetM && ordPlanetM[1] && (sentNoParensLower.indexOf(leadEntLow) !== -1 || titleLower.indexOf(leadEntLow) !== -1)) {
+            entitySwap = true;
+            superlativeBoost = true;
+            relTargetMismatch = false;
+            entitySwapDetail = 'Claim states "' + leadEntDisplay + '" is the farthest planet from the Sun, whereas source states "' + leadEntDisplay + '" is the ' + ordPlanetM[1] + ' planet from the Sun.';
+            conflictTerms.push(ordPlanetM[1]);
+          }
+        }
+        // 2. Direct record-holder refutation (e.g., "Mercury is the first/closest planet from/to the Sun")
+        if (!entitySwap && leadEntLow && isClosestPlanetSunClaim) {
+          const firstPlanetM = sentNoParensLower.match(/(?:^|\b(?:while|whereas|and|but)\s+)(?:the\s+)?([a-z][a-z0-9'-]{2,20})\s+is\s+(?:the\s+)?(?:first|closest|nearest|innermost)(?:\s+and\s+\w+)?\s+planet\s+(?:from|to)\s+the\s+sun\b/i)
+            || sentNoParensLower.match(/(?:^|\b(?:while|whereas|and|but)\s+)(?:the\s+)?([a-z][a-z0-9'-]{2,20})\s+is\s+the\s+smallest\s+planet\s+and\s+the\s+(?:closest|nearest)\s+to\s+the\s+sun\b/i);
+          if (firstPlanetM && firstPlanetM[1] && firstPlanetM[1].toLowerCase() !== leadEntLow) {
+            const truePlanet = firstPlanetM[1].charAt(0).toUpperCase() + firstPlanetM[1].slice(1);
+            entitySwap = true;
+            superlativeBoost = true;
+            relTargetMismatch = false;
+            entitySwapDetail = 'Claim states "' + leadEntDisplay + '" is the closest planet to the Sun, whereas source states "' + truePlanet + '" is the closest planet to the Sun.';
+            conflictTerms.push(truePlanet);
+          }
+        }
+
+        if (!entitySwap) {
+          const missingSup = superlativeList.some(function (sItem) {
+            if (sItem === 'largest' || sItem === 'biggest') return !/\b(largest|biggest)\b/i.test(sentNoParensLower);
+            if (sItem === 'closest' || sItem === 'nearest') return !/\b(closest|nearest|innermost)\b/i.test(sentNoParensLower);
+            if (sItem === 'farthest' || sItem === 'furthest') return !/\b(farthest|furthest|outermost)\b/i.test(sentNoParensLower);
+            return sentNoParensLower.indexOf(sItem) === -1;
+          });
+          if (missingSup) relTargetMismatch = true;
+          if (!relTargetMismatch && leadEntLow) {
+            const supRegex = sup === 'closest' || sup === 'nearest'
+              ? /\b(?:closest|nearest|innermost)\b/i
+              : sup === 'farthest' || sup === 'furthest'
+                ? /\b(?:farthest|furthest|outermost)\b/i
+                : sup === 'largest' || sup === 'biggest'
+                  ? /\b(?:largest|biggest)\b/i
+                  : new RegExp('\\b' + escapeRegExp(sup) + '\\b', 'i');
+            const supMatchObj = sentNoParensLower.match(supRegex);
+            const supIdx = supMatchObj && typeof supMatchObj.index === 'number' ? supMatchObj.index : -1;
             const prevDot = supIdx >= 0 ? sentNoParensLower.lastIndexOf('. ', supIdx) : -1;
             const supSentStart = prevDot !== -1 ? prevDot + 2 : 0;
             const supSentEndRaw = supIdx >= 0 ? sentNoParensLower.indexOf('. ', supIdx) : -1;
             const supSentEnd = supSentEndRaw !== -1 ? supSentEndRaw : sentNoParensLower.length;
             const supSentSlice = sentNoParensLower.slice(supSentStart, supSentEnd);
-            const supSubjM = supSentSlice.match(/(?:^|\b(?:while|whereas|and|but)\s+)(?:the\s+)?([a-z][a-z0-9\s'-]{1,28}?)\s+(?:is|are|was|were)\s+(?:the\s+)?(?:[a-z]+\s+){0,2}?(?:hottest|coldest|largest|biggest|smallest|tallest|highest|lowest|longest|shortest|fastest|slowest|oldest|newest|youngest|closest|farthest|deepest|heaviest|lightest|brightest|(?:most|least)\s+[a-z]+)/i);
+            const supSubjM = supSentSlice.match(/(?:^|\b(?:while|whereas|and|but)\s+)(?:the\s+)?([a-z][a-z0-9\s'-]{1,28}?)\s+(?:is|are|was|were)\s+(?:the\s+)?(?:[a-z]+\s+){0,3}?(?:hottest|coldest|largest|biggest|smallest|tallest|highest|lowest|longest|shortest|fastest|slowest|oldest|newest|youngest|closest|nearest|innermost|farthest|furthest|outermost|deepest|heaviest|lightest|brightest|(?:most|least)\s+[a-z]+)/i);
             if (sentNoParensLower.indexOf(leadEntLow) === -1 && titleLower.indexOf(leadEntLow) === -1) {
               entitySwap = true;
-              entitySwapDetail = 'Claim attributes "' + sup + '" to "' + leadEntLow + '", whereas source refers to "' + pageTitle + '".';
-              conflictTerms.push(pageTitle);
-            } else if (supSubjM && supSubjM[1] && supSentSlice.indexOf(leadEntLow) === -1) {
-              const actualSubj = supSubjM[1].trim();
-              if (actualSubj && actualSubj !== leadEntLow && actualSubj.indexOf(leadEntLow) === -1) {
+              superlativeBoost = true;
+              entitySwapDetail = 'Claim attributes "' + sup + '" to "' + leadEntDisplay + '", whereas source refers to "' + (cleanPageLabel || pageTitle) + '".';
+              conflictTerms.push(cleanPageLabel || pageTitle);
+            } else if (supSubjM && supSubjM[1] && supSubjM[1].trim().indexOf(leadEntLow) === -1 && leadEntLow.indexOf(supSubjM[1].trim()) === -1) {
+              const actualSubjRaw = supSubjM[1].trim();
+              const actualSubj = actualSubjRaw.charAt(0).toUpperCase() + actualSubjRaw.slice(1);
+              if (actualSubjRaw && actualSubjRaw !== 'it' && actualSubjRaw !== 'this' && actualSubjRaw !== 'that') {
                 entitySwap = true;
-                entitySwapDetail = 'Claim attributes "' + sup + '" to "' + leadEntLow + '", whereas source states "' + actualSubj + '".';
+                superlativeBoost = true;
+                entitySwapDetail = 'Claim attributes "' + sup + '" to "' + leadEntDisplay + '", whereas source states "' + actualSubj + '".';
                 conflictTerms.push(actualSubj);
+              }
+            } else {
+              // Guard against tangential articles (e.g. "Classical planet") merely mentioning both subject and superlative separately
+              const leadIsSubjectOfSup = new RegExp('\\b' + escapeRegExp(leadEntLow) + '\\b[^.?!]{0,42}\\b(?:is|are|was|were)\\b[^.?!]{0,36}' + supRegex.source, 'i').test(supSentSlice)
+                || (titleLower.replace(/\s*\([^)]*\)$/, '').trim() === leadEntLow && new RegExp('\\b(?:is|are|was|were)\\s+the\\s+(?:[a-z]+\\s+){0,2}?' + supRegex.source, 'i').test(supSentSlice));
+              if (!leadIsSubjectOfSup) {
+                relTargetMismatch = true;
               }
             }
           }
@@ -6362,6 +6426,9 @@
 
       const topicScore = (keywordOverlap * 0.56) + (entityOverlap * 0.28) + (titleScore * 0.16);
       let rankScore = topicScore;
+      if (isClassicalPlanetPage && superlativeList.length && /\b(?:mercury|venus|earth|mars|jupiter|saturn|uranus|neptune)\b/i.test(claimInfo.lower)) {
+        rankScore -= 0.45;
+      }
       if (sentIsFictionOrBrand) rankScore -= 0.50;
       if (taxCopulaUnsupported) rankScore -= 0.28;
       if (isCodeOrFormulaDump || variantSubjectMismatch) rankScore -= 0.45;
@@ -6369,7 +6436,9 @@
       if (!isFictionOrMetaphor && !relTargetMismatch && entityOverlap >= 0.8 && keywordOverlap >= 0.72 && numberMismatches === 0 && !negationFlip && !entitySwap && !antonymClash) {
         rankScore += 0.14;
       }
-      if (numberMatches === 0 && topicScore >= 0.40) {
+      if (superlativeBoost && entitySwap) {
+        rankScore += 0.26;
+      } else if (numberMatches === 0 && topicScore >= 0.40) {
         if (numberMismatches > 0) rankScore += 0.08;
         if (entitySwap) rankScore += 0.14;
         if (antonymClash && (entityOverlap >= 0.4 || titleScore >= 0.4)) rankScore += 0.12;
@@ -6703,17 +6772,32 @@
 
           if (!pages.length && netMode === 'live') {
             const queries = [];
-            [qStripped, qCompact, qCanon, qFull].forEach(function (qCand) {
+            const pushQuery = function (qCand) {
               const c = String(qCand || '').trim();
               if (c && !queries.some(function (x) { return x.toLowerCase() === c.toLowerCase(); })) {
                 queries.push(c);
               }
-            });
-            if (claimInfo.relation && claimInfo.relation.target) queries.push(claimInfo.relation.target);
+            };
+            const supRankM = claimText.trim().match(/^(?:the\s+)?([A-Za-z][A-Za-z0-9\s'-]{1,28}?)\s+(?:is|are|was|were)\s+(?:the\s+)?((?:closest|nearest|innermost|farthest|furthest|outermost|hottest|coldest|largest|biggest|smallest|tallest|highest|lowest|longest|shortest|fastest|slowest|oldest|newest|youngest|deepest|heaviest|lightest|brightest|(?:most|least)\s+[a-z]+)\s+[^.?!]{2,48})/i);
+            if (supRankM) {
+              const leadSubj = supRankM[1].trim();
+              const supPhrase = supRankM[2].trim();
+              pushQuery(leadSubj);
+              pushQuery(supPhrase);
+              if (/\bplanet\b/i.test(supPhrase)) {
+                if (/\b(?:closest|nearest|innermost|smallest)\b/i.test(supPhrase)) pushQuery('Mercury (planet)');
+                if (/\b(?:largest|biggest)\b/i.test(supPhrase)) pushQuery('Jupiter');
+                if (/\bhottest\b/i.test(supPhrase)) pushQuery('Venus');
+                if (/\b(?:farthest|furthest|outermost)\b/i.test(supPhrase)) pushQuery('Neptune');
+                pushQuery('Solar System');
+              }
+            }
+            [qStripped, qCompact, qCanon, qFull].forEach(pushQuery);
+            if (claimInfo.relation && claimInfo.relation.target) pushQuery(claimInfo.relation.target);
 
             const searchResults = [];
             const seenTitles = new Set();
-            for (let i = 0; i < Math.min(3, queries.length); i++) {
+            for (let i = 0; i < Math.min(5, queries.length); i++) {
               const res = await wikiSearch(queries[i], 5);
               res.forEach(function (item) {
                 if (!seenTitles.has(item.title)) {
@@ -6726,8 +6810,9 @@
             if (searchResults.length > 0) {
               related = searchResults.slice(0, 5);
               onStage(2); // Read intros + full text of top pages
-              const titles = searchResults.slice(0, 6).map(function (r) { return r.title; });
+              const titles = searchResults.slice(0, 8).map(function (r) { return r.title; });
               const intros = await wikiFetchIntros(titles);
+              const leadSubjLow = supRankM ? supRankM[1].trim().toLowerCase() : '';
               const rankedTitles = titles.map(function (t) {
                 const introText = intros[t] || '';
                 const sents = splitIntoSentences(introText);
@@ -6737,9 +6822,13 @@
                   if (sc > topSc) topSc = sc;
                 });
                 const tLow = t.toLowerCase();
+                const tBase = tLow.replace(/\s*\([^)]*\)$/, '').trim();
                 if (/\(disambiguation\)/i.test(t) || /may refer to:/i.test(introText.slice(0, 120))) topSc -= 0.5;
+                if (/\bclassical\s+planet\b/i.test(tLow) && /\b(?:mercury|venus|earth|mars|jupiter|saturn|uranus|neptune)\b/i.test(claimInfo.lower)) topSc -= 0.55;
+                if (leadSubjLow && (tBase === leadSubjLow || tLow === leadSubjLow)) topSc += 0.35;
+                if (supRankM && /\bplanet\b/i.test(claimInfo.lower) && /^(?:mercury|venus|earth|mars|jupiter|saturn|uranus|neptune|solar system)$/i.test(tBase)) topSc += 0.28;
                 claimInfo.keywords.forEach(function (kw) {
-                  if (tLow === kw.stem || tLow === kw.raw) topSc += 0.25;
+                  if (tLow === kw.stem || tLow === kw.raw || tBase === kw.raw) topSc += 0.25;
                 });
                 return { title: t, intro: introText, score: topSc };
               }).sort(function (a, b) { return b.score - a.score; });
@@ -7573,23 +7662,51 @@
         };
       }
 
-      if (userNorm === targetNorm || (userNorm.length >= 4 && targetNorm.indexOf(userNorm) !== -1 && userNorm.length >= targetNorm.length * 0.55) || (targetNorm.length >= 4 && userNorm.indexOf(targetNorm) !== -1)) {
+      const userTokens = extractFcTokens(userRaw);
+      const targetTokens = extractFcTokens(targetRaw);
+      const explainTokens = extractFcTokens(expectedExplanation || '');
+      const userNums = extractFcNumbers(userRaw);
+      const targetNums = extractFcNumbers(targetRaw);
+
+      // Guard 1: Direct True/False or Yes/No opposite
+      const isBoolOpp =
+        (/^(?:true|yes)$/.test(userNorm) && /^(?:false|no)\b/.test(targetNorm)) ||
+        (/^(?:false|no)$/.test(userNorm) && /^(?:true|yes)\b/.test(targetNorm));
+      // Guard 2: Negation polarity conflict (e.g. "not Paris" vs "Paris")
+      const negRe = /\b(?:not|never|no|none|neither|false|incorrect|wrong|cannot|cant|doesnt|dont|isnt|wasnt|arent|werent)\b/i;
+      const polarityConflict = negRe.test(userNorm) !== negRe.test(targetNorm);
+      // Guard 3: Explicit conflicting numbers (e.g., typing "80" when expected is "443", or "64" vs "256")
+      const missingAllTargetNums = targetNums.length > 0 && targetNums.every(function (n) { return userNums.indexOf(n) === -1; });
+      const hasWrongExtraNumber = targetNums.length > 0 && userNums.some(function (n) { return targetNums.indexOf(n) === -1; });
+      const numericContradiction = targetNums.length > 0 && missingAllTargetNums && hasWrongExtraNumber;
+
+      if (isBoolOpp) {
+        return {
+          status: 'miss',
+          label: 'Incorrect Answer',
+          scorePct: 0,
+          userAnswer: userRaw,
+          expectedAnswer: targetRaw,
+          matchedTerms: [],
+          missingTerms: targetTokens.slice(0, 5)
+        };
+      }
+
+      if (!polarityConflict && !numericContradiction && (
+        userNorm === targetNorm ||
+        (userNorm.length >= 4 && targetNorm.indexOf(userNorm) !== -1 && userNorm.length >= targetNorm.length * 0.65) ||
+        (targetNorm.length >= 4 && userNorm.indexOf(targetNorm) !== -1 && userNorm.length <= targetNorm.length * 2.2)
+      )) {
         return {
           status: 'good',
           label: 'Strong Match',
           scorePct: 100,
           userAnswer: userRaw,
           expectedAnswer: targetRaw,
-          matchedTerms: extractFcTokens(targetRaw).slice(0, 6),
+          matchedTerms: targetTokens.slice(0, 6),
           missingTerms: []
         };
       }
-
-      const userTokens = extractFcTokens(userRaw);
-      const targetTokens = extractFcTokens(targetRaw);
-      const explainTokens = extractFcTokens(expectedExplanation || '');
-      const userNums = extractFcNumbers(userRaw);
-      const targetNums = extractFcNumbers(targetRaw);
 
       const matched = [];
       const missing = [];
@@ -7602,7 +7719,7 @@
       });
 
       let bonusHits = 0;
-      if (explainTokens.length) {
+      if (explainTokens.length && matched.length > 0) {
         userTokens.forEach(function (u) {
           if (matched.indexOf(u) === -1 && explainTokens.indexOf(u) !== -1) {
             bonusHits += 1;
@@ -7612,21 +7729,29 @@
 
       const denom = Math.max(1, targetTokens.length);
       const baseRatio = matched.length / denom;
-      const bonusRatio = Math.min(0.2, (bonusHits / Math.max(4, explainTokens.length || 4)) * 0.3);
+      const bonusRatio = Math.min(0.15, (bonusHits / Math.max(4, explainTokens.length || 4)) * 0.22);
       let numPenalty = 0;
       if (targetNums.length) {
         const matchedNums = targetNums.filter(function (n) { return userNums.indexOf(n) !== -1; });
-        if (matchedNums.length === 0) numPenalty = 0.35;
-        else if (matchedNums.length < targetNums.length) numPenalty = 0.15;
+        if (matchedNums.length === 0) numPenalty = 0.55;
+        else if (matchedNums.length < targetNums.length) numPenalty = 0.25;
       }
 
-      const scorePct = Math.max(0, Math.min(100, Math.round((baseRatio + bonusRatio - numPenalty) * 100)));
+      let scorePct = Math.max(0, Math.min(100, Math.round((baseRatio + bonusRatio - numPenalty) * 100)));
+      if (polarityConflict || numericContradiction) {
+        scorePct = Math.min(scorePct, 25);
+      }
+
       let status = 'miss';
-      let label = 'Needs Review';
-      if (scorePct >= 65) {
+      let label = numericContradiction
+        ? 'Needs Review · Number Mismatch'
+        : polarityConflict
+          ? 'Needs Review · Polarity Mismatch'
+          : 'Needs Review';
+      if (!polarityConflict && !numericContradiction && scorePct >= 65) {
         status = 'good';
         label = 'Strong Match';
-      } else if (scorePct >= 35) {
+      } else if (!polarityConflict && !numericContradiction && scorePct >= 38) {
         status = 'partial';
         label = 'Close · Partial Match';
       }
@@ -8148,17 +8273,47 @@
         toast('No flashcards to export yet.', 'warn');
         return;
       }
-      const lines = ['# ' + (studioUI.topicTitle || 'Veritas AI Flashcards'), ''];
+      const deckTitle = String(studioUI.topicTitle || 'Veritas Flashcards Deck').trim();
+      const lines = [
+        '# ' + deckTitle,
+        '',
+        '_Exported from VERITAS // OS on ' + todayKey() + ' · ' + cards.length + ' card' + (cards.length === 1 ? '' : 's') + '_',
+        ''
+      ];
       cards.forEach(function (c, i) {
         lines.push('## Card ' + (i + 1) + ' (' + (c.tag || 'General') + ')');
-        lines.push('**Front:** ' + c.front);
-        lines.push('**Back:** ' + c.back);
+        lines.push('**Front:** ' + (c.front || ''));
+        lines.push('**Back:** ' + (c.back || ''));
         if (c.explanation) lines.push('**Explanation:** ' + c.explanation);
         if (c.hint) lines.push('**Hint:** ' + c.hint);
+        if (c.sourceTitle) lines.push('**Source:** ' + c.sourceTitle);
         lines.push('**Mastery:** ' + (c.mastery || 'new'));
         lines.push('');
       });
-      copyText(lines.join('\n'), 'AI Flashcards Markdown');
+      const md = lines.join('\n');
+      const slug = deckTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 42) || 'deck';
+      try {
+        if (typeof Blob === 'undefined' || typeof URL === 'undefined' || typeof URL.createObjectURL !== 'function') {
+          throw new Error('Blob download unsupported');
+        }
+        const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.style.display = 'none';
+        a.rel = 'noopener';
+        a.href = url;
+        a.download = 'veritas-flashcards-' + slug + '-' + todayKey() + '.md';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.setTimeout(function () {
+          try { URL.revokeObjectURL(url); } catch (_e) {}
+        }, 1200);
+        SFX.good();
+        toast('Downloaded ' + cards.length + ' flashcards as Markdown (.md).', 'good');
+      } catch (_err) {
+        copyText(md, 'Flashcards Markdown');
+      }
     }
 
     function renderFlashcardsStudioBody() {
@@ -9778,10 +9933,14 @@
         const orig = numMatch[1];
         const alts = scaleNumberDistractors(orig);
         if (alts.length) {
-          return {
-            tampered: sentText.replace(orig, alts[0]),
-            note: 'Altered number from ' + orig + ' to ' + alts[0] + '.'
-          };
+          const t = sentText.replace(orig, alts[0]);
+          if (t !== sentText) {
+            return {
+              tampered: t,
+              note: 'Altered number from ' + orig + ' to ' + alts[0] + '.',
+              changed: true
+            };
+          }
         }
       }
       // 2. Try swapping a polarity / superlative word
@@ -9794,10 +9953,14 @@
       for (let i = 0; i < swaps.length; i++) {
         const re = new RegExp('\\b' + swaps[i][0] + '\\b', 'i');
         if (re.test(sentText)) {
-          return {
-            tampered: sentText.replace(re, swaps[i][1]),
-            note: 'Swapped "' + swaps[i][0] + '" to "' + swaps[i][1] + '".'
-          };
+          const t = sentText.replace(re, swaps[i][1]);
+          if (t !== sentText) {
+            return {
+              tampered: t,
+              note: 'Swapped "' + swaps[i][0] + '" to "' + swaps[i][1] + '".',
+              changed: true
+            };
+          }
         }
       }
       // 3. Try swapping an entity from another sentence in the fetched pages
@@ -9808,29 +9971,49 @@
           return e.toLowerCase() !== target.toLowerCase() && sentText.toLowerCase().indexOf(e.toLowerCase()) === -1;
         });
         if (alt) {
-          return {
-            tampered: sentText.replace(target, alt),
-            note: 'Swapped entity "' + target + '" to "' + alt + '".'
-          };
+          const t = sentText.replace(target, alt);
+          if (t !== sentText) {
+            return {
+              tampered: t,
+              note: 'Swapped entity "' + target + '" to "' + alt + '".',
+              changed: true
+            };
+          }
         }
       }
-      // 4. Negation flip fallback
-      if (/\bis\b/.test(sentText) && !/\bis not\b/i.test(sentText)) {
-        return { tampered: sentText.replace(/\bis\b/, 'is not'), note: 'Inserted negation ("is not").' };
+      // 4. Verified negation flip fallback — ONLY report negation if a negation token is genuinely injected
+      const negPatterns = [
+        { test: /\bis\b/, skip: /\bis\s+not\b/i, rep: 'is not', label: 'is not' },
+        { test: /\bwas\b/, skip: /\bwas\s+not\b/i, rep: 'was not', label: 'was not' },
+        { test: /\bare\b/, skip: /\bare\s+not\b/i, rep: 'are not', label: 'are not' },
+        { test: /\bwere\b/, skip: /\bwere\s+not\b/i, rep: 'were not', label: 'were not' },
+        { test: /\bcan\b/, skip: /\bcannot\b|\bcan\s+not\b/i, rep: 'cannot', label: 'cannot' },
+        { test: /\bwill\b/, skip: /\bwill\s+not\b/i, rep: 'will not', label: 'will not' },
+        { test: /\bhas\b/, skip: /\b(?:has\s+not|never\s+has)\b/i, rep: 'never has', label: 'never has' },
+        { test: /\bhave\b/, skip: /\b(?:have\s+not|never\s+have)\b/i, rep: 'never have', label: 'never have' }
+      ];
+      for (let j = 0; j < negPatterns.length; j++) {
+        const p = negPatterns[j];
+        if (p.test.test(sentText) && !p.skip.test(sentText)) {
+          const t = sentText.replace(p.test, p.rep);
+          if (t !== sentText) {
+            return { tampered: t, note: 'Inserted negation ("' + p.label + '").', changed: true };
+          }
+        }
       }
-      if (/\bwas\b/.test(sentText) && !/\bwas not\b/i.test(sentText)) {
-        return { tampered: sentText.replace(/\bwas\b/, 'was not'), note: 'Inserted negation ("was not").' };
-      }
-      return { tampered: sentText.replace(/\bhas\b/, 'never has'), note: 'Inserted negation ("never has").' };
+      return { tampered: sentText, note: '', changed: false };
     }
 
     function shuffleArr(arr) {
-      const a = arr.slice();
+      const a = Array.isArray(arr) ? arr.slice() : [];
       for (let i = a.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
         const tmp = a[i]; a[i] = a[j]; a[j] = tmp;
       }
       return a;
+    }
+    function shuffle(arr) {
+      return shuffleArr(arr);
     }
 
     function buildSingleQuestion(item, type, allItems, entityPool, nounPool) {
@@ -9838,18 +10021,20 @@
         const makeFalse = Math.random() < 0.5;
         if (makeFalse) {
           const t = tamperSentence(item.text, entityPool);
-          return {
-            type: 'easy',
-            prompt: 'True or False? Based strictly on the source text:',
-            statement: t.tampered,
-            options: ['True', 'False'],
-            answer: 'False',
-            explanation: 'False — this statement was tampered (' + t.note + ')',
-            sourceSentence: item.text,
-            pageTitle: item.title,
-            pageUrl: item.url,
-            timedSec: 0
-          };
+          if (t.changed && t.tampered !== item.text) {
+            return {
+              type: 'easy',
+              prompt: 'True or False? Based strictly on the source text:',
+              statement: t.tampered,
+              options: ['True', 'False'],
+              answer: 'False',
+              explanation: 'False — this statement was altered (' + t.note + ')',
+              sourceSentence: item.text,
+              pageTitle: item.title,
+              pageUrl: item.url,
+              timedSec: 0
+            };
+          }
         }
         return {
           type: 'easy',
@@ -9868,20 +10053,22 @@
       if (type === 'hard') {
         const others = shuffleArr(allItems.filter(function (x) { return x.text !== item.text; })).slice(0, 3);
         const t = tamperSentence(item.text, entityPool);
-        const choices = shuffleArr([
-          { text: t.tampered, isTampered: true }
-        ].concat(others.map(function (o) { return { text: o.text, isTampered: false }; })));
-        return {
-          type: 'hard',
-          prompt: 'Spot the ONE tampered sentence that contradicts the reading (30s):',
-          options: choices.map(function (c) { return c.text; }),
-          answer: t.tampered,
-          explanation: 'Tamper caught: ' + t.note,
-          sourceSentence: item.text,
-          pageTitle: item.title,
-          pageUrl: item.url,
-          timedSec: 30
-        };
+        if (t.changed && t.tampered !== item.text && others.length >= 2) {
+          const choices = shuffleArr([
+            { text: t.tampered, isTampered: true }
+          ].concat(others.map(function (o) { return { text: o.text, isTampered: false }; })));
+          return {
+            type: 'hard',
+            prompt: 'Spot the ONE tampered sentence that contradicts the reading (30s):',
+            options: choices.map(function (c) { return c.text; }),
+            answer: t.tampered,
+            explanation: 'Tamper caught: ' + t.note,
+            sourceSentence: item.text,
+            pageTitle: item.title,
+            pageUrl: item.url,
+            timedSec: 30
+          };
+        }
       }
 
       // Pick a strong target term (number or entity or rare noun) for Medium / Expert
@@ -9899,7 +10086,10 @@
         target = words[Math.floor(Math.random() * words.length)] || 'evidence';
       }
 
-      const blanked = item.text.replace(new RegExp('\\b' + escapeRegExp(target) + '\\b'), '________');
+      let blanked = item.text.replace(new RegExp('\\b' + escapeRegExp(target) + '\\b'), '________');
+      if (blanked === item.text) {
+        blanked = item.text.replace(new RegExp(escapeRegExp(target), 'i'), '________');
+      }
       if (type === 'expert') {
         return {
           type: 'expert',
@@ -9914,15 +10104,19 @@
         };
       }
 
-      // Medium: 4 smart distractors
+      // Medium: 4 smart distinct distractors
       let distractors = [];
       if (isNumber) {
         distractors = scaleNumberDistractors(target);
       } else {
+        const seenOpt = new Set([target.toLowerCase()]);
         const pool = shuffleArr(entityPool.concat(nounPool)).filter(function (w) {
-          return w.toLowerCase() !== target.toLowerCase() && item.text.toLowerCase().indexOf(w.toLowerCase()) === -1;
+          const wl = String(w || '').trim().toLowerCase();
+          if (!wl || seenOpt.has(wl) || item.text.toLowerCase().indexOf(wl) !== -1) return false;
+          seenOpt.add(wl);
+          return true;
         });
-        distractors = Array.from(new Set(pool)).slice(0, 3);
+        distractors = pool.slice(0, 3);
       }
       while (distractors.length < 3) {
         distractors.push('Alternative ' + (distractors.length + 1));
@@ -10244,28 +10438,14 @@
           const wantFalse = (idx % 4 === 2) || (idx % 2 === 1 && Math.random() < 0.55);
           if (wantFalse) {
             const t = tamperSentence(item.text, entityPool);
-            let tampered = t.tampered;
-            let note = t.note;
-            if (tampered === item.text) {
-              if (/\bare\b/.test(item.text) && !/\bare not\b/i.test(item.text)) {
-                tampered = item.text.replace(/\bare\b/, 'are not');
-                note = 'Inserted negation ("are not").';
-              } else if (/\bcan\b/.test(item.text) && !/\bcannot\b/i.test(item.text)) {
-                tampered = item.text.replace(/\bcan\b/, 'cannot');
-                note = 'Inserted negation ("cannot").';
-              } else if (/\bwere\b/.test(item.text) && !/\bwere not\b/i.test(item.text)) {
-                tampered = item.text.replace(/\bwere\b/, 'were not');
-                note = 'Inserted negation ("were not").';
-              }
-            }
-            if (tampered !== item.text) {
+            if (t.changed && t.tampered !== item.text) {
               return {
                 type: 'easy',
                 prompt: 'True or False? Based strictly on the uploaded PDF:',
-                statement: tampered,
+                statement: t.tampered,
                 options: ['True', 'False'],
                 answer: 'False',
-                explanation: 'False — the uploaded PDF states otherwise (' + note + ')',
+                explanation: 'False — the uploaded PDF states otherwise (' + t.note + ')',
                 sourceSentence: item.text,
                 pageTitle: pageTitle,
                 pageUrl: '',
@@ -10485,7 +10665,8 @@
       if (quizUI.level === 'uploaded' && quizUI.customQuestions && quizUI.customQuestions.length) {
         qs = quizUI.customQuestions.map(function (q) {
           const opts = Array.isArray(q.options) ? q.options.slice() : [];
-          return Object.assign({}, q, { options: shuffle(opts) });
+          const isTrueFalse = opts.length === 2 && opts.some(function (o) { return /^true$/i.test(o); }) && opts.some(function (o) { return /^false$/i.test(o); });
+          return Object.assign({}, q, { options: isTrueFalse ? ['True', 'False'] : shuffleArr(opts) });
         });
       } else {
         qs = generateQuizQuestions(quizUI.pages, quizUI.level, quizUI.level === 'boss' ? 8 : 6);
@@ -10523,12 +10704,23 @@
       }, 1000);
     }
 
+    function normQuizAnswer(s) {
+      return String(s || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+    }
+
     function submitQuizAnswer(userAns) {
       if (quizUI.answeredCurrent) return;
       clearQuizTimer();
       const q = quizUI.questions[quizUI.qIdx];
-      const norm = function (s) { return String(s || '').trim().toLowerCase().replace(/[^a-z0-9]/g, ''); };
-      const correct = userAns !== '__TIMEOUT__' && (norm(userAns) === norm(q.answer) || (q.type === 'expert' && norm(userAns).length >= 3 && norm(q.answer).indexOf(norm(userAns)) !== -1));
+      const uNorm = normQuizAnswer(userAns);
+      const aNorm = normQuizAnswer(q.answer);
+      const isExpertPartial = q.type === 'expert' &&
+        uNorm.length >= 4 &&
+        !/^\d+$/.test(aNorm) &&
+        !/^\d+$/.test(uNorm) &&
+        aNorm.indexOf(uNorm) !== -1 &&
+        uNorm.length >= Math.ceil(aNorm.length * 0.75);
+      const correct = userAns !== '__TIMEOUT__' && uNorm.length > 0 && (uNorm === aNorm || isExpertPartial);
       quizUI.answeredCurrent = true;
       if (correct) {
         quizUI.score += 1;
@@ -10864,8 +11056,8 @@
             q.options.map(function (opt, idx) {
               let cls = 'option-btn';
               if (quizUI.answeredCurrent) {
-                if (opt === q.answer) cls += ' correct';
-                else if (lastAns && lastAns.userAnswer === opt && !lastAns.correct) cls += ' wrong';
+                if (normQuizAnswer(opt) === normQuizAnswer(q.answer)) cls += ' correct';
+                else if (lastAns && normQuizAnswer(lastAns.userAnswer) === normQuizAnswer(opt) && !lastAns.correct) cls += ' wrong';
               }
               return '<button type="button" class="' + cls + '" data-action="quiz-pick-opt" data-idx="' + idx + '"' + (quizUI.answeredCurrent ? ' disabled' : '') + '>' +
                 '<span class="mono" style="font-weight:700;">' + String.fromCharCode(65 + idx) + '.</span><span>' + esc(opt) + '</span></button>';

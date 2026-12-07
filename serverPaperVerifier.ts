@@ -365,21 +365,64 @@ function isUnrelatedBookReview(recTitle: string, citedTitle: string): boolean {
   return recIsReview && !citedIsReview;
 }
 
+function normalizeAuthorAscii(str: string): string {
+  return String(str || '')
+    .replace(/[ıİ]/g, 'i')
+    .replace(/[łŁ]/g, 'l')
+    .replace(/[øØ]/g, 'o')
+    .replace(/[đĐ]/g, 'd')
+    .replace(/ß/g, 'ss')
+    .replace(/[æÆ]/g, 'ae')
+    .replace(/[œŒ]/g, 'oe')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+}
+
 function extractSurnames(authors: string[]): string[] {
   const out: string[] = [];
   for (const raw of authors) {
     const clean = raw.replace(/\bet\s+al\.?/gi, '').trim();
     if (!clean) continue;
+    let candidate = '';
     if (clean.includes(',')) {
-      const surname = clean.split(',')[0].replace(/[^a-zA-Z-]/g, '').toLowerCase();
-      if (surname.length >= 2) out.push(surname);
+      const beforeComma = clean.split(',')[0].trim();
+      const beforeWords = beforeComma.split(/\s+/).filter(Boolean);
+      if (
+        beforeWords.length >= 2 &&
+        !/^(?:van|von|de|del|della|di|da|le|la|du|den|der|ter|ten|dos|das|mc|mac|st)$/i.test(
+          normalizeAuthorAscii(beforeWords[0])
+        )
+      ) {
+        candidate = beforeWords[beforeWords.length - 1];
+      } else {
+        candidate = beforeComma;
+      }
     } else {
       const words = clean.split(/\s+/).filter(Boolean);
-      const last = (words[words.length - 1] || '').replace(/[^a-zA-Z-]/g, '').toLowerCase();
-      if (last.length >= 2) out.push(last);
+      candidate = words[words.length - 1] || '';
+    }
+    const normTokens = normalizeAuthorAscii(candidate)
+      .replace(/[^a-z\s-]/g, ' ')
+      .split(/\s+/)
+      .filter((w) => w.length >= 2);
+    for (const tok of normTokens) {
+      out.push(tok);
     }
   }
   return Array.from(new Set(out));
+}
+
+function extractNormalizedAuthorTokens(authors: string[]): string[] {
+  const tokens: string[] = [];
+  for (const raw of authors) {
+    const clean = normalizeAuthorAscii(raw.replace(/\bet\s+al\.?/gi, ' '))
+      .replace(/[^a-z\s-]/g, ' ')
+      .split(/\s+/)
+      .filter((w) => w.length >= 3);
+    for (const tok of clean) tokens.push(tok);
+  }
+  return Array.from(new Set(tokens));
 }
 
 function checkAuthorOverlap(citedAuthors: string[], foundAuthors: string[]): boolean {
@@ -387,7 +430,14 @@ function checkAuthorOverlap(citedAuthors: string[], foundAuthors: string[]): boo
   const fa = extractSurnames(foundAuthors);
   if (!ca.length || !fa.length) return false;
   const setF = new Set(fa);
-  return ca.some((s) => setF.has(s));
+  if (ca.some((s) => setF.has(s))) return true;
+  const foundBlob = normalizeAuthorAscii(foundAuthors.join(' ')).replace(/[^a-z\s-]/g, ' ');
+  const citedBlob = normalizeAuthorAscii(citedAuthors.join(' ')).replace(/[^a-z\s-]/g, ' ');
+  if (ca.some((s) => s.length >= 3 && foundBlob.includes(s))) return true;
+  if (fa.some((s) => s.length >= 3 && citedBlob.includes(s))) return true;
+  const ct = extractNormalizedAuthorTokens(citedAuthors);
+  const ft = new Set(extractNormalizedAuthorTokens(foundAuthors));
+  return ct.some((t) => ft.has(t));
 }
 
 function reconstructOpenAlexAbstract(inverted?: Record<string, number[]> | null): string {

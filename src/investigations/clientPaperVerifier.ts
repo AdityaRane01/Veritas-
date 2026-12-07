@@ -95,6 +95,19 @@ function ensurePdfWorker(): void {
 
 function normalizeAscii(text: string): string {
   return (text || '')
+    .replace(/ı/g, 'i')
+    .replace(/İ/g, 'I')
+    .replace(/ł/g, 'l')
+    .replace(/Ł/g, 'L')
+    .replace(/ø/g, 'o')
+    .replace(/Ø/g, 'O')
+    .replace(/ß/g, 'ss')
+    .replace(/æ/g, 'ae')
+    .replace(/Æ/g, 'AE')
+    .replace(/œ/g, 'oe')
+    .replace(/Œ/g, 'OE')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D')
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();
@@ -1000,14 +1013,14 @@ function splitBodyAndReferences(fullText: string): { bodyText: string; refLines:
   const bodyLines: string[] = [];
   lines.forEach((line) => {
     const looksLikeNumberedRef =
-      /^(?:\[\d+\]|\d+[.)])\s+[A-Z]/.test(line) &&
+      /^(?:\[\d+\]|\d+[.)])\s+\p{Lu}/u.test(line) &&
       (/\(\d{4}[a-z]?\)/.test(line) ||
         /\b(?:18|19|20)\d{2}[a-z]?\.\s+/.test(line) ||
         /doi:/i.test(line) ||
         /arxiv:/i.test(line) ||
         /10\.\d{4,9}\//.test(line));
     const looksLikeChicagoRef =
-      /^[A-Z][a-zA-Z'\-]+,\s+[A-Z]/.test(line) &&
+      /^\p{Lu}[\p{L}'\-]+,\s+\p{Lu}/u.test(line) &&
       /\b(?:18|19|20)\d{2}[a-z]?\.\s+/.test(line) &&
       (/[“"][^”"]{6,}[”"]/.test(line) || /doi:|10\.\d{4,9}\/|https?:\/\//i.test(line));
     if (looksLikeNumberedRef || looksLikeChicagoRef) refLines.push(line);
@@ -1029,7 +1042,7 @@ function splitSentences(text: string): string[] {
   const cleaned = text.replace(/^\s*Title:[^\n]*\n?/im, '').replace(/\s+/g, ' ').trim();
   if (!cleaned) return [];
   return cleaned
-    .split(/(?<=[.!?])\s+(?=[A-Z"“])/)
+    .split(/(?<=[.!?])\s+(?=[\p{Lu}"“])/u)
     .map((s) => s.trim())
     .filter((s) => s.length >= 24 && !/^Source URL:/i.test(s));
 }
@@ -1046,11 +1059,20 @@ function parseAuthorsList(authorsPart: string): string[] {
 
   const authors: string[] = [];
   for (const chunk of primaryChunks) {
-    // Split multi-author comma sequences without breaking "Surname, D. B."
-    // 1. After an initial period + comma followed by another author ("Author, A., B. Name" or "Vaswani, A., Shazeer, N.")
-    // 2. Between "Surname, Firstname, NextSurname, Firstname"
+    // Handle comma-separated "First Last, First Last" lists (e.g. "Çağlar Gülçehre, Orhan Firat")
+    const commaPieces = chunk.split(/,\s*/).map((p) => p.trim()).filter(Boolean);
+    const looksLikeFullNameCsv =
+      commaPieces.length >= 2 &&
+      commaPieces.every((p) => p.split(/\s+/).length >= 2 && !/^(?:\p{Lu}\.\s*)+$/u.test(p));
+
+    if (looksLikeFullNameCsv) {
+      authors.push(...commaPieces.filter((s) => s.length >= 2));
+      continue;
+    }
+
+    // Otherwise split multi-author "Surname, A., Surname, B." sequences using Unicode-aware letter classes
     const subParts = chunk
-      .split(/(?<=\.),\s+(?=[A-Z])|,\s+(?=[A-Z][a-zA-Z'\-]+,\s+[A-Z])/)
+      .split(/(?<=\.),\s+(?=\p{Lu})|,\s+(?=\p{Lu}[\p{L}'\-]+,\s+\p{Lu})/u)
       .map((s) => s.trim().replace(/,$/, '').trim())
       .filter((s) => s.length >= 2);
     authors.push(...subParts);
@@ -1209,17 +1231,39 @@ function extractSurnames(authors: string[]): string[] {
     if (!clean) continue;
     let candidate = '';
     if (clean.includes(',')) {
-      // "Vaswani, A." -> surname is before first comma
-      candidate = clean.split(',')[0].trim();
+      const beforeComma = clean.split(',')[0].trim();
+      const beforeWords = beforeComma.split(/\s+/).filter((p) => p.replace(/\./g, '').length >= 2);
+      // If "Çağlar Gülçehre, Orhan Firat" (multi-word full name before comma), take its last word as surname
+      // If "Gülçehre, Ç." or "van Merriënboer, B." (single surname or particle+surname), keep surname word
+      if (beforeWords.length >= 2 && !/^(?:van|von|de|del|della|di|da|le|la|du|den|der|ter|ten|dos|das|mc|mac|st)$/i.test(normalizeAscii(beforeWords[0]))) {
+        candidate = beforeWords[beforeWords.length - 1];
+      } else {
+        candidate = beforeComma;
+      }
     } else {
-      // "Ashish Vaswani" -> surname is last word
+      // "Çağlar Gülçehre" -> surname is last word
       const parts = clean.split(/\s+/).filter((p) => p.replace(/\./g, '').length >= 2);
       candidate = parts[parts.length - 1] || '';
     }
-    const norm = normalizeAscii(candidate).replace(/[^a-z-]/g, '');
-    if (norm.length >= 3) surnames.push(norm);
+    const normTokens = normalizeAscii(candidate)
+      .replace(/[^a-z\s-]/g, ' ')
+      .split(/\s+/)
+      .filter((t) => t.length >= 3);
+    normTokens.forEach((t) => surnames.push(t));
   }
   return Array.from(new Set(surnames));
+}
+
+function extractNormalizedAuthorTokens(authors: string[]): string[] {
+  const tokens: string[] = [];
+  for (const raw of authors) {
+    const clean = normalizeAscii(raw.replace(/\bet\s+al\.?/gi, ' '))
+      .replace(/[^a-z\s-]/g, ' ')
+      .split(/\s+/)
+      .filter((t) => t.length >= 3);
+    tokens.push(...clean);
+  }
+  return Array.from(new Set(tokens));
 }
 
 export interface MetadataParityResult {
@@ -1263,16 +1307,20 @@ export function checkMetadataParity(
     }
   }
 
-  // 2. Author surname parity
+  // 2. Author parity (diacritic-normalized across surnames and full author tokens)
   const citedSurnames = extractSurnames(cited.citedAuthors);
   const recSurnames = extractSurnames(rec.authors);
-  const recAuthorBlob = normalizeAscii(rec.authors.join(' '));
+  const citedTokens = extractNormalizedAuthorTokens(cited.citedAuthors);
+  const recTokens = extractNormalizedAuthorTokens(rec.authors);
+  const recAuthorBlob = normalizeAscii(rec.authors.join(' ')).replace(/[^a-z\s-]/g, ' ').replace(/\s+/g, ' ').trim();
+  const citedAuthorBlob = normalizeAscii(cited.citedAuthors.join(' ')).replace(/[^a-z\s-]/g, ' ').replace(/\s+/g, ' ').trim();
   let authorMismatch = false;
   let authorMatched = false;
   if (citedSurnames.length > 0 && recSurnames.length > 0) {
-    authorMatched = citedSurnames.some(
-      (sn) => recSurnames.includes(sn) || recAuthorBlob.includes(sn)
-    );
+    authorMatched =
+      citedSurnames.some((sn) => recSurnames.includes(sn) || recAuthorBlob.includes(sn)) ||
+      recSurnames.some((sn) => citedAuthorBlob.includes(sn)) ||
+      citedTokens.some((tok) => tok.length >= 4 && recTokens.includes(tok));
     if (!authorMatched) {
       authorMismatch = true;
       mismatches.push(

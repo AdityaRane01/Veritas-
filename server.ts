@@ -1291,9 +1291,20 @@ async function fetchWikiIntrosBatch(titles: string[]): Promise<Record<string, st
         relExtras.push('Freezing point');
         relExtras.push('Celsius');
       }
-      if (/\b(?:hottest|largest|biggest|smallest)\s+planet\b/i.test(rawClaim)) relExtras.push('Planets in the Solar System');
+      if (/\b(?:closest|nearest|innermost|farthest|furthest|outermost|hottest|coldest|largest|biggest|smallest)\s+planet\b/i.test(rawClaim)) {
+        if (/\b(?:closest|nearest|innermost|smallest)\b/i.test(rawClaim)) relExtras.push('Mercury (planet)');
+        if (/\b(?:largest|biggest)\b/i.test(rawClaim)) relExtras.push('Jupiter');
+        if (/\bhottest\b/i.test(rawClaim)) relExtras.push('Venus');
+        if (/\b(?:farthest|furthest|outermost)\b/i.test(rawClaim)) relExtras.push('Neptune');
+        relExtras.push('Solar System');
+      }
+      const supRankMatch = rawClaim.match(/^(?:the\s+)?([A-Za-z][A-Za-z0-9\s'-]{1,28}?)\s+(?:is|are|was|were)\s+(?:the\s+)?((?:closest|nearest|innermost|farthest|furthest|outermost|hottest|coldest|largest|biggest|smallest|tallest|highest|lowest|longest|shortest|fastest|slowest|oldest|newest|youngest|deepest|heaviest|lightest|brightest|(?:most|least)\s+[a-z]+)\s+[^.?!]{2,48})/i);
+      if (supRankMatch) {
+        if (supRankMatch[1]) relExtras.unshift(supRankMatch[1].trim());
+        if (supRankMatch[2]) relExtras.push(supRankMatch[2].trim());
+      }
       if (/\bmost\s+abundant\s+gas\b/i.test(rawClaim) && /\bearth/i.test(rawClaim)) relExtras.push('Atmosphere of Earth');
-      const queries = Array.from(new Set([stripped, ...relExtras, ...extractWikiSubQueries(rawClaim)].filter(Boolean))).slice(0, 5);
+      const queries = Array.from(new Set([...relExtras, stripped, ...extractWikiSubQueries(rawClaim)].filter(Boolean))).slice(0, 6);
       const searchHits: WikiArticleHit[] = [];
       const seenTitles = new Set<string>();
 
@@ -1309,12 +1320,14 @@ async function fetchWikiIntrosBatch(titles: string[]): Promise<Record<string, st
 
       const perQueryHits = results.map((r) => (r.status === 'fulfilled' ? r.value : []));
       const maxPerQuery = Math.max(0, ...perQueryHits.map((arr) => arr.length));
+      const claimMentionsModernPlanet = /\b(?:mercury|venus|earth|mars|jupiter|saturn|uranus|neptune)\b/i.test(rawClaim);
       for (let slot = 0; slot < maxPerQuery; slot++) {
         for (let qi = 0; qi < perQueryHits.length; qi++) {
           const item = perQueryHits[qi][slot];
           if (!item) continue;
           const title = typeof item.title === 'string' ? item.title.trim() : '';
           if (!title || /\(disambiguation\)/i.test(title)) continue;
+          if (claimMentionsModernPlanet && /\bclassical\s+planet\b/i.test(title)) continue;
           const key = title.toLowerCase();
           if (seenTitles.has(key)) continue;
           seenTitles.add(key);
