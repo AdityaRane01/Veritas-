@@ -174,7 +174,7 @@ export function SpatialShell() {
             </span>
           </div>
 
-          {/* Zone 3: Command Palette (⌘K), Report, Dark/Light Theme Toggle & Settings */}
+          {/* Zone 3: Command Palette (⌘K), Dark/Light Theme Toggle & Settings */}
           <div className="spatial-action-zone">
             <button
               type="button"
@@ -188,22 +188,6 @@ export function SpatialShell() {
               <span className="spatial-cmdk-label">Command</span>
               <kbd className="spatial-cmdk-kbd">⌘K</kbd>
             </button>
-
-            <a
-              href="#report"
-              className={`spatial-cmdk-btn${spatial.activeModule === 'report' ? ' is-active' : ''}`}
-              data-nav="report"
-              title="Open Verification Report Dossier"
-              aria-label="Verification Report Dossier"
-              style={{ textDecoration: 'none' }}
-              onClick={(e) => {
-                e.preventDefault();
-                navigateHash('report');
-              }}
-            >
-              <FileText size={13} aria-hidden="true" />
-              <span className="spatial-cmdk-label">Report</span>
-            </a>
 
             <button
               type="button"

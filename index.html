@@ -292,6 +292,8 @@
     .spatial-stage .card-flat,
     .spatial-stage .verdict-card,
     .spatial-stage .dossier-header,
+    .spatial-stage .dossier-export-wrap,
+    .spatial-stage .dossier-export-menu,
     .spatial-stage .kpi-card,
     .spatial-stage .how-step-card,
     .spatial-stage .level-card,
@@ -2432,17 +2434,147 @@
       line-height: 1;
       letter-spacing: -0.03em;
     }
+    html[data-route="report"] .hero-band {
+      position: relative;
+      z-index: 30;
+    }
     .dossier-rigor-bar {
       display: flex;
       align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
-      gap: 12px;
-      padding: 12px 16px;
+      gap: 10px;
+      padding: 9px 13px;
       border-radius: var(--radius-sm);
       border: 1px solid var(--dossier-border);
       background: var(--dossier-surface-2);
-      margin-top: 16px;
+      margin-top: 14px;
+    }
+    .dossier-title-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex-wrap: wrap;
+      margin: 5px 0 4px;
+    }
+    .dossier-edit-icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 26px;
+      height: 26px;
+      padding: 0;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--ink-subtle);
+      cursor: pointer;
+      transition: background-color 140ms var(--ease), border-color 140ms var(--ease), color 140ms var(--ease);
+    }
+    .dossier-edit-icon-btn:hover,
+    .dossier-edit-icon-btn:focus-visible {
+      background: var(--dossier-surface-2);
+      border-color: var(--dossier-border);
+      color: var(--ink);
+    }
+    .dossier-subtle-btn {
+      background: transparent !important;
+      border-color: var(--border-soft) !important;
+      color: var(--ink-muted) !important;
+    }
+    .dossier-subtle-btn:hover {
+      color: var(--ink) !important;
+      border-color: var(--border) !important;
+      background: var(--surface-2) !important;
+    }
+    .dossier-export-wrap {
+      position: relative;
+      display: inline-flex;
+    }
+    .dossier-export-menu {
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      min-width: 224px;
+      padding: 6px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border);
+      background: var(--surface-solid);
+      box-shadow: var(--shadow-lg);
+      z-index: 95;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      animation: popIn 140ms var(--ease) both;
+    }
+    .dossier-export-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 10px;
+      border: 0;
+      border-radius: 7px;
+      background: transparent;
+      color: var(--ink);
+      font-family: var(--font-body);
+      font-size: 0.82rem;
+      font-weight: 500;
+      text-align: left;
+      cursor: pointer;
+      transition: background-color 120ms var(--ease), color 120ms var(--ease);
+    }
+    .dossier-export-item:hover:not(:disabled),
+    .dossier-export-item:focus-visible:not(:disabled) {
+      background: var(--surface-2);
+      color: var(--teal);
+    }
+    .dossier-export-item:disabled {
+      opacity: 0.55;
+      cursor: wait;
+    }
+    .dossier-export-fmt {
+      font-family: var(--font-mono);
+      font-size: 0.69rem;
+      color: var(--ink-subtle);
+      letter-spacing: 0.03em;
+    }
+    .dossier-brief-block {
+      margin-top: 14px;
+      padding: 13px 15px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--dossier-border);
+      background: var(--dossier-surface-2);
+    }
+    .dossier-brief-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 7px;
+    }
+    .dossier-inline-link {
+      border: 0;
+      background: transparent;
+      padding: 2px 4px;
+      color: var(--teal);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      transition: opacity 130ms var(--ease), color 130ms var(--ease);
+    }
+    .dossier-inline-link:hover:not(:disabled) {
+      color: var(--teal-hover);
+    }
+    .dossier-inline-link:disabled {
+      opacity: 0.55;
+      cursor: wait;
+      text-decoration: none;
     }
     .dossier-radar-wrap {
       display: flex;
@@ -13290,7 +13422,8 @@
       selectedChartIdx: -1,
       inspector: null, // { kind: 'claim' | 'audit', idx: number }
       aiBusy: false,
-      pptBusy: false
+      pptBusy: false,
+      exportMenuOpen: false
     };
 
     const RIGOR_PROFILES = {
@@ -13529,27 +13662,48 @@
       };
     }
 
+    function getReportStatsFingerprint(s) {
+      return [
+        s.h.length,
+        s.counts.Supported,
+        s.counts.Contradicted,
+        s.counts['Partially supported'],
+        s.counts.Unverified,
+        s.avgConf,
+        s.audits.length,
+        s.avgAuditTrust,
+        s.integrityScore,
+        s.rigor.threshold
+      ].join(':');
+    }
+
     function buildClientExecutiveBrief(stats) {
       const s = stats || computeReportStats();
       const floor = s.rigor.threshold;
       const summary = s.h.length === 0 && s.audits.length === 0
-        ? 'No verification claims or hallucination audits have been logged yet. Submit claims in Claim Verifier or run the 4-claim calibration batch to synthesize an executive intelligence brief.'
-        : 'Under ' + s.rigor.label + ' calibration (' + floor + '% confidence threshold), this dossier achieves an Epistemic Integrity Score of ' + s.integrityScore + '/100 (' + s.integrityTier + '). ' +
-          'Across ' + s.h.length + ' verified claim' + (s.h.length === 1 ? '' : 's') + ', ' + s.counts.Supported + ' (' + s.supportRate + '%) are corroborated, ' + s.counts.Contradicted + ' (' + s.contradictRate + '%) are disputed, and ' + (s.counts['Partially supported'] + s.counts.Unverified) + ' remain unresolved, with ' + s.calibratedPassCount + '/' + s.h.length + ' clearing the ' + floor + '% calibration floor.' +
+        ? 'No verification claims or hallucination audits have been logged yet. Submit claims in Claim Verifier or run the 4-claim demo batch to synthesize a live executive brief.'
+        : 'Under ' + s.rigor.label + ' calibration (' + floor + '% floor), this dossier achieves an Epistemic Integrity Score of ' + s.integrityScore + '/100 (' + s.integrityTier + '). ' +
+          'Across ' + s.h.length + ' verified claim' + (s.h.length === 1 ? '' : 's') + ', ' + s.counts.Supported + ' (' + s.supportRate + '%) are corroborated, ' + s.counts.Contradicted + ' (' + s.contradictRate + '%) are disputed, and ' + (s.counts['Partially supported'] + s.counts.Unverified) + ' remain unresolved (' + s.calibratedPassCount + '/' + s.h.length + ' clearing ' + floor + '%).' +
           (s.audits.length ? ' Archived Hallucination Audits (' + s.audits.length + ') average ' + s.avgAuditTrust + '/100 trust.' : '');
 
       const recs = [];
       if (s.disputedList.length > 0) {
-        recs.push('Remediate or retract the ' + s.disputedList.length + ' disputed claim' + (s.disputedList.length === 1 ? '' : 's') + ' flagged against primary reference sources before distribution.');
+        const topD = s.disputedList[0].item;
+        recs.push('Primary dispute (' + s.disputedList.length + ' total): “' + String(topD.claim || '').slice(0, 96) + (String(topD.claim || '').length > 96 ? '…' : '') + '” — remediate or retract before distribution.');
+      } else if (s.corroboratedList.length > 0) {
+        const topC = s.corroboratedList[0].item;
+        recs.push('Lead corroborated finding: “' + String(topC.claim || '').slice(0, 96) + (String(topC.claim || '').length > 96 ? '…' : '') + '” (' + Math.round(Number(topC.confidence) || 0) + '% confidence).');
       }
       if (s.belowFloorSupportedCount > 0) {
-        recs.push('Gather secondary primary citations for the ' + s.belowFloorSupportedCount + ' corroborated claim' + (s.belowFloorSupportedCount === 1 ? '' : 's') + ' scoring below the ' + floor + '% ' + s.rigor.label + ' floor.');
+        recs.push(s.belowFloorSupportedCount + ' corroborated claim' + (s.belowFloorSupportedCount === 1 ? ' sits' : 's sit') + ' below the ' + floor + '% ' + s.rigor.label + ' threshold — add secondary primary citations.');
       }
-      if (s.offlineCount > 0 && s.liveCount < s.h.length) {
-        recs.push('Re-verify ' + s.offlineCount + ' offline-resolved claim' + (s.offlineCount === 1 ? '' : 's') + ' against live external sources to increase Grounding (' + s.radarAxes[2].value + '/100).');
+      if (s.audits.length > 0) {
+        recs.push('Hallucination Audit coverage: ' + s.audits.length + ' passage audit' + (s.audits.length === 1 ? '' : 's') + ' archived at ' + s.avgAuditTrust + '/100 mean trust.');
+      } else if (s.offlineCount > 0 && s.liveCount < s.h.length) {
+        recs.push('Re-verify ' + s.offlineCount + ' reference-resolved claim' + (s.offlineCount === 1 ? '' : 's') + ' against live sources to lift Grounding (' + s.radarAxes[2].value + '/100).');
       }
       if (!recs.length) {
-        recs.push('Evidence quality satisfies ' + s.rigor.label + ' calibration. Archive or export this dossier in Markdown, JSON, or PDF format.');
+        recs.push('Evidence quality satisfies ' + s.rigor.label + ' calibration with zero disputes; ready for institutional export.');
       }
       return {
         summary: summary,
@@ -13558,7 +13712,10 @@
         source: 'Local Synthesis',
         claimCount: s.h.length,
         auditCount: s.audits.length,
-        rigorThreshold: floor
+        rigorThreshold: floor,
+        integrityScore: s.integrityScore,
+        avgAuditTrust: s.avgAuditTrust,
+        fingerprint: getReportStatsFingerprint(s)
       };
     }
 
@@ -14051,6 +14208,23 @@
           '</div>'
         : '';
 
+      const liveBriefFingerprint = getReportStatsFingerprint(stats);
+      const cachedBrief = (state.reportAiSummary && state.reportAiSummary.summary) ? state.reportAiSummary : null;
+      const isBriefFresh = !!(
+        cachedBrief &&
+        cachedBrief.fingerprint === liveBriefFingerprint &&
+        cachedBrief.integrityScore === stats.integrityScore &&
+        cachedBrief.avgAuditTrust === stats.avgAuditTrust &&
+        cachedBrief.rigorThreshold === rigor.threshold
+      );
+      const activeBrief = isBriefFresh ? cachedBrief : buildClientExecutiveBrief(stats);
+      if (cachedBrief && !isBriefFresh) {
+        state.reportAiSummary = activeBrief;
+        saveState();
+      }
+
+      const editPencilSvg = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>';
+
       const executiveIntelHtml = '<div class="dossier-intel-grid">' +
         '<div class="dossier-header" style="margin-bottom:0;display:flex;flex-direction:column;justify-content:space-between;">' +
           '<div>' +
@@ -14062,73 +14236,55 @@
                       '<div><label class="field-label" for="rm-title">Dossier Title</label><input type="text" id="rm-title" data-report-meta="projectTitle" value="' + esc(meta.projectTitle) + '" /></div>' +
                       '<div><label class="field-label" for="rm-class">Classification</label><input type="text" id="rm-class" data-report-meta="classification" value="' + esc(meta.classification) + '" /></div>' +
                       '<div><label class="field-label" for="rm-desk">Research Desk</label><input type="text" id="rm-desk" data-report-meta="analystDesk" value="' + esc(meta.analystDesk) + '" /></div>' +
-                    '</div>'
-                  : '<h2 style="margin:6px 0 4px;">' + esc(meta.projectTitle) + '</h2>' +
+                    '</div>' +
+                    '<div style="margin-top:8px;" class="no-print"><button type="button" class="btn btn-sm" data-action="report-toggle-edit">Done Editing</button></div>'
+                  : '<div class="dossier-title-row">' +
+                      '<h2 style="margin:0;">' + esc(meta.projectTitle) + '</h2>' +
+                      '<button type="button" class="dossier-edit-icon-btn no-print" data-action="report-toggle-edit" title="Edit dossier title and metadata" aria-label="Edit dossier title and metadata">' + editPencilSvg + '</button>' +
+                    '</div>' +
                     '<div class="meta-row" style="font-size:0.8rem;"><span>Live Sources: <strong class="mono">' + stats.liveCount + '</strong></span><span>·</span><span>Reference Notes: <strong class="mono">' + stats.offlineCount + '</strong></span><span>·</span><span>Audits Archived: <strong class="mono">' + stats.audits.length + '</strong></span></div>') +
               '</div>' +
-              '<div style="display:flex;align-items:flex-start;gap:12px;">' +
-                '<div style="text-align:right;">' +
-                  '<div class="mono subtle" style="font-size:0.7rem;letter-spacing:0.04em;">EPISTEMIC INTEGRITY</div>' +
-                  '<div class="dossier-score-readout" style="justify-content:flex-end;">' +
-                    '<span class="dossier-score-num" style="color:' + scoreAccent + ';">' + (h.length || stats.audits.length ? stats.integrityScore : '—') + '</span>' +
-                    '<span class="mono subtle" style="font-size:0.82rem;">/ 100</span>' +
-                  '</div>' +
-                  '<div class="mono" style="font-size:0.72rem;color:' + scoreAccent + ';margin-top:2px;">' + esc(stats.integrityTier) + '</div>' +
+              '<div style="text-align:right;">' +
+                '<div class="mono subtle" style="font-size:0.7rem;letter-spacing:0.04em;">EPISTEMIC INTEGRITY</div>' +
+                '<div class="dossier-score-readout" style="justify-content:flex-end;">' +
+                  '<span class="dossier-score-num" style="color:' + scoreAccent + ';">' + (h.length || stats.audits.length ? stats.integrityScore : '—') + '</span>' +
+                  '<span class="mono subtle" style="font-size:0.82rem;">/ 100</span>' +
                 '</div>' +
-                '<button type="button" class="btn btn-sm no-print" data-action="report-toggle-edit">' + (reportUI.editMode ? 'Done' : 'Edit') + '</button>' +
+                '<div class="mono" style="font-size:0.72rem;color:' + scoreAccent + ';margin-top:2px;">' + esc(stats.integrityTier) + '</div>' +
               '</div>' +
             '</div>' +
 
-            '<div class="report-verdict-banner ' + bannerTone + '" style="margin-top:16px;">' +
+            '<div class="dossier-rigor-bar no-print">' +
+              '<div style="display:flex;align-items:center;gap:8px;">' +
+                '<span class="mono subtle" style="font-size:0.71rem;font-weight:700;letter-spacing:0.05em;">CALIBRATION RIGOR</span>' +
+                '<span class="subtle" style="font-size:0.74rem;">Pass floor</span>' +
+              '</div>' +
+              '<div class="seg-group" role="tablist" aria-label="Calibration Rigor">' +
+                '<button type="button" class="seg-btn' + (rigor.threshold === 70 ? ' active' : '') + '" data-action="report-rigor" data-rigor="70">Standard 70%</button>' +
+                '<button type="button" class="seg-btn' + (rigor.threshold === 85 ? ' active' : '') + '" data-action="report-rigor" data-rigor="85">Peer-Review 85%</button>' +
+                '<button type="button" class="seg-btn' + (rigor.threshold === 95 ? ' active' : '') + '" data-action="report-rigor" data-rigor="95">Forensic 95%</button>' +
+              '</div>' +
+            '</div>' +
+
+            '<div class="report-verdict-banner ' + bannerTone + '" style="margin-top:14px;">' +
               '<div>' +
                 '<div class="mono subtle" style="font-size:0.72rem;font-weight:700;letter-spacing:0.05em;">EXECUTIVE VERDICT · ' + esc(rigor.label.toUpperCase()) + ' CALIBRATION</div>' +
-                '<strong style="font-size:1.02rem;display:block;margin-top:2px;">' + esc(bannerHeadline) + '</strong>' +
-                '<p class="muted" style="margin:4px 0 0;font-size:0.85rem;line-height:1.5;">' + esc(bannerDetail) + '</p>' +
+                '<strong style="font-size:1.0rem;display:block;margin-top:2px;">' + esc(bannerHeadline) + '</strong>' +
+                '<p class="muted" style="margin:4px 0 0;font-size:0.84rem;line-height:1.5;">' + esc(bannerDetail) + '</p>' +
               '</div>' +
             '</div>' +
 
             proportionBarHtml +
 
-            '<div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--dossier-border);">' +
-              '<div class="mono subtle" style="font-size:0.72rem;margin-bottom:6px;">KEY ANALYTICAL FINDINGS</div>' +
-              '<ul style="margin:0 0 0 18px;padding:0;display:flex;flex-direction:column;gap:5px;font-size:0.86rem;line-height:1.52;">' +
-                stats.autoFindings.map(function (item) {
-                  return '<li>' + esc(item) + '</li>';
-                }).join('') +
-              '</ul>' +
-            '</div>' +
-
-            (function () {
-              if (!state.reportAiSummary || !state.reportAiSummary.summary) return '';
-              const staleCount = state.reportAiSummary.claimCount !== h.length || state.reportAiSummary.auditCount !== stats.audits.length;
-              const staleRigor = state.reportAiSummary.rigorThreshold != null && state.reportAiSummary.rigorThreshold !== rigor.threshold;
-              if (state.reportAiSummary.source === 'Local Synthesis' && (staleCount || staleRigor)) {
-                state.reportAiSummary = buildClientExecutiveBrief(stats);
-                saveState();
-              } else if (staleCount) {
-                state.reportAiSummary = null;
-                saveState();
-                return '';
-              }
-              return '<div class="card-flat" style="margin-top:14px;padding:12px 14px;border-color:var(--teal-border);">' +
-                '<div class="mono subtle" style="font-size:0.72rem;margin-bottom:4px;">EXECUTIVE BRIEF' + (state.reportAiSummary.source ? ' · ' + esc(state.reportAiSummary.source) : '') + (state.reportAiSummary.generatedAt ? ' · ' + esc(state.reportAiSummary.generatedAt) : '') + '</div>' +
-                '<p style="margin:0 0 6px;font-size:0.88rem;line-height:1.55;">' + esc(state.reportAiSummary.summary) + '</p>' +
-                ((state.reportAiSummary.recommendations || []).length
-                  ? '<ul style="margin:4px 0 0 18px;padding:0;font-size:0.83rem;line-height:1.5;color:var(--ink-muted);">' + state.reportAiSummary.recommendations.map(function (rc) { return '<li>' + esc(rc) + '</li>'; }).join('') + '</ul>'
-                  : '') +
-              '</div>';
-            })() +
-          '</div>' +
-
-          '<div class="dossier-rigor-bar no-print">' +
-            '<div>' +
-              '<div style="font-weight:600;font-size:0.84rem;">Calibration Rigor</div>' +
-              '<div class="subtle" style="font-size:0.76rem;">Adjust confidence pass floor across metrics and charts</div>' +
-            '</div>' +
-            '<div class="seg-group" role="tablist" aria-label="Calibration Rigor">' +
-              '<button type="button" class="seg-btn' + (rigor.threshold === 70 ? ' active' : '') + '" data-action="report-rigor" data-rigor="70">Standard 70%</button>' +
-              '<button type="button" class="seg-btn' + (rigor.threshold === 85 ? ' active' : '') + '" data-action="report-rigor" data-rigor="85">Peer-Review 85%</button>' +
-              '<button type="button" class="seg-btn' + (rigor.threshold === 95 ? ' active' : '') + '" data-action="report-rigor" data-rigor="95">Forensic 95%</button>' +
+            '<div class="dossier-brief-block">' +
+              '<div class="dossier-brief-head">' +
+                '<div class="mono subtle" style="font-size:0.71rem;letter-spacing:0.04em;">EXECUTIVE BRIEF · ' + esc((activeBrief.source || 'Local Synthesis').toUpperCase()) + (activeBrief.source === 'AI Synthesis' && activeBrief.generatedAt ? ' · ' + esc(activeBrief.generatedAt) : ' · LIVE') + '</div>' +
+                '<button type="button" class="dossier-inline-link no-print" data-action="report-ai-summarize"' + (reportUI.aiBusy ? ' disabled' : '') + '>' + (reportUI.aiBusy ? 'Synthesizing…' : 'Regenerate AI Brief') + '</button>' +
+              '</div>' +
+              '<p style="margin:0 0 8px;font-size:0.87rem;line-height:1.56;">' + esc(activeBrief.summary) + '</p>' +
+              ((activeBrief.recommendations || []).length
+                ? '<ul style="margin:0 0 0 18px;padding:0;display:flex;flex-direction:column;gap:4px;font-size:0.82rem;line-height:1.48;color:var(--ink-muted);">' + activeBrief.recommendations.map(function (rc) { return '<li>' + esc(rc) + '</li>'; }).join('') + '</ul>'
+                : '') +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -14278,14 +14434,20 @@
               '<h1 style="margin:4px 0 0;">Verification Dossier</h1>' +
               '<p class="muted" style="max-width:64ch;margin-top:6px;">Institutional synthesis of verified claims and hallucination audits with calibrated epistemic scoring and claim-vs-source diff inspection.</p>' +
             '</div>' +
-            '<div class="btn-row no-print">' +
-              '<button type="button" class="btn btn-sm" data-action="report-ai-summarize"' + (reportUI.aiBusy ? ' disabled' : '') + '>' + (reportUI.aiBusy ? 'Synthesizing…' : 'AI Plain Summary') + '</button>' +
+            '<div class="btn-row no-print" style="align-items:center;">' +
+              '<button type="button" class="btn btn-sm dossier-subtle-btn" data-action="report-demo-batch">Run 4-Claim Demo</button>' +
               '<button type="button" class="btn btn-sm" data-action="report-copy-summary">Copy Brief</button>' +
-              '<button type="button" class="btn btn-sm" data-action="report-demo-batch">Run 4-Claim Batch</button>' +
-              '<button type="button" class="btn btn-sm" data-action="report-download-json">Export JSON</button>' +
-              '<button type="button" class="btn btn-sm" data-action="report-download-ppt"' + (reportUI.pptBusy ? ' disabled' : '') + '>' + (reportUI.pptBusy ? 'Building PPT…' : 'Project PPT') + '</button>' +
-              '<button type="button" class="btn btn-sm" data-action="print-page">Print / PDF</button>' +
-              '<button type="button" class="btn btn-primary btn-sm" data-action="report-download-md">Download .md</button>' +
+              '<div class="dossier-export-wrap">' +
+                '<button type="button" class="btn btn-primary btn-sm" data-action="report-export-toggle" aria-haspopup="menu" aria-expanded="' + (reportUI.exportMenuOpen ? 'true' : 'false') + '"' + (reportUI.pptBusy ? ' disabled' : '') + '>' + (reportUI.pptBusy ? 'Building PPT…' : 'Export ▾') + '</button>' +
+                (reportUI.exportMenuOpen
+                  ? '<div class="dossier-export-menu" role="menu" aria-label="Export Verification Dossier">' +
+                      '<button type="button" class="dossier-export-item" role="menuitem" data-action="report-download-md"><span>Download .md</span><span class="dossier-export-fmt">MARKDOWN</span></button>' +
+                      '<button type="button" class="dossier-export-item" role="menuitem" data-action="print-page"><span>Print / PDF</span><span class="dossier-export-fmt">PRINT</span></button>' +
+                      '<button type="button" class="dossier-export-item" role="menuitem" data-action="report-download-json"><span>Export JSON</span><span class="dossier-export-fmt">TELEMETRY</span></button>' +
+                      '<button type="button" class="dossier-export-item" role="menuitem" data-action="report-download-ppt"' + (reportUI.pptBusy ? ' disabled' : '') + '><span>Project PPT</span><span class="dossier-export-fmt">15 SLIDES</span></button>' +
+                    '</div>'
+                  : '') +
+              '</div>' +
             '</div>' +
           '</div>' +
         '</div>' +
@@ -14613,8 +14775,9 @@
       }
       const route = currentRoute();
       document.documentElement.setAttribute('data-route', route);
-      if (route !== 'report' && reportUI.inspector) {
+      if (route !== 'report' && (reportUI.inspector || reportUI.exportMenuOpen)) {
         reportUI.inspector = null;
+        reportUI.exportMenuOpen = false;
       }
       const isPaperRoute = route === 'paper-verifier';
       if (!isPaperRoute && typeof window.__VERITAS_UNMOUNT_PAPER_VERIFIER__ === 'function') {
@@ -14838,6 +15001,12 @@
 
     /* Global Delegated Click Handler (Zero Inline Event Handlers) */
     document.addEventListener('click', function (ev) {
+      if (reportUI.exportMenuOpen && (!ev.target || !ev.target.closest('.dossier-export-wrap'))) {
+        reportUI.exportMenuOpen = false;
+        if (!ev.target || !ev.target.closest('[data-action]')) {
+          renderCurrentRoute();
+        }
+      }
       const btn = ev.target.closest('[data-action]');
       if (!btn) {
         if (ev.target.id === 'cmdk-modal') closeCmdK();
@@ -14908,7 +15077,14 @@
       if (action === 'open-profile') { openProfileModal(); return; }
       if (action === 'recheck-mode') { checkConnectivity(false); return; }
       if (action === 'toggle-sound') { state.soundMuted = !state.soundMuted; saveState(); toast(state.soundMuted ? 'Sound muted.' : 'Sound effects enabled.'); return; }
-      if (action === 'print-page') { window.print(); return; }
+      if (action === 'print-page') {
+        if (reportUI.exportMenuOpen) {
+          reportUI.exportMenuOpen = false;
+          renderCurrentRoute();
+        }
+        window.print();
+        return;
+      }
       if (action === 'confirm-reset') {
         openModal('Reset All Progress?', '<p>This clears your local XP, rank, verification history, AI audits, quiz bests, Leitner queue, Word Book, and arcade saves. This cannot be undone.</p>', [
           { label: 'Cancel', cls: '' },
@@ -16734,10 +16910,12 @@
         return;
       }
       if (action === 'report-toggle-edit') { reportUI.editMode = !reportUI.editMode; SFX.click(); renderCurrentRoute(); return; }
-      if (action === 'report-download-md') { downloadReportMarkdown(); return; }
-      if (action === 'report-download-json') { downloadReportJson(); return; }
+      if (action === 'report-export-toggle') { reportUI.exportMenuOpen = !reportUI.exportMenuOpen; SFX.click(); renderCurrentRoute(); return; }
+      if (action === 'report-download-md') { reportUI.exportMenuOpen = false; downloadReportMarkdown(); renderCurrentRoute(); return; }
+      if (action === 'report-download-json') { reportUI.exportMenuOpen = false; downloadReportJson(); renderCurrentRoute(); return; }
       if (action === 'report-download-ppt') {
         if (reportUI.pptBusy) return;
+        reportUI.exportMenuOpen = false;
         reportUI.pptBusy = true;
         renderCurrentRoute();
         (async function () {
@@ -16820,7 +16998,10 @@
                   source: 'AI Synthesis',
                   claimCount: stats.h.length,
                   auditCount: stats.audits.length,
-                  rigorThreshold: stats.rigor.threshold
+                  rigorThreshold: stats.rigor.threshold,
+                  integrityScore: stats.integrityScore,
+                  avgAuditTrust: stats.avgAuditTrust,
+                  fingerprint: getReportStatsFingerprint(stats)
                 };
               }
             }
@@ -16992,8 +17173,9 @@
         hideHeatmapTooltip();
         closeCmdK();
         closeModal();
-        if (reportUI.inspector) {
+        if (reportUI.inspector || reportUI.exportMenuOpen) {
           reportUI.inspector = null;
+          reportUI.exportMenuOpen = false;
           renderCurrentRoute();
         }
         return;
