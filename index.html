@@ -2445,15 +2445,12 @@
     .dossier-meta-strip {
       display: flex;
       align-items: center;
-      flex-wrap: nowrap;
+      flex-wrap: wrap;
       gap: 6px;
-      margin-top: 6px;
-      overflow-x: auto;
-      scrollbar-width: none;
-      -webkit-overflow-scrolling: touch;
+      margin-top: 7px;
+      margin-right: 12px;
       padding-bottom: 1px;
     }
-    .dossier-meta-strip::-webkit-scrollbar { display: none; }
     .dossier-meta-pill {
       display: inline-flex;
       align-items: center;
@@ -10180,6 +10177,126 @@
       reader.readAsDataURL(file);
     }
 
+    function buildLocalQuestionsFromPdfText(extractedText, pageTitle, desiredCount, difficulty) {
+      const cleaned = String(extractedText || '')
+        .replace(/-\r?\n(?=[a-z])/g, '')
+        .replace(/\r?\n+/g, '\n')
+        .split('\n')
+        .map(function (ln) { return ln.trim(); })
+        .filter(function (ln) {
+          if (!ln || ln.length < 4) return false;
+          if (/^(?:page\s*)?\d{1,4}$/i.test(ln)) return false;
+          return true;
+        })
+        .join(' ')
+        .replace(/\s{2,}/g, ' ')
+        .trim();
+
+      const targetCount = Math.max(3, Math.min(12, Number(desiredCount) || 6));
+      let sentItems = extractGoodSentences(cleaned, pageTitle, '');
+
+      // Relaxed sentence extractor if strict extractGoodSentences yields fewer sentences than needed
+      if (sentItems.length < targetCount) {
+        const seen = new Set(sentItems.map(function (x) { return x.text; }));
+        const rawSents = splitIntoSentences(cleaned);
+        rawSents.forEach(function (s) {
+          const t = String(s || '').trim();
+          if (t.length < 36 || t.length > 340) return;
+          if (/^(?:references|bibliography|acknowledgments?|appendix|table\s+\d|figure\s+\d)/i.test(t)) return;
+          if (/https?:\/\/|doi:\s*10\./i.test(t) && t.length < 95) return;
+          if ((t.match(/[a-zA-Z]/g) || []).length < 24) return;
+          if (!seen.has(t)) {
+            seen.add(t);
+            sentItems.push({ text: t, title: pageTitle, url: '' });
+          }
+        });
+      }
+
+      if (!sentItems.length) {
+        return { cleanedText: cleaned, questions: [], flashcards: [] };
+      }
+
+      const entitySet = new Set();
+      const nounSet = new Set();
+      sentItems.forEach(function (it) {
+        extractEntities(it.text).forEach(function (e) {
+          if (e.length >= 3 && e.length <= 26) entitySet.add(e);
+        });
+        (it.text.match(/\b[a-zA-Z]{6,}\b/g) || []).forEach(function (w) {
+          if (!STOP_WORDS.has(w.toLowerCase())) nounSet.add(w);
+        });
+      });
+      const entityPool = Array.from(entitySet);
+      const nounPool = Array.from(nounSet);
+
+      const picked = shuffleArr(sentItems).slice(0, Math.min(targetCount, sentItems.length));
+      const diff = String(difficulty || 'medium').toLowerCase();
+
+      const questions = picked.map(function (item, idx) {
+        // Balanced mix of True/False ('easy') and 4-option Multiple Choice ('medium')
+        const useTrueFalse = diff === 'easy'
+          ? (idx % 3 !== 2)
+          : diff === 'hard'
+            ? (idx % 3 === 0)
+            : (idx % 2 === 0);
+
+        if (useTrueFalse) {
+          const wantFalse = (idx % 4 === 2) || (idx % 2 === 1 && Math.random() < 0.55);
+          if (wantFalse) {
+            const t = tamperSentence(item.text, entityPool);
+            let tampered = t.tampered;
+            let note = t.note;
+            if (tampered === item.text) {
+              if (/\bare\b/.test(item.text) && !/\bare not\b/i.test(item.text)) {
+                tampered = item.text.replace(/\bare\b/, 'are not');
+                note = 'Inserted negation ("are not").';
+              } else if (/\bcan\b/.test(item.text) && !/\bcannot\b/i.test(item.text)) {
+                tampered = item.text.replace(/\bcan\b/, 'cannot');
+                note = 'Inserted negation ("cannot").';
+              } else if (/\bwere\b/.test(item.text) && !/\bwere not\b/i.test(item.text)) {
+                tampered = item.text.replace(/\bwere\b/, 'were not');
+                note = 'Inserted negation ("were not").';
+              }
+            }
+            if (tampered !== item.text) {
+              return {
+                type: 'easy',
+                prompt: 'True or False? Based strictly on the uploaded PDF:',
+                statement: tampered,
+                options: ['True', 'False'],
+                answer: 'False',
+                explanation: 'False — the uploaded PDF states otherwise (' + note + ')',
+                sourceSentence: item.text,
+                pageTitle: pageTitle,
+                pageUrl: '',
+                timedSec: 0
+              };
+            }
+          }
+          return {
+            type: 'easy',
+            prompt: 'True or False? Based strictly on the uploaded PDF:',
+            statement: item.text,
+            options: ['True', 'False'],
+            answer: 'True',
+            explanation: 'True — this statement appears directly in your uploaded PDF.',
+            sourceSentence: item.text,
+            pageTitle: pageTitle,
+            pageUrl: '',
+            timedSec: 0
+          };
+        }
+
+        const q = buildSingleQuestion(item, 'medium', sentItems, entityPool, nounPool);
+        q.prompt = 'Multiple Choice — fill in the missing term from your uploaded PDF:';
+        return q;
+      });
+
+      const pages = [{ title: pageTitle, url: '', text: cleaned }];
+      const flashcards = buildFlashcards(pages);
+      return { cleanedText: cleaned, questions: questions, flashcards: flashcards };
+    }
+
     async function buildQuizFromUploadedFile() {
       if (!quizUI.uploadBase64) {
         quizUI.uploadError = 'Please choose a PDF or image file first.';
@@ -10191,26 +10308,77 @@
       renderCurrentRoute();
 
       try {
-        const resp = await fetch('/api/quiz/from-file', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            fileName: quizUI.uploadFileName,
-            mimeType: quizUI.uploadMimeType,
-            fileBase64: quizUI.uploadBase64,
-            questionCount: quizUI.uploadCount || 6,
-            difficulty: quizUI.uploadDifficulty || 'medium'
-          })
-        });
-        const data = await resp.json().catch(function () { return {}; });
-        if (!resp.ok) {
-          throw new Error(data.error || ('Upload failed (HTTP ' + resp.status + ').'));
+        let data = null;
+        let usedClientFallback = false;
+        let serverErrorMsg = '';
+        let serverStatus = 0;
+
+        try {
+          const resp = await fetch('/api/quiz/from-file', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              fileName: quizUI.uploadFileName,
+              mimeType: quizUI.uploadMimeType,
+              fileBase64: quizUI.uploadBase64,
+              questionCount: quizUI.uploadCount || 6,
+              difficulty: quizUI.uploadDifficulty || 'medium'
+            })
+          });
+          serverStatus = resp.status;
+          const ct = (resp.headers && resp.headers.get('content-type')) || '';
+          const parsed = ct.toLowerCase().indexOf('application/json') !== -1
+            ? await resp.json().catch(function () { return {}; })
+            : {};
+          if (resp.ok && Array.isArray(parsed.questions) && parsed.questions.length) {
+            data = parsed;
+          } else {
+            serverErrorMsg = parsed.error || ('Upload failed (HTTP ' + resp.status + ').');
+          }
+        } catch (fetchErr) {
+          serverErrorMsg = (fetchErr && fetchErr.message) ? fetchErr.message : 'Quiz API unreachable.';
+        }
+
+        const isPdf = quizUI.uploadMimeType === 'application/pdf' || /\.pdf$/i.test(quizUI.uploadFileName || '');
+
+        if (!data) {
+          if (isPdf && typeof window.__VERITAS_EXTRACT_PDF_BASE64__ === 'function') {
+            const pdfText = await window.__VERITAS_EXTRACT_PDF_BASE64__(quizUI.uploadBase64);
+            const fallbackTitle = (quizUI.uploadFileName || 'Uploaded PDF').replace(/\.pdf$/i, '');
+            const localBuilt = buildLocalQuestionsFromPdfText(
+              pdfText,
+              quizUI.uploadFileName || 'Uploaded PDF',
+              quizUI.uploadCount || 6,
+              quizUI.uploadDifficulty || 'medium'
+            );
+            if (!localBuilt.cleanedText || localBuilt.cleanedText.length < 40 || !localBuilt.questions.length) {
+              throw new Error(
+                'This PDF did not yield enough selectable text for browser-side quiz generation (it may be a scanned image PDF).'
+              );
+            }
+            usedClientFallback = true;
+            data = {
+              title: fallbackTitle,
+              fileName: quizUI.uploadFileName || 'Uploaded PDF',
+              fileKind: 'pdf',
+              detectedType: 'pdf-local-quiz',
+              extractedText: localBuilt.cleanedText,
+              questions: localBuilt.questions,
+              flashcards: localBuilt.flashcards
+            };
+          } else if (!isPdf && serverStatus === 404) {
+            throw new Error(
+              'Image OCR quiz generation requires the backend API, which is unavailable in static preview (HTTP 404). Please upload a text-based PDF instead.'
+            );
+          } else {
+            throw new Error(serverErrorMsg || 'Could not create quiz from file.');
+          }
         }
 
         const pageTitle = data.fileName || quizUI.uploadFileName || 'Uploaded File';
         const customQs = (Array.isArray(data.questions) ? data.questions : []).map(function (q) {
           return {
-            type: 'medium',
+            type: q.type || 'medium',
             prompt: q.prompt,
             statement: q.statement || '',
             options: q.options || [],
@@ -10219,7 +10387,7 @@
             sourceSentence: q.sourceSentence || q.statement || q.prompt,
             pageTitle: pageTitle,
             pageUrl: '',
-            timedSec: 0
+            timedSec: q.timedSec || 0
           };
         });
 
@@ -10239,7 +10407,7 @@
           id: uid(),
           title: data.title || pageTitle,
           fileName: pageTitle,
-          fileKind: data.fileKind || (quizUI.uploadMimeType === 'application/pdf' ? 'pdf' : 'image'),
+          fileKind: data.fileKind || (isPdf ? 'pdf' : 'image'),
           detectedType: data.detectedType || 'study-material',
           createdAt: new Date().toISOString(),
           extractedText: pages[0].text.slice(0, 8000),
@@ -10262,7 +10430,10 @@
         quizUI.fcFlipped = false;
         quizUI.uploadBusy = false;
 
-        toast('Built ' + customQs.length + ' quiz questions from ' + pageTitle + '!', 'good');
+        toast(
+          'Built ' + customQs.length + ' quiz questions from ' + pageTitle + (usedClientFallback ? ' (browser PDF extractor).' : '!'),
+          'good'
+        );
         if (quizUI.uploadAutoStart && customQs.length) {
           startQuizRun('uploaded');
         } else {
@@ -14874,8 +15045,8 @@
       const executiveIntelHtml = '<div class="dossier-intel-grid">' +
         '<div class="dossier-header" style="margin-bottom:0;display:flex;flex-direction:column;justify-content:space-between;">' +
           '<div>' +
-            '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">' +
-              '<div style="flex:1;min-width:220px;">' +
+            '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;">' +
+              '<div style="flex:1 1 260px;min-width:0;padding-right:8px;">' +
                 '<div class="mono subtle" style="font-size:0.72rem;letter-spacing:0.03em;">' + esc(meta.classification) + ' · ' + esc(meta.analystDesk) + '</div>' +
                 (reportUI.editMode
                   ? '<div class="grid-3" style="gap:10px;margin-top:8px;">' +

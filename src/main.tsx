@@ -20,6 +20,7 @@ import {
   type SpatialTelemetry,
 } from './spatial/spatialStore.ts';
 import { PaperVerifierModule } from './investigations/PaperVerifierModule.tsx';
+import { extractPdfTextFromBytes } from './investigations/clientPaperVerifier.ts';
 
 declare global {
   interface Window {
@@ -53,6 +54,7 @@ declare global {
       getState: () => ReturnType<typeof spatialStore.getSnapshot>;
     };
     __VERITAS_SYNC_SPATIAL__?: () => void;
+    __VERITAS_EXTRACT_PDF_BASE64__?: (base64: string) => Promise<string>;
   }
 }
 
@@ -125,6 +127,16 @@ function mountPaperVerifier(initialText?: string) {
 
 window.__VERITAS_MOUNT_PAPER_VERIFIER__ = mountPaperVerifier;
 window.__VERITAS_UNMOUNT_PAPER_VERIFIER__ = unmountPaperVerifier;
+
+window.__VERITAS_EXTRACT_PDF_BASE64__ = async (base64: string): Promise<string> => {
+  const cleaned = String(base64 || '').replace(/^data:[^;]+;base64,/i, '').replace(/\s+/g, '');
+  const bin = atob(cleaned);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) {
+    bytes[i] = bin.charCodeAt(i);
+  }
+  return extractPdfTextFromBytes(bytes);
+};
 
 // =========================================================================
 // EXISTING RECHARTS ISLANDS (Arcade Streak Chart & Flashcard Sparkline)
