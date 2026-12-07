@@ -1458,19 +1458,21 @@ async function fetchWikiIntrosBatch(titles: string[]): Promise<Record<string, st
 
   async function sendPptResponse(res: Response, filename: string): Promise<void> {
     const buffer = await ensurePptBuffer();
+    const safeFilename = filename.replace(/[^a-zA-Z0-9._-]/g, '_');
     res.setHeader(
       'Content-Type',
       'application/vnd.openxmlformats-officedocument.presentationml.presentation',
     );
-    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.setHeader('Content-Disposition', `attachment; filename="${safeFilename}"`);
     res.setHeader('Content-Length', String(buffer.length));
     res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     res.end(buffer);
   }
 
   app.get('/api/project-ppt', async (_req: Request, res: Response) => {
     try {
-      await sendPptResponse(res, 'Veritas_Truth_Lab_Report.pptx');
+      await sendPptResponse(res, 'Veritas_OS_Evaluation_Deck.pptx');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to generate PowerPoint presentation.';
       res.status(500).json({ error: msg });
@@ -1479,7 +1481,7 @@ async function fetchWikiIntrosBatch(titles: string[]): Promise<Record<string, st
 
   app.get('/Veritas_Truth_Lab_Report.pptx', async (_req: Request, res: Response) => {
     try {
-      await sendPptResponse(res, 'Veritas_Truth_Lab_Report.pptx');
+      await sendPptResponse(res, 'Veritas_OS_Evaluation_Deck.pptx');
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to serve PowerPoint presentation.';
       res.status(500).json({ error: msg });

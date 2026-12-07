@@ -65,6 +65,10 @@
       --green-soft: rgba(34, 211, 238, 0.13);
       --green-border: rgba(34, 211, 238, 0.46);
 
+      --hm-green: #10b981;
+      --hm-green-soft: rgba(16, 185, 129, 0.16);
+      --hm-green-border: rgba(16, 185, 129, 0.56);
+
       --red: #f43f5e;
       --red-soft: rgba(244, 63, 94, 0.14);
       --red-border: rgba(244, 63, 94, 0.48);
@@ -139,6 +143,10 @@
       --green: #0891b2;
       --green-soft: rgba(8, 145, 178, 0.12);
       --green-border: #0891b2;
+
+      --hm-green: #059669;
+      --hm-green-soft: rgba(5, 150, 105, 0.14);
+      --hm-green-border: #059669;
 
       --red: #e11d48;
       --red-soft: #ffe4e6;
@@ -1562,9 +1570,10 @@
       border-bottom: 2px solid transparent;
       transition: background-color 140ms var(--ease), box-shadow 140ms var(--ease);
     }
-    .hm-sent.green { background: var(--green-soft); border-bottom-color: var(--green-border); }
+    .hm-sent.green { background: var(--hm-green-soft); border-bottom-color: var(--hm-green-border); }
     .hm-sent.amber { background: var(--amber-soft); border-bottom-color: var(--amber-border); }
     .hm-sent.red { background: var(--red-soft); border-bottom-color: var(--red-border); }
+    .pb-28 { padding-bottom: 7rem !important; }
     .hm-sent.amber:hover, .hm-sent.red:hover,
     .hm-sent.amber:focus-visible, .hm-sent.red:focus-visible {
       box-shadow: 0 0 0 1px var(--teal);
@@ -2104,7 +2113,7 @@
     }
     .sent-list-item:hover { background: var(--surface-3); border-color: var(--teal-border); transform: translateX(2px); }
     .sent-list-item.selected { border-color: var(--teal); box-shadow: var(--glow-cyan); background: var(--surface-3); }
-    .sent-list-item.green { border-color: var(--green-border); }
+    .sent-list-item.green { border-color: var(--hm-green-border); }
     .sent-list-item.amber { border-color: var(--amber-border); }
     .sent-list-item.red { border-color: var(--red-border); }
     .legend-bar {
@@ -2199,7 +2208,7 @@
       transition: transform 160ms var(--ease), border-color 160ms var(--ease);
     }
     .color-rule-card:hover { transform: translateY(-2px); }
-    .color-rule-card.green { border-color: var(--green-border); }
+    .color-rule-card.green { border-color: var(--hm-green-border); }
     .color-rule-card.amber { border-color: var(--amber-border); }
     .color-rule-card.red { border-color: var(--red-border); }
     .color-rule-formula {
@@ -8287,7 +8296,10 @@
       legendColor: 'all',
       legendSide: 'A',
       autoFixBusy: false,
-      autoFixedChanges: []
+      autoFixedChanges: [],
+      autoFixBeforeScore: null,
+      autoFixAfterScore: null,
+      autoFixEngine: ''
     };
 
     const ALL_RISK_SCANNERS = [
@@ -8469,6 +8481,150 @@
         '\nOriginal Draft:\n"""\n' + originalText.trim() + '\n"""';
     }
 
+    function localAutoFixPassage(originalText, auditReport) {
+      const items = (auditReport && Array.isArray(auditReport.items) && auditReport.items.length)
+        ? auditReport.items
+        : splitIntoSentences(originalText).map(function (s, idx) {
+            return { index: idx, sentence: s, color: 'amber', verification: { verdict: 'Unverified' }, flags: scanRiskPatterns(s) };
+          });
+
+      const keptSentences = [];
+      const changesSummary = [];
+
+      items.forEach(function (it, idx) {
+        const sentNum = (typeof it.index === 'number' ? it.index : idx) + 1;
+        const orig = String(it.sentence || '').trim();
+        if (!orig) return;
+
+        if (it.color === 'green') {
+          keptSentences.push(orig);
+          return;
+        }
+
+        const flags = Array.isArray(it.flags) ? it.flags : scanRiskPatterns(orig);
+        const flagCodes = new Set(flags.map(function (f) { return f.code; }));
+        const v = it.verification || {};
+
+        // Drop completely fabricated future-dated stat/quote/citation sentences
+        if (flagCodes.has('FUTURE_DATE_FACT') && (flagCodes.has('INVENTED_STAT') || flagCodes.has('UNVERIFIED_QUOTE') || flagCodes.has('SUSPICIOUS_CITATION') || flagCodes.has('VAGUE_AUTHORITY'))) {
+          changesSummary.push('Removed fabricated future-dated/unverified claim (Sentence #' + sentNum + ').');
+          return;
+        }
+
+        let s = orig;
+        let repairedByEvidence = false;
+
+        // 1. Repair factual contradictions using retrieved Wikipedia / KB evidence
+        if (v.verdict === 'Contradicted' && v.evidence) {
+          const evText = String(v.evidence);
+          // 1a. Bit-length mismatch (e.g., 64-bit -> 256-bit)
+          const claimBits = s.match(/\b(\d+)-bit\b/i);
+          const evBits = evText.match(/\b(\d+)-bit\b/i);
+          if (claimBits && evBits && claimBits[1] !== evBits[1]) {
+            s = s.replace(claimBits[0], evBits[0]);
+            changesSummary.push('Corrected contradicted specification (' + claimBits[0] + ' → ' + evBits[0] + ') in Sentence #' + sentNum + '.');
+            repairedByEvidence = true;
+          }
+          // 1b. Historical year mismatch (e.g., 1975 -> 1969)
+          const claimYears = s.match(/\b(1[5-9]\d{2}|20[0-2]\d)\b/g) || [];
+          const evYears = evText.match(/\b(1[5-9]\d{2}|20[0-2]\d)\b/g) || [];
+          if (!repairedByEvidence && claimYears.length && evYears.length && evYears.indexOf(claimYears[0]) === -1) {
+            s = s.replace(new RegExp('\\b' + claimYears[0] + '\\b'), evYears[0]);
+            changesSummary.push('Corrected contradicted year (' + claimYears[0] + ' → ' + evYears[0] + ') in Sentence #' + sentNum + '.');
+            repairedByEvidence = true;
+          }
+          // 1c. Fallback: if contradiction is structural/entity-level (e.g. "Pluto is the largest planet"), substitute clean evidence sentence
+          if (!repairedByEvidence) {
+            const evSents = splitIntoSentences(evText);
+            const cleanEv = evSents.find(function (es) {
+              return es.length >= 20 && es.length <= 240 && scanRiskPatterns(es).length === 0;
+            });
+            if (cleanEv) {
+              s = cleanEv;
+              changesSummary.push('Replaced contradicted claim in Sentence #' + sentNum + ' with verified source statement.');
+              repairedByEvidence = true;
+            }
+          }
+        }
+
+        // 2. Strip vague authority appeals ("Studies prove", "Experts agree", etc.)
+        if (/\b(studies\s+(?:show|prove|confirm)|experts\s+(?:agree|confirm)|scientists\s+(?:proved|confirmed|discovered)|research\s+(?:proves|shows)|many\s+scholars\s+agree)\b/i.test(s)) {
+          s = s.replace(/^\s*(?:according to [^,]+,\s*)?(?:studies\s+(?:show|prove|confirm)|experts\s+(?:agree|confirm)|scientists\s+(?:proved|confirmed|discovered)|research\s+(?:proves|shows)|many\s+scholars\s+agree)(?:\s+that)?\s+/i, '');
+          s = s.replace(/\b(?:studies\s+(?:show|prove|confirm)|experts\s+(?:agree|confirm)|scientists\s+(?:proved|confirmed|discovered)|research\s+(?:proves|shows)|many\s+scholars\s+agree)(?:\s+that)?\s+/gi, '');
+          changesSummary.push('Removed vague authority phrasing in Sentence #' + sentNum + '.');
+        }
+
+        // 3. Strip sweeping absolute clauses and soften remaining absolutes
+        if (/\b(always|never|100%|guaranteed|impossible|every single|all experts agree|unhackable|permanently)\b/i.test(s)) {
+          const beforeAbs = s;
+          s = s.replace(/\s*,?\s*and\s+is\s+(?:always\s+)?(?:100%\s+)?(?:guaranteed|unhackable|impossible)[^.!?]*/gi, '');
+          s = s.replace(/\b100%\s+guaranteed\b/gi, 'widely used')
+            .replace(/\b100%\s+unhackable\b/gi, 'strongly encrypted')
+            .replace(/\ball experts agree\b/gi, 'standards indicate')
+            .replace(/\bevery single\b/gi, 'many')
+            .replace(/\b100%\b/gi, 'widely')
+            .replace(/\bguaranteed\b/gi, 'designed')
+            .replace(/\bunhackable\b/gi, 'resilient')
+            .replace(/\bimpossible\b/gi, 'highly difficult')
+            .replace(/\bpermanently\b/gi, 'substantially')
+            .replace(/\balways\b/gi, 'typically')
+            .replace(/\bnever\b/gi, 'rarely');
+          if (s !== beforeAbs) {
+            changesSummary.push('Stripped/softened sweeping absolute language in Sentence #' + sentNum + '.');
+          }
+        }
+
+        // 4. Strip unlinked inline citations ([9], (Smith et al., 2024))
+        if (/\[\d+\]|\([A-Z][a-z]+\s+et\s+al\.,?\s*\d{4}\)/.test(s)) {
+          s = s.replace(/\s*\[\d+\]/g, '').replace(/\s*\([A-Z][a-z]+\s+et\s+al\.,?\s*\d{4}\)/g, '');
+          changesSummary.push('Removed unlinked citation marker in Sentence #' + sentNum + '.');
+        }
+
+        // 5. Revise unverified precision stats / multipliers
+        if (/\b\d{1,3}\.\d{1,3}%\b|\b\d+(?:\.\d+)?x\s+(faster|more|better|safer)\b/i.test(s)) {
+          s = s.replace(/\b\d{1,3}\.\d{1,3}%\b/g, 'an unverified share')
+            .replace(/\b\d+(?:\.\d+)?x\s+(faster|more|better|safer)\b/gi, 'measurably $1');
+          changesSummary.push('Revised unverified high-precision statistic in Sentence #' + sentNum + '.');
+        }
+
+        // 6. Remove unverified direct quotation marks
+        if (/[“"][^”"]{12,}[”"]/.test(s) && !/\b(RFC|Wikipedia|Constitution)\b/i.test(s)) {
+          s = s.replace(/[“"]([^”"]{12,})[”"]/g, '$1');
+          changesSummary.push('Unwrapped unverified direct quotation in Sentence #' + sentNum + '.');
+        }
+
+        // 7. Strip standalone future dates stated as established fact (2027+)
+        if (/\b(202[7-9]|20[3-9]\d|21\d\d)\b/.test(s)) {
+          s = s.replace(/\b(?:in\s+)?(202[7-9]|20[3-9]\d|21\d\d)\b/g, '').replace(/\s{2,}/g, ' ');
+          changesSummary.push('Removed future year stated as completed fact in Sentence #' + sentNum + '.');
+        }
+
+        // 8. Clean up orphaned contrast prefixes and punctuation
+        if (repairedByEvidence && /^However,\s+/i.test(s)) {
+          s = s.replace(/^However,\s+/i, '');
+        }
+        s = s.replace(/\s+([,.;:!?])/g, '$1').replace(/\s{2,}/g, ' ').trim();
+        if (s.length >= 8) {
+          s = s.charAt(0).toUpperCase() + s.slice(1);
+          if (!/[.!?]$/.test(s)) s += '.';
+          keptSentences.push(s);
+        }
+      });
+
+      const finalText = keptSentences.length
+        ? keptSentences.join(' ')
+        : originalText.trim();
+
+      if (!changesSummary.length) {
+        changesSummary.push('Passage checked by deterministic fallback — no additional high-risk patterns required edits.');
+      }
+
+      return {
+        rewrittenText: finalText,
+        changesSummary: changesSummary
+      };
+    }
+
     function scorePromptQuality(rawPrompt, isEnhanced, activeGuardCount) {
       const s = String(rawPrompt || '').trim();
       let score = 18;
@@ -8613,7 +8769,7 @@
 
     function renderHeatmapPanel(audit, label, allowSelect, sideTag) {
       if (!audit) return '';
-      const scoreColor = audit.trustScore >= 75 ? 'var(--green)' : audit.trustScore >= 48 ? 'var(--amber)' : 'var(--red)';
+      const scoreColor = audit.trustScore >= 75 ? 'var(--hm-green)' : audit.trustScore >= 48 ? 'var(--amber)' : 'var(--red)';
       const scoreTag = audit.trustScore >= 75 ? '✓ HIGH TRUST' : audit.trustScore >= 48 ? '! MIXED RELIABILITY' : '✕ HIGH HALLUCINATION RISK';
 
       const heatHtml = audit.items.map(function (it) {
@@ -8640,7 +8796,7 @@
             '<div><span class="kicker">' + esc(label) + '</span>' +
             '<h3 style="color:' + scoreColor + ';margin:2px 0;">' + scoreTag + '</h3>' +
             '<div class="meta-row mono">' +
-              '<span style="color:var(--green);font-weight:700;">✓ ' + audit.counts.green + ' Verified</span><span>·</span>' +
+              '<span style="color:var(--hm-green);font-weight:700;">✓ ' + audit.counts.green + ' Verified</span><span>·</span>' +
               '<span style="color:var(--amber);font-weight:700;">! ' + audit.counts.amber + ' Caution</span><span>·</span>' +
               '<span style="color:var(--red);font-weight:700;">✕ ' + audit.counts.red + ' Hallucination</span>' +
             '</div></div>' +
@@ -8648,7 +8804,7 @@
         '</div>' +
         '<div class="legend-bar">' +
           '<div class="legend-items">' +
-            '<button type="button" class="legend-chip-btn' + (showDrawer && auditUI.legendColor === 'green' ? ' active' : '') + '" data-action="audit-legend-toggle" data-color="green"' + sideAttr + '><span class="legend-dot" style="background:var(--green-soft);border-color:var(--green);"></span><strong>Green:</strong> Verified</button>' +
+            '<button type="button" class="legend-chip-btn' + (showDrawer && auditUI.legendColor === 'green' ? ' active' : '') + '" data-action="audit-legend-toggle" data-color="green"' + sideAttr + '><span class="legend-dot" style="background:var(--hm-green-soft);border-color:var(--hm-green);"></span><strong>Green:</strong> Verified</button>' +
             '<button type="button" class="legend-chip-btn' + (showDrawer && auditUI.legendColor === 'amber' ? ' active' : '') + '" data-action="audit-legend-toggle" data-color="amber"' + sideAttr + '><span class="legend-dot" style="background:var(--amber-soft);border-color:var(--amber);"></span><strong>Amber:</strong> Caution</button>' +
             '<button type="button" class="legend-chip-btn' + (showDrawer && auditUI.legendColor === 'red' ? ' active' : '') + '" data-action="audit-legend-toggle" data-color="red"' + sideAttr + '><span class="legend-dot" style="background:var(--red-soft);border-color:var(--red);"></span><strong>Red:</strong> Hallucination</button>' +
           '</div>' +
@@ -8889,8 +9045,19 @@
                 '<h3 style="margin-bottom:8px;">Rewrite prompt for caught hallucinations</h3>' +
                 '<p class="muted" style="font-size:0.86rem;">Built automatically from every contradiction, self-conflict, and forensic trigger detected above—or let AI rewrite the passage directly.</p>' +
                 '<textarea readonly style="min-height:190px;font-family:var(--font-mono);font-size:0.8rem;">' + esc(auditUI.resultA.rewritePrompt) + '</textarea>' +
+                (auditUI.autoFixBeforeScore !== null && auditUI.autoFixAfterScore !== null
+                  ? (function () {
+                      const delta = auditUI.autoFixAfterScore - auditUI.autoFixBeforeScore;
+                      const deltaTxt = delta >= 0 ? ('+' + delta + ' pts') : (delta + ' pts');
+                      const deltaCol = delta > 0 ? 'var(--hm-green)' : delta < 0 ? 'var(--red)' : 'var(--amber)';
+                      return '<div class="card-flat" style="margin-top:10px;padding:10px 12px;border-color:' + deltaCol + ';display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">' +
+                        '<div><div class="mono subtle" style="font-size:0.7rem;">BEFORE VS AFTER TRUST SCORE' + (auditUI.autoFixEngine ? (' · ' + esc(auditUI.autoFixEngine.toUpperCase())) : '') + '</div>' +
+                        '<div class="mono" style="font-size:0.95rem;font-weight:700;margin-top:2px;"><span>' + auditUI.autoFixBeforeScore + '/100</span> <span class="subtle">→</span> <span style="color:' + deltaCol + ';">' + auditUI.autoFixAfterScore + '/100 (' + deltaTxt + ')</span></div></div>' +
+                      '</div>';
+                    })()
+                  : '') +
                 (auditUI.autoFixedChanges && auditUI.autoFixedChanges.length
-                  ? '<div class="card-flat" style="margin-top:10px;padding:10px;font-size:0.82rem;"><strong>AI Auto-Fix Changes Applied:</strong><ul style="margin:4px 0 0 18px;padding:0;">' + auditUI.autoFixedChanges.map(function (ch) { return '<li>' + esc(ch) + '</li>'; }).join('') + '</ul></div>'
+                  ? '<div class="card-flat" style="margin-top:10px;padding:10px;font-size:0.82rem;"><strong>Auto-Fix Changes Applied:</strong><ul style="margin:4px 0 0 18px;padding:0;">' + auditUI.autoFixedChanges.map(function (ch) { return '<li>' + esc(ch) + '</li>'; }).join('') + '</ul></div>'
                   : '') +
                 '<div class="btn-row" style="margin-top:10px;">' +
                   '<button type="button" class="btn btn-primary btn-sm" data-action="audit-ai-autofix"' + (auditUI.autoFixBusy ? ' disabled' : '') + '>' + (auditUI.autoFixBusy ? 'AI Fixing Passage…' : 'AI Auto-Fix Passage') + '</button>' +
@@ -9066,15 +9233,30 @@
           '</div>' +
         '</div>' +
       '</section>' +
-      '<section class="section"><div class="container">' + bodyHtml + '</div></section>';
+      '<section class="section pb-28"><div class="container">' + bodyHtml + '</div></section>';
     }
 
-    async function executeSingleAudit() {
+    async function executeSingleAudit(overrideText, opts) {
       stopVoiceInput(true);
+      const keepAutoFix = !!(opts && opts.keepAutoFix);
       const ta = document.getElementById('audit-input-a');
-      const txt = (ta ? ta.value : auditUI.textA).trim();
+      let rawText;
+      if (typeof overrideText === 'string') {
+        rawText = overrideText;
+        auditUI.textA = overrideText;
+        if (ta) ta.value = overrideText;
+      } else {
+        rawText = ta ? ta.value : auditUI.textA;
+      }
+      const txt = String(rawText || '').trim();
       if (!txt) { toast('Paste an AI answer first.', 'warn'); return; }
       auditUI.textA = txt;
+      if (!keepAutoFix) {
+        auditUI.autoFixedChanges = [];
+        auditUI.autoFixBeforeScore = null;
+        auditUI.autoFixAfterScore = null;
+        auditUI.autoFixEngine = '';
+      }
       auditUI.busy = true;
       setCoreSignal('scanning', 'AUDITING');
       renderCurrentRoute();
@@ -9083,6 +9265,9 @@
         const persisted = Object.assign({}, res, { text: txt });
         auditUI.resultA = persisted;
         auditUI.selectedIdx = 0;
+        if (keepAutoFix && auditUI.autoFixBeforeScore !== null) {
+          auditUI.autoFixAfterScore = res.trustScore;
+        }
         state.lastAuditReport = persisted;
         state.audits.unshift({
           id: res.id,
@@ -9116,12 +9301,22 @@
       }
     }
 
-    async function executeCompareAudit() {
+    async function executeCompareAudit(overrideA, overrideB) {
       stopVoiceInput(true);
       const ta = document.getElementById('audit-input-a');
       const tb = document.getElementById('audit-input-b');
-      const tA = (ta ? ta.value : auditUI.textA).trim();
-      const tB = (tb ? tb.value : auditUI.textB).trim();
+      let rawA = (typeof overrideA === 'string') ? overrideA : (ta ? ta.value : auditUI.textA);
+      let rawB = (typeof overrideB === 'string') ? overrideB : (tb ? tb.value : auditUI.textB);
+      if (typeof overrideA === 'string') {
+        auditUI.textA = overrideA;
+        if (ta) ta.value = overrideA;
+      }
+      if (typeof overrideB === 'string') {
+        auditUI.textB = overrideB;
+        if (tb) tb.value = overrideB;
+      }
+      const tA = String(rawA || '').trim();
+      const tB = String(rawB || '').trim();
       if (!tA || !tB) { toast('Paste both AI responses to compare.', 'warn'); return; }
       auditUI.textA = tA;
       auditUI.textB = tB;
@@ -13094,7 +13289,8 @@
       editMode: false,
       selectedChartIdx: -1,
       inspector: null, // { kind: 'claim' | 'audit', idx: number }
-      aiBusy: false
+      aiBusy: false,
+      pptBusy: false
     };
 
     const RIGOR_PROFILES = {
@@ -13455,6 +13651,24 @@
           const pSrc = p.evidenceUrl ? '[' + mdCell(p.evidenceTitle || 'Source') + '](' + mdCell(p.evidenceUrl) + ')' : mdCell(p.evidenceTitle || 'None');
           lines.push((idx + 1) + '. **' + mdCell(plainVerdictLabel(p.verdict || 'Unverified')) + ' (' + pConf + '%)** — "' + mdCell(p.claim) + '" *(Source: ' + pSrc + ')*');
         });
+      }
+
+      const audits = Array.isArray(stats.audits) ? stats.audits : [];
+      lines.push('', '## 2. Hallucination Audit Log (' + audits.length + ')');
+      if (audits.length) {
+        lines.push('', '| # | Timestamp | Mode | Passage Excerpt | Trust Score | Verified | Caution | Hallucination |', '| ---: | --- | --- | --- | ---: | ---: | ---: | ---: |');
+        audits.forEach(function (a, idx) {
+          if (!a || typeof a !== 'object') return;
+          const ts = a.timestamp ? String(a.timestamp).slice(0, 16).replace('T', ' ') + ' UTC' : '—';
+          const modeLbl = a.mode === 'compare' ? 'Compare A vs B' : 'Single Audit';
+          const trustVal = Math.max(0, Math.min(100, Math.round(Number(a.trustScore) || 0)));
+          const cGreen = (a.counts && Number(a.counts.green)) || 0;
+          const cAmber = (a.counts && Number(a.counts.amber)) || 0;
+          const cRed = (a.counts && Number(a.counts.red)) || 0;
+          lines.push('| ' + (idx + 1) + ' | ' + mdCell(ts) + ' | ' + modeLbl + ' | ' + mdCell(a.excerpt || 'AI Hallucination Audit') + ' | **' + trustVal + '/100** | ' + cGreen + ' | ' + cAmber + ' | ' + cRed + ' |');
+        });
+      } else {
+        lines.push('', '_No hallucination audits logged yet._');
       }
 
       return lines.join('\n');
@@ -14069,6 +14283,7 @@
               '<button type="button" class="btn btn-sm" data-action="report-copy-summary">Copy Brief</button>' +
               '<button type="button" class="btn btn-sm" data-action="report-demo-batch">Run 4-Claim Batch</button>' +
               '<button type="button" class="btn btn-sm" data-action="report-download-json">Export JSON</button>' +
+              '<button type="button" class="btn btn-sm" data-action="report-download-ppt"' + (reportUI.pptBusy ? ' disabled' : '') + '>' + (reportUI.pptBusy ? 'Building PPT…' : 'Project PPT') + '</button>' +
               '<button type="button" class="btn btn-sm" data-action="print-page">Print / PDF</button>' +
               '<button type="button" class="btn btn-primary btn-sm" data-action="report-download-md">Download .md</button>' +
             '</div>' +
@@ -15261,6 +15476,12 @@
         auditUI.textA = '';
         auditUI.resultA = null;
         auditUI.selectedIdx = 0;
+        auditUI.autoFixedChanges = [];
+        auditUI.autoFixBeforeScore = null;
+        auditUI.autoFixAfterScore = null;
+        auditUI.autoFixEngine = '';
+        const taClear = document.getElementById('audit-input-a');
+        if (taClear) taClear.value = '';
         state.lastAuditReport = null;
         saveState();
         SFX.click();
@@ -15343,8 +15564,11 @@
       }
       if (action === 'audit-sample') {
         const s = btn.getAttribute('data-sample');
-        auditUI.textA = AUDIT_SAMPLES[s] || AUDIT_SAMPLES.cyber;
-        executeSingleAudit();
+        const sampleText = AUDIT_SAMPLES[s] || AUDIT_SAMPLES.cyber;
+        auditUI.textA = sampleText;
+        const taSample = document.getElementById('audit-input-a');
+        if (taSample) taSample.value = sampleText;
+        executeSingleAudit(sampleText);
         return;
       }
       if (action === 'run-audit') { executeSingleAudit(); return; }
@@ -15352,7 +15576,11 @@
       if (action === 'audit-load-compare-sample') {
         auditUI.textA = COMPARE_SAMPLE.a;
         auditUI.textB = COMPARE_SAMPLE.b;
-        executeCompareAudit();
+        const taCmp = document.getElementById('audit-input-a');
+        const tbCmp = document.getElementById('audit-input-b');
+        if (taCmp) taCmp.value = COMPARE_SAMPLE.a;
+        if (tbCmp) tbCmp.value = COMPARE_SAMPLE.b;
+        executeCompareAudit(COMPARE_SAMPLE.a, COMPARE_SAMPLE.b);
         return;
       }
       if (action === 'audit-select-sent') {
@@ -15412,8 +15640,11 @@
       }
       if (action === 'audit-ai-autofix') {
         if (!auditUI.resultA || auditUI.autoFixBusy) return;
+        const auditSnapshot = auditUI.resultA;
+        const beforeScore = Number(auditSnapshot.trustScore) || 0;
+        const originalText = auditUI.textA;
         const issues = [];
-        (auditUI.resultA.items || []).forEach(function (it) {
+        (auditSnapshot.items || []).forEach(function (it) {
           if (it.verification && it.verification.verdict === 'Contradicted') {
             issues.push('Sentence #' + (it.index + 1) + ' contradicted: ' + it.sentence + (it.verification.evidence ? ' (Evidence: ' + it.verification.evidence + ')' : ''));
           }
@@ -15424,27 +15655,56 @@
         auditUI.autoFixBusy = true;
         renderCurrentRoute();
         (async function () {
+          let rewrittenText = '';
+          let changesSummary = [];
+          let engineLabel = 'AI Auto-Fix';
           try {
             const resp = await fetch('/api/ai/automate', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 task: 'auto-rewrite',
-                text: auditUI.textA,
+                text: originalText,
                 issues: issues
               })
             });
-            const data = await resp.json();
-            if (!resp.ok) throw new Error(data.error || ('Auto-fix failed (' + resp.status + ')'));
-            if (!data.rewrittenText) throw new Error('AI returned an empty rewrite.');
-            auditUI.textA = data.rewrittenText;
-            auditUI.autoFixedChanges = Array.isArray(data.changesSummary) ? data.changesSummary : [];
+            const ct = String(resp.headers.get('content-type') || '').toLowerCase();
+            if (resp.ok && ct.includes('application/json')) {
+              const data = await resp.json();
+              if (data && typeof data.rewrittenText === 'string' && data.rewrittenText.trim()) {
+                rewrittenText = data.rewrittenText.trim();
+                changesSummary = Array.isArray(data.changesSummary) ? data.changesSummary : [];
+              }
+            }
+          } catch (_err) {
+            // Fall through cleanly to deterministic local rewrite fallback
+          }
+
+          if (!rewrittenText) {
+            const localRes = localAutoFixPassage(originalText, auditSnapshot);
+            rewrittenText = localRes.rewrittenText;
+            changesSummary = localRes.changesSummary;
+            engineLabel = 'Local Fallback';
+          }
+
+          try {
+            auditUI.textA = rewrittenText;
+            auditUI.autoFixedChanges = changesSummary;
+            auditUI.autoFixBeforeScore = beforeScore;
+            auditUI.autoFixAfterScore = null;
+            auditUI.autoFixEngine = engineLabel;
             auditUI.autoFixBusy = false;
-            toast('AI rewrote the passage! Re-running forensic audit…', 'good');
-            await executeSingleAudit();
+            const taFix = document.getElementById('audit-input-a');
+            if (taFix) taFix.value = rewrittenText;
+            await executeSingleAudit(rewrittenText, { keepAutoFix: true });
+            const afterScore = auditUI.resultA ? auditUI.resultA.trustScore : beforeScore;
+            auditUI.autoFixAfterScore = afterScore;
+            const delta = afterScore - beforeScore;
+            toast(engineLabel + ' complete: Trust ' + beforeScore + '/100 → ' + afterScore + '/100 (' + (delta >= 0 ? '+' : '') + delta + ' pts).', 'good');
+            renderCurrentRoute();
           } catch (err) {
             auditUI.autoFixBusy = false;
-            toast(err && err.message ? err.message : 'AI Auto-Fix failed.', 'warn');
+            toast(err && err.message ? err.message : 'Auto-Fix re-audit failed.', 'warn');
             renderCurrentRoute();
           }
         })();
@@ -16476,6 +16736,34 @@
       if (action === 'report-toggle-edit') { reportUI.editMode = !reportUI.editMode; SFX.click(); renderCurrentRoute(); return; }
       if (action === 'report-download-md') { downloadReportMarkdown(); return; }
       if (action === 'report-download-json') { downloadReportJson(); return; }
+      if (action === 'report-download-ppt') {
+        if (reportUI.pptBusy) return;
+        reportUI.pptBusy = true;
+        renderCurrentRoute();
+        (async function () {
+          try {
+            const resp = await fetch('/api/project-ppt');
+            if (!resp.ok) throw new Error('PPT generator unavailable (HTTP ' + resp.status + ')');
+            const blob = await resp.blob();
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'Veritas_OS_Evaluation_Deck.pptx';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            window.setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+            SFX.good();
+            toast('15-slide VERITAS // OS Project PPT downloaded!', 'good');
+          } catch (err) {
+            toast((err && err.message) ? err.message : 'Unable to download Project PPT right now.', 'warn');
+          } finally {
+            reportUI.pptBusy = false;
+            renderCurrentRoute();
+          }
+        })();
+        return;
+      }
       if (action === 'report-copy-summary') { copyText(buildReportPlainSummary(), 'Executive Verification Brief'); return; }
       if (action === 'report-chart-pick') {
         reportUI.selectedChartIdx = parseInt(btn.getAttribute('data-idx'), 10);
