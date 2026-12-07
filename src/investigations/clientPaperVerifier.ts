@@ -107,6 +107,19 @@ function tokenize(text: string): string[] {
     .filter((w) => w.length >= 3 && !STOPWORDS.has(w));
 }
 
+const TITLE_STOPWORDS = new Set([
+  'the', 'and', 'for', 'with', 'of', 'in', 'on', 'to', 'a', 'an', 'by', 'at', 'as',
+  'from', 'into', 'over', 'under', 'that', 'this', 'is', 'are', 'was', 'were', 'be',
+  'or', 'it', 'its', 'their', 'our', 'your', 'not', 'but',
+]);
+
+function tokenizeTitle(text: string): string[] {
+  return normalizeAscii(text)
+    .replace(/[^a-z0-9\s-]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 2 && !TITLE_STOPWORDS.has(w));
+}
+
 function jaccardOverlap(a: string, b: string): number {
   const setA = new Set(tokenize(a));
   const setB = new Set(tokenize(b));
@@ -116,6 +129,22 @@ function jaccardOverlap(a: string, b: string): number {
     if (setB.has(tok)) inter++;
   });
   return inter / Math.min(setA.size, setB.size);
+}
+
+/**
+ * True symmetric Jaccard similarity (|A ∩ B| / |A ∪ B|) over title tokens.
+ * Prevents short unrelated titles or book reviews from scoring 1.0 via subset overlap.
+ */
+export function symmetricTitleSimilarity(a: string, b: string): number {
+  const setA = new Set(tokenizeTitle(a));
+  const setB = new Set(tokenizeTitle(b));
+  if (!setA.size || !setB.size) return 0;
+  let inter = 0;
+  setA.forEach((tok) => {
+    if (setB.has(tok)) inter++;
+  });
+  const union = setA.size + setB.size - inter;
+  return union > 0 ? inter / union : 0;
 }
 
 function reconstructOpenAlexAbstract(inv?: Record<string, number[]> | null): string {
@@ -531,7 +560,7 @@ async function lookupCrossRefByQuery(query: string): Promise<MatchedRegistryReco
 async function lookupOpenAlex(query: string, doi?: string): Promise<MatchedRegistryRecord[]> {
   const url = doi
     ? `https://api.openalex.org/works/https://doi.org/${encodeURIComponent(doi)}`
-    : `https://api.openalex.org/works?search=${encodeURIComponent(query)}&per-page=3`;
+    : `https://api.openalex.org/works?search=${encodeURIComponent(query)}&per-page=5`;
   const data = await fetchJsonWithTimeout(url);
   if (!data) return [];
   const rawList = doi ? [data] : Array.isArray(data.results) ? data.results : [];
@@ -923,15 +952,36 @@ function splitBodyAndReferences(fullText: string): { bodyText: string; refLines:
     const rawLines = refsRaw
       .split(/\r?\n+/)
       .map((l) => l.trim())
-      .filter((l) => l.length >= 12);
+      .filter((l) => l.length >= 12 && !/^(?:page\s+\d+|\d{1,3})$/i.test(l));
 
-    // Merge wrapped PDF reference lines that don't start with a new number/bracket
+    // Merge wrapped PDF reference lines while preserving both numbered and unnumbered Chicago/APA bibliography entries
     const mergedRefs: string[] = [];
     for (const line of rawLines) {
-      const startsNewEntry = /^(?:\[\d+\]|\d+[.)])\s+/.test(line);
-      if (startsNewEntry || mergedRefs.length === 0) {
+      const startsNumbered = /^(?:\[\d+\]|\d+[.)])\s+/.test(line);
+      const startsAuthorEntry =
+        /^[A-Z][a-zA-Z'\-]{1,28}(?:\s+(?:de|van|von|la|del|da|di|al|bin)\s+[A-Z][a-zA-Z'\-]{1,28})?,\s+(?:[A-Z]\.|[A-Z][a-z]{1,20})/.test(
+          line
+        ) ||
+        /^[A-Z][A-Za-z0-9&'\-\s]{2,50}\.\s+(?:18|19|20)\d{2}[a-z]?\.\s+/.test(line);
+      const lineHasAuthorDate = /\b(?:18|19|20)\d{2}[a-z]?\.\s+|\(\s*(?:18|19|20)\d{2}[a-z]?\s*\)/.test(line);
+
+      const prev = mergedRefs.length > 0 ? mergedRefs[mergedRefs.length - 1] : '';
+      const prevHasYear = /\b(?:18|19|20)\d{2}[a-z]?\b/.test(prev);
+      const prevLooksComplete =
+        prevHasYear &&
+        (/[.?)"”]\s*$/.test(prev) ||
+          /https?:\/\/\S+$/i.test(prev) ||
+          /10\.\d{4,9}\/\S+$/i.test(prev) ||
+          /\b\d+\s*[-–]\s*\d+\.?$/.test(prev));
+
+      const startsNewEntry =
+        startsNumbered ||
+        mergedRefs.length === 0 ||
+        (startsAuthorEntry && (prevLooksComplete || lineHasAuthorDate));
+
+      if (startsNewEntry) {
         mergedRefs.push(line);
-      } else if (mergedRefs[mergedRefs.length - 1].length < 280) {
+      } else if (prev.length < 340) {
         mergedRefs[mergedRefs.length - 1] += ' ' + line;
       } else {
         mergedRefs.push(line);
@@ -944,15 +994,23 @@ function splitBodyAndReferences(fullText: string): { bodyText: string; refLines:
     };
   }
 
-  // Fallback: detect numbered reference lines or DOI/arXiv lines anywhere in text
+  // Fallback: detect numbered reference lines or Chicago author-date reference lines anywhere in text
   const lines = fullText.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   const refLines: string[] = [];
   const bodyLines: string[] = [];
   lines.forEach((line) => {
-    const looksLikeRef =
+    const looksLikeNumberedRef =
       /^(?:\[\d+\]|\d+[.)])\s+[A-Z]/.test(line) &&
-      (/\(\d{4}\)/.test(line) || /doi:/i.test(line) || /arxiv:/i.test(line) || /10\.\d{4,9}\//.test(line));
-    if (looksLikeRef) refLines.push(line);
+      (/\(\d{4}[a-z]?\)/.test(line) ||
+        /\b(?:18|19|20)\d{2}[a-z]?\.\s+/.test(line) ||
+        /doi:/i.test(line) ||
+        /arxiv:/i.test(line) ||
+        /10\.\d{4,9}\//.test(line));
+    const looksLikeChicagoRef =
+      /^[A-Z][a-zA-Z'\-]+,\s+[A-Z]/.test(line) &&
+      /\b(?:18|19|20)\d{2}[a-z]?\.\s+/.test(line) &&
+      (/[“"][^”"]{6,}[”"]/.test(line) || /doi:|10\.\d{4,9}\/|https?:\/\//i.test(line));
+    if (looksLikeNumberedRef || looksLikeChicagoRef) refLines.push(line);
     else bodyLines.push(line);
   });
 
@@ -976,6 +1034,63 @@ function splitSentences(text: string): string[] {
     .filter((s) => s.length >= 24 && !/^Source URL:/i.test(s));
 }
 
+function parseAuthorsList(authorsPart: string): string[] {
+  const clean = authorsPart.replace(/[.\s]+$/, '').trim();
+  if (!clean) return [];
+
+  // First split on explicit conjunctions & semicolons ("and", "&", ";")
+  const primaryChunks = clean
+    .split(/;\s*|,\s+(?:and|&)\s+|\s+(?:and|&)\s+/i)
+    .map((c) => c.trim())
+    .filter(Boolean);
+
+  const authors: string[] = [];
+  for (const chunk of primaryChunks) {
+    // Split multi-author comma sequences without breaking "Surname, D. B."
+    // 1. After an initial period + comma followed by another author ("Author, A., B. Name" or "Vaswani, A., Shazeer, N.")
+    // 2. Between "Surname, Firstname, NextSurname, Firstname"
+    const subParts = chunk
+      .split(/(?<=\.),\s+(?=[A-Z])|,\s+(?=[A-Z][a-zA-Z'\-]+,\s+[A-Z])/)
+      .map((s) => s.trim().replace(/,$/, '').trim())
+      .filter((s) => s.length >= 2);
+    authors.push(...subParts);
+  }
+
+  return Array.from(new Set(authors)).slice(0, 8);
+}
+
+/**
+ * Splits a post-year title + venue string on the first genuine sentence boundary,
+ * skipping single-letter initials (A., B.) and common scholarly abbreviations (U.S., St., Dr., et al.).
+ */
+function splitTitleAndVenueSafe(text: string): { title: string; venue: string } {
+  const trimmed = text.trim();
+  if (!trimmed) return { title: '', venue: '' };
+
+  const boundaryRe = /([.?!])\s+(?=[A-Z0-9“"])/g;
+  let m: RegExpExecArray | null;
+  while ((m = boundaryRe.exec(trimmed)) !== null) {
+    const endIdx = m.index;
+    const before = trimmed.slice(0, endIdx);
+    // Do NOT split after single-letter initials like "B." in "B. influenzæ" or "A."
+    if (/(?:^|[\s(])[A-Z]$/.test(before)) continue;
+    // Do NOT split after common abbreviations
+    if (/\b(?:et\s+al|Dr|Mr|Mrs|Ms|Prof|St|Vol|No|Ed|Eds|pp|U\.S|U\.K|Fig|No|Ch|Sec)$/i.test(before)) continue;
+    // Require a reasonable title length before splitting (unless terminated by ? or !)
+    if (m[1] === '.' && before.trim().length < 8) continue;
+
+    return {
+      title: trimmed.slice(0, endIdx).replace(/[.,;]+$/, '').trim(),
+      venue: trimmed.slice(endIdx + m[0].length).replace(/\.$/, '').trim(),
+    };
+  }
+
+  return {
+    title: trimmed.replace(/[.,;]+$/, '').trim(),
+    venue: '',
+  };
+}
+
 export function parseReferenceLine(raw: string, idx: number, bodySentences: string[]): ParsedCitation {
   const stripped = raw.replace(/^(?:\[\d+\]|\d+[.)])\s*/, '').trim();
   const doiMatch = stripped.match(/(?:doi:\s*|https?:\/\/(?:dx\.)?doi\.org\/)?(10\.\d{4,9}\/[-._;()/:A-Za-z0-9]+)/i);
@@ -984,36 +1099,72 @@ export function parseReferenceLine(raw: string, idx: number, bodySentences: stri
   const citedArxiv = arxivMatch ? arxivMatch[1] : '';
   const urlMatch = stripped.match(/https?:\/\/[^\s)]+/i);
   const citedUrl = urlMatch ? urlMatch[0].replace(/[.,;)]+$/, '') : '';
-  const yearMatch = stripped.match(/\((\d{4})\)|\b((?:18|19|20)\d{2})\b/);
-  const citedYear = yearMatch ? (yearMatch[1] || yearMatch[2] || '') : '';
+
+  // Detect publication year split:
+  // 1. APA/Harvard parenthesized year: "(2024)." or "(2024a)."
+  // 2. Chicago author-date unparenthesized year: "Author, A., B. Name. 2024. ..." or "Kuhn, Thomas. 1998. ..."
+  const parenYearMatch = stripped.match(/\(\s*((?:18|19|20)\d{2})[a-z]?\s*\)\.?\s*/);
+  const chicagoYearMatch = stripped.match(/(?:\.\s+|\s+)((?:18|19|20)\d{2})[a-z]?\.\s+/);
 
   let authorsPart = '';
   let afterYear = stripped;
-  const yearParen = stripped.match(/\(\d{4}\)\.?/);
-  if (yearParen && yearParen.index !== undefined) {
-    authorsPart = stripped.slice(0, yearParen.index).trim();
-    afterYear = stripped.slice(yearParen.index + yearParen[0].length).trim();
+  let citedYear = '';
+  let splitAfterYear = false;
+
+  const parenIdx = parenYearMatch && parenYearMatch.index !== undefined ? parenYearMatch.index : Number.POSITIVE_INFINITY;
+  const chicagoIdx =
+    chicagoYearMatch && chicagoYearMatch.index !== undefined && chicagoYearMatch.index >= 3
+      ? chicagoYearMatch.index
+      : Number.POSITIVE_INFINITY;
+
+  if (parenIdx <= chicagoIdx && parenYearMatch && parenYearMatch.index !== undefined) {
+    citedYear = parenYearMatch[1];
+    authorsPart = stripped.slice(0, parenYearMatch.index).trim();
+    afterYear = stripped.slice(parenYearMatch.index + parenYearMatch[0].length).trim();
+    splitAfterYear = true;
+  } else if (chicagoYearMatch && chicagoYearMatch.index !== undefined && chicagoYearMatch.index >= 3) {
+    citedYear = chicagoYearMatch[1];
+    authorsPart = stripped.slice(0, chicagoYearMatch.index).trim();
+    afterYear = stripped.slice(chicagoYearMatch.index + chicagoYearMatch[0].length).trim();
+    splitAfterYear = true;
+  } else {
+    const fallbackYear = stripped.match(/\((\d{4})\)|\b((?:18|19|20)\d{2})\b/);
+    citedYear = fallbackYear ? fallbackYear[1] || fallbackYear[2] || '' : '';
   }
 
-  const citedAuthors = authorsPart
-    ? authorsPart
-        .replace(/&/g, ',')
-        .split(/,\s*(?=[A-Z][a-z]+,)|;\s*|,\s+(?=[A-Z][a-z]+\s+[A-Z])/)
-        .map((a) => a.trim())
-        .filter((a) => a.length >= 2)
-        .slice(0, 6)
-    : [];
-
   const titleVenueClean = afterYear
-    .replace(/(?:doi:\s*|https?:\/\/(?:dx\.)?doi\.org\/)10\.\d{4,9}\/\S+/i, '')
-    .replace(/arXiv:\s*\d{4}\.\d{4,5}(?:v\d+)?\.?/i, '')
+    .replace(/(?:doi:\s*|https?:\/\/(?:dx\.)?doi\.org\/)10\.\d{4,9}\/\S+/gi, '')
+    .replace(/arXiv:\s*\d{4}\.\d{4,5}(?:v\d+)?\.?/gi, '')
     .replace(/https?:\/\/\S+/gi, '')
     .trim();
 
-  const segments = titleVenueClean.split(/\.\s+/).map((s) => s.trim()).filter(Boolean);
-  const isBareId = !segments[0] && Boolean(citedDoi || citedArxiv);
-  const citedTitle = isBareId ? '' : (segments[0] || stripped).replace(/\.$/, '').trim();
-  const citedVenue = segments.slice(1).join('. ').replace(/\.$/, '').trim();
+  // Extract quoted titles ("..." or “...”) FIRST — prevents splitting on periods inside author initials or quoted titles
+  let citedTitle = '';
+  let citedVenue = '';
+  const quotedMatch = titleVenueClean.match(/[“"]([^”"]{5,340})[”"]/);
+
+  if (quotedMatch && quotedMatch.index !== undefined) {
+    citedTitle = quotedMatch[1].replace(/[.,;:]+$/, '').trim();
+    const afterQuote = titleVenueClean
+      .slice(quotedMatch.index + quotedMatch[0].length)
+      .replace(/^[\s.,;:]+/, '')
+      .replace(/\.$/, '')
+      .trim();
+    citedVenue = afterQuote;
+    // If year appeared at the end (IEEE/MLA style), capture authors before the quoted title
+    if (!splitAfterYear && !authorsPart && quotedMatch.index > 3) {
+      authorsPart = titleVenueClean.slice(0, quotedMatch.index).replace(/[.,;:\s]+$/, '').trim();
+    }
+  } else if (!titleVenueClean && (citedDoi || citedArxiv)) {
+    citedTitle = '';
+    citedVenue = '';
+  } else {
+    const parsedTV = splitTitleAndVenueSafe(titleVenueClean);
+    citedTitle = parsedTV.title || (citedDoi || citedArxiv ? '' : stripped);
+    citedVenue = parsedTV.venue;
+  }
+
+  const citedAuthors = parseAuthorsList(authorsPart);
 
   // Extract first author surname to match in-text claim sentences
   const firstSurname = extractSurnames(citedAuthors)[0] || '';
@@ -1080,7 +1231,8 @@ export interface MetadataParityResult {
 
 export function checkMetadataParity(
   cited: ParsedCitation,
-  rec: MatchedRegistryRecord
+  rec: MatchedRegistryRecord,
+  resolvedViaDirectId = true
 ): MetadataParityResult {
   const mismatches: string[] = [];
 
@@ -1116,11 +1268,12 @@ export function checkMetadataParity(
   const recSurnames = extractSurnames(rec.authors);
   const recAuthorBlob = normalizeAscii(rec.authors.join(' '));
   let authorMismatch = false;
+  let authorMatched = false;
   if (citedSurnames.length > 0 && recSurnames.length > 0) {
-    const anyAuthorHit = citedSurnames.some(
+    authorMatched = citedSurnames.some(
       (sn) => recSurnames.includes(sn) || recAuthorBlob.includes(sn)
     );
-    if (!anyAuthorHit) {
+    if (!authorMatched) {
       authorMismatch = true;
       mismatches.push(
         `Author mismatch: cited ${cited.citedAuthors.slice(0, 3).join(', ')}, but actual authors are ${rec.authors.slice(0, 3).join(', ')}`
@@ -1129,10 +1282,13 @@ export function checkMetadataParity(
   }
 
   // 3. Publication year parity
+  // For no-DOI bibliographic searches where BOTH title (>= 0.8) and authors match identically,
+  // registries sometimes index a later reprint/re-deposit year — don't falsely flag as a hijacked DOI.
   let yearMismatch = false;
   if (/^\d{4}$/.test(cited.citedYear) && /^\d{4}$/.test(rec.year)) {
     const diff = Math.abs(Number(cited.citedYear) - Number(rec.year));
-    if (diff > 2) {
+    const exactAuthorAndTitleReprint = !resolvedViaDirectId && authorMatched && symmetricTitleSimilarity(citedTitleClean, rec.title) >= 0.8;
+    if (diff > 2 && !exactAuthorAndTitleReprint) {
       yearMismatch = true;
       mismatches.push(
         `Year mismatch: cited (${cited.citedYear}), but published record year is (${rec.year})`
@@ -1170,20 +1326,40 @@ export function checkMetadataParity(
   };
 }
 
-function candidateMatchesCitation(cited: ParsedCitation, rec: MatchedRegistryRecord): boolean {
-  const titleSim = jaccardOverlap(cited.citedTitle, rec.title);
-  if (titleSim >= 0.58) return true;
+export function candidateMatchesCitation(cited: ParsedCitation, rec: MatchedRegistryRecord): boolean {
+  if (!cited.citedTitle || !rec.title) return false;
+
+  const recTitleLow = normalizeAscii(rec.title).trim();
+  const citedTitleLow = normalizeAscii(cited.citedTitle).trim();
+
+  // Reject unrelated book reviews / review notices unless the citation itself is a review
+  const recIsReview =
+    /^(?:book\s+review\b|review\s+of\b|reviewed\s+work\b|reviews?\s*:)/i.test(recTitleLow) ||
+    /\bbook\s+review\s*:/i.test(recTitleLow);
+  const citedIsReview =
+    /^(?:book\s+review\b|review\s+of\b|reviewed\s+work\b|reviews?\s*:)/i.test(citedTitleLow) ||
+    /\bbook\s+review\s*:/i.test(citedTitleLow);
+  if (recIsReview && !citedIsReview) return false;
+
+  // Strictly require strong symmetric title token overlap (>= 0.65) on no-DOI / bibliographic search lookups
+  const titleSim = symmetricTitleSimilarity(cited.citedTitle, rec.title);
+  if (titleSim < 0.65) return false;
+
+  if (titleSim >= 0.8) return true;
 
   const citedSurnames = extractSurnames(cited.citedAuthors);
   const recAuthorBlob = normalizeAscii(rec.authors.join(' '));
   const authorHit = citedSurnames.some((sn) => recAuthorBlob.includes(sn));
-
   const yearMatch =
     !cited.citedYear ||
     !rec.year ||
     Math.abs(Number(cited.citedYear) - Number(rec.year)) <= 2;
 
-  return titleSim >= 0.42 && authorHit && yearMatch;
+  // For borderline 0.65–0.79 title matches, require author or year alignment when both are present
+  if (citedSurnames.length > 0 && rec.authors.length > 0 && !authorHit && !yearMatch) {
+    return false;
+  }
+  return true;
 }
 
 function evaluateClaimVsAbstract(
@@ -1251,6 +1427,28 @@ function evaluateClaimVsAbstract(
   };
 }
 
+function scoreCandidateRecord(cited: ParsedCitation, rec: MatchedRegistryRecord): number {
+  const titleSim = symmetricTitleSimilarity(cited.citedTitle, rec.title);
+  const citedSurnames = extractSurnames(cited.citedAuthors);
+  const recAuthorBlob = normalizeAscii(rec.authors.join(' '));
+  const authorHit = citedSurnames.some((sn) => recAuthorBlob.includes(sn));
+  const yearMatch =
+    Boolean(cited.citedYear && rec.year) &&
+    Math.abs(Number(cited.citedYear) - Number(rec.year)) <= 2;
+  const citeBoost = rec.citationCount ? Math.min(0.25, Math.log10(rec.citationCount + 1) * 0.05) : 0;
+  return titleSim * 2.0 + (authorHit ? 1.5 : 0) + (yearMatch ? 0.8 : 0) + (rec.abstractExcerpt ? 0.12 : 0) + citeBoost;
+}
+
+function pickBestCandidate(
+  cited: ParsedCitation,
+  records: MatchedRegistryRecord[]
+): MatchedRegistryRecord | null {
+  const eligible = records.filter((r) => candidateMatchesCitation(cited, r));
+  if (!eligible.length) return null;
+  eligible.sort((a, b) => scoreCandidateRecord(cited, b) - scoreCandidateRecord(cited, a));
+  return eligible[0];
+}
+
 async function verifySingleCitation(cited: ParsedCitation): Promise<VerifiedCitationItem> {
   let matched: MatchedRegistryRecord | null = null;
   let resolvedViaDirectId = false;
@@ -1264,7 +1462,7 @@ async function verifySingleCitation(cited: ParsedCitation): Promise<VerifiedCita
       resolvedViaDirectId = true;
     } else if (cited.citedTitle.length >= 8) {
       const oaList = await lookupOpenAlex(cited.citedTitle);
-      const bestOa = oaList.find((r) => candidateMatchesCitation(cited, r));
+      const bestOa = pickBestCandidate(cited, oaList);
       if (bestOa) matched = bestOa;
     }
   }
@@ -1292,21 +1490,24 @@ async function verifySingleCitation(cited: ParsedCitation): Promise<VerifiedCita
 
   // 3. Title + author bibliographic search across OpenAlex & CrossRef
   if (!matched && cited.citedTitle.length >= 8) {
-    const query = [cited.citedTitle, cited.citedAuthors[0] || '', cited.citedYear].filter(Boolean).join(' ');
+    const leadSurname = extractSurnames(cited.citedAuthors)[0] || '';
+    const query = [cited.citedTitle, leadSurname, cited.citedYear].filter(Boolean).join(' ');
     const [oaHits, crHits] = await Promise.all([
       lookupOpenAlex(query),
       lookupCrossRefByQuery(query),
     ]);
 
-    const bestOa = oaHits.find((r) => candidateMatchesCitation(cited, r));
-    const bestCr = crHits.find((r) => candidateMatchesCitation(cited, r));
+    const bestOa = pickBestCandidate(cited, oaHits);
+    const bestCr = pickBestCandidate(cited, crHits);
 
     if (bestOa && bestCr) {
+      const primary = scoreCandidateRecord(cited, bestOa) >= scoreCandidateRecord(cited, bestCr) ? bestOa : bestCr;
+      const secondary = primary === bestOa ? bestCr : bestOa;
       matched = {
-        ...bestOa,
-        abstractExcerpt: bestOa.abstractExcerpt || bestCr.abstractExcerpt,
-        doi: bestOa.doi || bestCr.doi,
-        citationCount: bestOa.citationCount ?? bestCr.citationCount,
+        ...primary,
+        abstractExcerpt: primary.abstractExcerpt || secondary.abstractExcerpt,
+        doi: primary.doi || secondary.doi,
+        citationCount: primary.citationCount ?? secondary.citationCount,
       };
     } else {
       matched = bestOa || bestCr || null;
@@ -1315,8 +1516,8 @@ async function verifySingleCitation(cited: ParsedCitation): Promise<VerifiedCita
 
   if (!matched) {
     const note = doiFailed
-      ? `DOI ${cited.citedDoi} returned 404 in CrossRef and OpenAlex, and no matching paper title/author record exists in public scholarly registries. High likelihood of an AI-fabricated citation.`
-      : `No matching publication found in CrossRef, OpenAlex, or arXiv for "${cited.citedTitle || cited.rawCitation}". High likelihood of a fabricated or severely corrupted citation.`;
+      ? `DOI ${cited.citedDoi} returned 404 in CrossRef and OpenAlex, and no matching paper title/author record (≥65% title overlap) exists in public scholarly registries. High likelihood of an AI-fabricated citation.`
+      : `No matching publication found in CrossRef, OpenAlex, or arXiv with ≥65% title similarity for "${cited.citedTitle || cited.rawCitation}". High likelihood of a fabricated or non-existent citation.`;
 
     return {
       id: cited.id,
@@ -1329,16 +1530,16 @@ async function verifySingleCitation(cited: ParsedCitation): Promise<VerifiedCita
       citedUrl: cited.citedUrl,
       claimedSupport: cited.claimedSupport,
       status: 'not-found',
-      existenceStatus: 'Not Found in Scholarly Registries',
+      existenceStatus: 'Not Found · Possible AI Fabrication',
       existenceNotes: note,
       claimAlignment: 'unverifiable',
-      alignmentExplanation: 'Cannot verify the in-text claim because the cited publication could not be found in CrossRef, OpenAlex, or arXiv.',
+      alignmentExplanation: 'Cannot verify the in-text claim because no CrossRef, OpenAlex, or arXiv work matched the cited title (≥65% token overlap required).',
       matchedRecord: null,
     };
   }
 
   // 4. Verify resolved DOI / arXiv metadata parity (catch hijacked real DOIs attached to fake titles/authors/years)
-  const parity = checkMetadataParity(cited, matched);
+  const parity = checkMetadataParity(cited, matched, resolvedViaDirectId);
   if (!parity.passed) {
     return {
       id: cited.id,

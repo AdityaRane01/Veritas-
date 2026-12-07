@@ -3619,6 +3619,7 @@
         history: [], // verified claim records
         pinned: [], // bookmarked verified claims
         audits: [],  // AI audit summaries
+        paperAudits: [], // URL/PDF/DOCX Paper & Citation Verifier audits
         lastAuditReport: null, // persisted latest AI hallucination audit report
         studioFlashcards: [], // persistent AI flashcards deck
         fcStreak: 0,
@@ -3749,6 +3750,7 @@
           history: Array.isArray(parsed.history) ? parsed.history : [],
           pinned: Array.isArray(parsed.pinned) ? parsed.pinned : [],
           audits: Array.isArray(parsed.audits) ? parsed.audits : [],
+          paperAudits: Array.isArray(parsed.paperAudits) ? parsed.paperAudits.slice(0, 12) : [],
           lastAuditReport: (parsed.lastAuditReport && typeof parsed.lastAuditReport === 'object') ? parsed.lastAuditReport : null,
           studioFlashcards: Array.isArray(parsed.studioFlashcards) ? parsed.studioFlashcards : [],
           fcStreak: Number.isFinite(Number(parsed.fcStreak)) ? Math.max(0, Number(parsed.fcStreak)) : 0,
@@ -13420,11 +13422,89 @@
       rigor: 70, // 70 = Standard, 85 = Peer-Review, 95 = Forensic
       editMode: false,
       selectedChartIdx: -1,
-      inspector: null, // { kind: 'claim' | 'audit', idx: number }
+      inspector: null, // { kind: 'claim' | 'audit' | 'paper', idx: number }
       aiBusy: false,
       pptBusy: false,
       exportMenuOpen: false
     };
+
+    function logPaperAuditToState(report) {
+      if (!report || typeof report !== 'object') return;
+      const m = (report.metrics && typeof report.metrics === 'object') ? report.metrics : {};
+      const safeKind = ['url', 'pdf', 'docx', 'text'].includes(String(report.sourceKind || '')) ? String(report.sourceKind) : 'text';
+      const safeLabel = String(report.sourceLabel || 'Paper & Citation Audit').trim().slice(0, 140) || 'Paper & Citation Audit';
+      const safeUrl = (report.sourceUrl && isHttpUrl(report.sourceUrl)) ? String(report.sourceUrl).slice(0, 400) : '';
+      const ts = String(report.analyzedAt || new Date().toISOString());
+
+      const compactCitations = Array.isArray(report.citations)
+        ? report.citations.slice(0, 20).map(function (c) {
+            const mr = (c && c.matchedRecord && typeof c.matchedRecord === 'object') ? c.matchedRecord : null;
+            return {
+              id: String((c && c.id) || ''),
+              citedTitle: String((c && c.citedTitle) || (c && c.rawCitation) || '').slice(0, 220),
+              citedAuthors: Array.isArray(c && c.citedAuthors) ? c.citedAuthors.slice(0, 4).map(function (a) { return String(a || '').slice(0, 60); }) : [],
+              citedYear: String((c && c.citedYear) || '').slice(0, 12),
+              citedDoi: String((c && c.citedDoi) || '').slice(0, 100),
+              status: String((c && c.status) || 'not-found'),
+              existenceStatus: String((c && c.existenceStatus) || '').slice(0, 100),
+              existenceNotes: String((c && c.existenceNotes) || '').slice(0, 320),
+              alignmentExplanation: String((c && c.alignmentExplanation) || '').slice(0, 320),
+              matchedTitle: mr ? String(mr.title || '').slice(0, 200) : '',
+              matchedRegistry: mr ? String(mr.registry || '') : '',
+              matchedUrl: (mr && mr.url && isHttpUrl(mr.url)) ? String(mr.url).slice(0, 320) : ''
+            };
+          })
+        : [];
+
+      const compactClaims = Array.isArray(report.claims)
+        ? report.claims.slice(0, 12).map(function (cl) {
+            return {
+              id: String((cl && cl.id) || ''),
+              claimText: String((cl && cl.claimText) || '').slice(0, 260),
+              verdict: String((cl && cl.verdict) || 'Unverified'),
+              confidence: Math.max(0, Math.min(100, Math.round(Number(cl && cl.confidence) || 0))),
+              explanation: String((cl && cl.explanation) || '').slice(0, 260),
+              sourceTitle: String((cl && cl.sourceTitle) || '').slice(0, 120),
+              sourceUrl: (cl && cl.sourceUrl && isHttpUrl(cl.sourceUrl)) ? String(cl.sourceUrl).slice(0, 320) : ''
+            };
+          })
+        : [];
+
+      const entry = {
+        id: 'paper-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+        sourceKind: safeKind,
+        sourceLabel: safeLabel,
+        sourceUrl: safeUrl,
+        overallSummary: String(report.overallSummary || '').slice(0, 420),
+        model: String(report.model || 'Paper Verifier').slice(0, 80),
+        timestamp: ts,
+        metrics: {
+          totalCitations: Math.max(0, Number(m.totalCitations) || compactCitations.length),
+          verifiedCitations: Math.max(0, Number(m.verifiedCitations) || 0),
+          mismatchedCitations: Math.max(0, Number(m.mismatchedCitations) || 0),
+          notFoundOrBrokenCitations: Math.max(0, Number(m.notFoundOrBrokenCitations) || 0),
+          totalClaims: Math.max(0, Number(m.totalClaims) || compactClaims.length),
+          supportedClaims: Math.max(0, Number(m.supportedClaims) || 0),
+          contradictedClaims: Math.max(0, Number(m.contradictedClaims) || 0)
+        },
+        citations: compactCitations,
+        claims: compactClaims
+      };
+
+      if (!Array.isArray(state.paperAudits)) state.paperAudits = [];
+      const first = state.paperAudits[0];
+      if (first && first.timestamp === entry.timestamp && first.sourceLabel === entry.sourceLabel) {
+        state.paperAudits[0] = entry;
+      } else {
+        state.paperAudits.unshift(entry);
+        state.paperAudits = state.paperAudits.slice(0, 12);
+        addXP(25, 'Audited Paper & Citations');
+      }
+      saveState();
+      if (currentRoute() === 'report') {
+        renderCurrentRoute();
+      }
+    }
 
     const RIGOR_PROFILES = {
       70: { threshold: 70, key: 'standard', label: 'Standard', desc: '70% calibration floor' },
@@ -13468,6 +13548,26 @@
       const h = Array.isArray(state.history) ? state.history.filter(function (r) { return r && typeof r === 'object'; }) : [];
       const pinned = Array.isArray(state.pinned) ? state.pinned : [];
       const audits = Array.isArray(state.audits) ? state.audits.filter(function (a) { return a && typeof a === 'object'; }) : [];
+      const paperAudits = Array.isArray(state.paperAudits) ? state.paperAudits.filter(function (p) { return p && typeof p === 'object'; }) : [];
+
+      let paperTotalCitations = 0;
+      let paperVerifiedCitations = 0;
+      let paperMismatchedCitations = 0;
+      let paperNotFoundCitations = 0;
+      let paperTotalClaims = 0;
+      let paperSupportedClaims = 0;
+      paperAudits.forEach(function (pa) {
+        const pm = (pa.metrics && typeof pa.metrics === 'object') ? pa.metrics : {};
+        paperTotalCitations += Math.max(0, Number(pm.totalCitations) || 0);
+        paperVerifiedCitations += Math.max(0, Number(pm.verifiedCitations) || 0);
+        paperMismatchedCitations += Math.max(0, Number(pm.mismatchedCitations) || 0);
+        paperNotFoundCitations += Math.max(0, Number(pm.notFoundOrBrokenCitations) || 0);
+        paperTotalClaims += Math.max(0, Number(pm.totalClaims) || 0);
+        paperSupportedClaims += Math.max(0, Number(pm.supportedClaims) || 0);
+      });
+      const paperCitationIntegrity = paperTotalCitations > 0
+        ? Math.max(0, Math.min(100, Math.round(((paperVerifiedCitations - paperMismatchedCitations * 0.35 - paperNotFoundCitations * 0.5) / paperTotalCitations) * 100)))
+        : (paperTotalClaims > 0 ? Math.round((paperSupportedClaims / paperTotalClaims) * 100) : 0);
 
       const counts = { Supported: 0, Contradicted: 0, 'Partially supported': 0, Unverified: 0 };
       let confSum = 0;
@@ -13504,31 +13604,36 @@
         ? Math.round(audits.reduce(function (acc, a) { return acc + (Number(a.trustScore) || 0); }, 0) / audits.length)
         : 0;
 
-      // 5-Axis Epistemic Telemetry (derived strictly from #verify + #audit data & active Rigor)
+      const hasAnyEvidence = h.length > 0 || audits.length > 0 || paperAudits.length > 0;
+
+      // 5-Axis Epistemic Telemetry (derived strictly from #verify + #audit + #paper-verifier data & active Rigor)
       let accuracyAxis = 0;
       let precisionAxis = 0;
       let groundingAxis = 0;
       let consistencyAxis = 0;
       let specificityAxis = 0;
 
-      if (h.length > 0 || audits.length > 0) {
+      if (hasAnyEvidence) {
         const claimAcc = h.length
           ? Math.max(0, Math.min(100, Math.round(((counts.Supported * 1 + counts['Partially supported'] * 0.5 - counts.Contradicted * 0.6) / h.length) * 100)))
-          : avgAuditTrust;
+          : (audits.length ? avgAuditTrust : paperCitationIntegrity);
         accuracyAxis = audits.length && h.length
           ? Math.round(claimAcc * 0.72 + avgAuditTrust * 0.28)
-          : claimAcc;
+          : (paperAudits.length && h.length ? Math.round(claimAcc * 0.8 + paperCitationIntegrity * 0.2) : claimAcc);
 
+        const baseFallbackScore = audits.length ? avgAuditTrust : paperCitationIntegrity;
         const rigorAdj = h.length
           ? Math.round((calibratedPassRate * 0.65) + (Math.min(100, Math.round((avgConf / floor) * 85)) * 0.35))
-          : Math.max(0, Math.min(100, Math.round((avgAuditTrust / floor) * 85)));
+          : Math.max(0, Math.min(100, Math.round((baseFallbackScore / floor) * 85)));
         precisionAxis = Math.max(0, Math.min(100, rigorAdj));
 
         const urlCoverage = h.length ? (citedCount / h.length) : 0;
         const liveCoverage = h.length ? (liveCount / h.length) : 0;
         groundingAxis = h.length
           ? Math.max(15, Math.min(100, Math.round((urlCoverage * 60) + (liveCoverage * 40))))
-          : Math.min(92, Math.max(45, avgAuditTrust));
+          : (paperAudits.length && !audits.length
+              ? Math.max(30, Math.min(96, paperTotalCitations ? Math.round((paperVerifiedCitations / paperTotalCitations) * 90 + 10) : 70))
+              : Math.min(92, Math.max(45, avgAuditTrust)));
 
         if (confValues.length > 1) {
           const variance = confValues.reduce(function (acc, x) { return acc + Math.pow(x - avgConf, 2); }, 0) / confValues.length;
@@ -13539,11 +13644,11 @@
         } else if (confValues.length === 1) {
           consistencyAxis = Math.min(92, Math.max(40, confValues[0]));
         } else {
-          consistencyAxis = Math.min(90, Math.max(40, avgAuditTrust));
+          consistencyAxis = Math.min(90, Math.max(40, baseFallbackScore));
         }
 
         const rationaleRatio = h.length ? (detailedRationaleCount / h.length) : 0;
-        const auditDepthBoost = audits.length ? Math.min(20, audits.length * 7) : 0;
+        const auditDepthBoost = (audits.length + paperAudits.length) ? Math.min(20, (audits.length + paperAudits.length) * 7) : 0;
         specificityAxis = h.length
           ? Math.max(20, Math.min(100, Math.round(rationaleRatio * 75 + (urlCoverage * 15) + auditDepthBoost * 0.5)))
           : Math.min(90, 50 + auditDepthBoost);
@@ -13561,7 +13666,7 @@
       let integrityScore = 0;
       let integrityTier = 'Awaiting Evidence';
       let integrityTone = '';
-      if (h.length > 0 || audits.length > 0) {
+      if (hasAnyEvidence) {
         integrityScore = Math.max(
           0,
           Math.min(
@@ -13575,7 +13680,7 @@
             )
           )
         );
-        if (integrityScore >= 85 && counts.Contradicted === 0) {
+        if (integrityScore >= 85 && counts.Contradicted === 0 && paperNotFoundCitations === 0) {
           integrityTier = 'Institutional Grade';
           integrityTone = 'good';
         } else if (integrityScore >= 70 && counts.Contradicted === 0) {
@@ -13595,10 +13700,10 @@
       const unresolvedList = h.map(function (r, idx) { return { item: r, idx: idx }; }).filter(function (x) { return x.item.verdict === 'Partially supported' || x.item.verdict === 'Unverified'; });
 
       const autoFindings = [];
-      if (h.length === 0 && audits.length === 0) {
-        autoFindings.push('No verification records logged yet. Run a claim in Claim Verifier, complete a Hallucination Audit, or run the 4-claim calibration batch above.');
+      if (!hasAnyEvidence) {
+        autoFindings.push('No verification records logged yet. Run a claim in Claim Verifier, audit a paper in Paper Verifier, or run the 4-claim calibration batch above.');
         autoFindings.push('Calibration Rigor is set to ' + rigor.label + ' (' + floor + '% floor). Switching rigor dynamically recalibrates the Epistemic Integrity Score and 5-axis radar.');
-        autoFindings.push('Click any row in the Claim Ledger or Hallucination Audit Log to open the slide-over Inspector Drawer for Claim vs. Source diff analysis.');
+        autoFindings.push('Click any row in the Claim Ledger, Hallucination Audit Log, or Paper & Citation Log to open the slide-over Inspector Drawer.');
       } else {
         autoFindings.push(
           'Epistemic Integrity Score stands at ' + integrityScore + '/100 (' + integrityTier + ') under ' + rigor.label + ' calibration (' + floor + '% floor): ' +
@@ -13620,7 +13725,12 @@
             'Lead corroborated finding: “' + String(topC.claim || '').slice(0, 110) + (String(topC.claim || '').length > 110 ? '…' : '') + '” (' + Math.round(Number(topC.confidence) || 0) + '% confidence).'
           );
         }
-        if (audits.length > 0) {
+        if (paperAudits.length > 0) {
+          autoFindings.push(
+            'Paper & Citation Verification: ' + paperAudits.length + ' document audit' + (paperAudits.length === 1 ? '' : 's') + ' logged (' +
+            paperVerifiedCitations + ' verified real, ' + paperMismatchedCitations + ' mismatched, ' + paperNotFoundCitations + ' not found / possible fabrication).'
+          );
+        } else if (audits.length > 0) {
           autoFindings.push(
             'Hallucination Audit coverage: ' + audits.length + ' passage audit' + (audits.length === 1 ? '' : 's') + ' archived with a mean trust score of ' + avgAuditTrust + '/100.'
           );
@@ -13638,6 +13748,15 @@
         h,
         pinned,
         audits,
+        paperAudits,
+        paperTotalCitations,
+        paperVerifiedCitations,
+        paperMismatchedCitations,
+        paperNotFoundCitations,
+        paperTotalClaims,
+        paperSupportedClaims,
+        paperCitationIntegrity,
+        hasAnyEvidence,
         counts,
         avgConf,
         supportRate,
@@ -13672,6 +13791,9 @@
         s.avgConf,
         s.audits.length,
         s.avgAuditTrust,
+        s.paperAudits.length,
+        s.paperVerifiedCitations,
+        s.paperNotFoundCitations,
         s.integrityScore,
         s.rigor.threshold
       ].join(':');
@@ -13680,11 +13802,14 @@
     function buildClientExecutiveBrief(stats) {
       const s = stats || computeReportStats();
       const floor = s.rigor.threshold;
-      const summary = s.h.length === 0 && s.audits.length === 0
-        ? 'No verification claims or hallucination audits have been logged yet. Submit claims in Claim Verifier or run the 4-claim demo batch to synthesize a live executive brief.'
+      const summary = !s.hasAnyEvidence
+        ? 'No verification claims, hallucination audits, or paper citation runs have been logged yet. Submit claims in Claim Verifier, audit a paper in Paper Verifier, or run the 4-claim demo batch to synthesize a live executive brief.'
         : 'Under ' + s.rigor.label + ' calibration (' + floor + '% floor), this dossier achieves an Epistemic Integrity Score of ' + s.integrityScore + '/100 (' + s.integrityTier + '). ' +
-          'Across ' + s.h.length + ' verified claim' + (s.h.length === 1 ? '' : 's') + ', ' + s.counts.Supported + ' (' + s.supportRate + '%) are corroborated, ' + s.counts.Contradicted + ' (' + s.contradictRate + '%) are disputed, and ' + (s.counts['Partially supported'] + s.counts.Unverified) + ' remain unresolved (' + s.calibratedPassCount + '/' + s.h.length + ' clearing ' + floor + '%).' +
-          (s.audits.length ? ' Archived Hallucination Audits (' + s.audits.length + ') average ' + s.avgAuditTrust + '/100 trust.' : '');
+          (s.h.length
+            ? 'Across ' + s.h.length + ' verified claim' + (s.h.length === 1 ? '' : 's') + ', ' + s.counts.Supported + ' (' + s.supportRate + '%) are corroborated, ' + s.counts.Contradicted + ' (' + s.contradictRate + '%) are disputed, and ' + (s.counts['Partially supported'] + s.counts.Unverified) + ' remain unresolved (' + s.calibratedPassCount + '/' + s.h.length + ' clearing ' + floor + '%).'
+            : '') +
+          (s.audits.length ? ' Archived Hallucination Audits (' + s.audits.length + ') average ' + s.avgAuditTrust + '/100 trust.' : '') +
+          (s.paperAudits.length ? ' Paper & Citation Audits (' + s.paperAudits.length + ') verified ' + s.paperVerifiedCitations + '/' + s.paperTotalCitations + ' citations (' + s.paperMismatchedCitations + ' mismatched, ' + s.paperNotFoundCitations + ' not found).' : '');
 
       const recs = [];
       if (s.disputedList.length > 0) {
@@ -13693,6 +13818,12 @@
       } else if (s.corroboratedList.length > 0) {
         const topC = s.corroboratedList[0].item;
         recs.push('Lead corroborated finding: “' + String(topC.claim || '').slice(0, 96) + (String(topC.claim || '').length > 96 ? '…' : '') + '” (' + Math.round(Number(topC.confidence) || 0) + '% confidence).');
+      }
+      if (s.paperAudits.length > 0) {
+        recs.push(
+          'Paper & Citation Audit (' + s.paperAudits.length + ' run' + (s.paperAudits.length === 1 ? '' : 's') + '): ' +
+          s.paperVerifiedCitations + ' real, ' + s.paperMismatchedCitations + ' mismatched, ' + s.paperNotFoundCitations + ' not found / possible AI fabrication.'
+        );
       }
       if (s.belowFloorSupportedCount > 0) {
         recs.push(s.belowFloorSupportedCount + ' corroborated claim' + (s.belowFloorSupportedCount === 1 ? ' sits' : 's sit') + ' below the ' + floor + '% ' + s.rigor.label + ' threshold — add secondary primary citations.');
@@ -13706,12 +13837,13 @@
         recs.push('Evidence quality satisfies ' + s.rigor.label + ' calibration with zero disputes; ready for institutional export.');
       }
       return {
-        summary: summary,
+        summary: summary.trim(),
         recommendations: recs.slice(0, 3),
         generatedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
         source: 'Local Synthesis',
         claimCount: s.h.length,
         auditCount: s.audits.length,
+        paperAuditCount: s.paperAudits.length,
         rigorThreshold: floor,
         integrityScore: s.integrityScore,
         avgAuditTrust: s.avgAuditTrust,
@@ -13729,6 +13861,7 @@
         'Epistemic Integrity Score: ' + stats.integrityScore + '/100 — ' + stats.integrityTier,
         'Radar Metrics: ' + stats.radarAxes.map(function (a) { return a.label + ' ' + a.value; }).join(' · '),
         'Claims Logged: ' + stats.h.length + ' (Corroborated: ' + stats.counts.Supported + ', Disputed: ' + stats.counts.Contradicted + ', Partially Corroborated: ' + stats.counts['Partially supported'] + ', Unverified: ' + stats.counts.Unverified + ')',
+        'Paper & Citation Audits: ' + stats.paperAudits.length + ' (Verified Real: ' + stats.paperVerifiedCitations + ', Mismatched: ' + stats.paperMismatchedCitations + ', Not Found: ' + stats.paperNotFoundCitations + ')',
         'Average Confidence: ' + stats.avgConf + '% | Calibrated Pass Rate: ' + stats.calibratedPassRate + '%',
         '',
         'Executive Findings:'
@@ -13828,6 +13961,22 @@
         lines.push('', '_No hallucination audits logged yet._');
       }
 
+      const paperAudits = Array.isArray(stats.paperAudits) ? stats.paperAudits : [];
+      lines.push('', '## 3. Paper & Citation Audit Log (' + paperAudits.length + ')');
+      if (paperAudits.length) {
+        lines.push('', '| # | Timestamp | Format | Document / Source | Verified | Mismatched | Not Found | Claims Supported |', '| ---: | --- | --- | --- | ---: | ---: | ---: | --- |');
+        paperAudits.forEach(function (pa, idx) {
+          if (!pa || typeof pa !== 'object') return;
+          const pm = (pa.metrics && typeof pa.metrics === 'object') ? pa.metrics : {};
+          const ts = pa.timestamp ? String(pa.timestamp).slice(0, 16).replace('T', ' ') + ' UTC' : '—';
+          const kindLbl = String(pa.sourceKind || 'text').toUpperCase();
+          const docCell = pa.sourceUrl ? '[' + mdCell(pa.sourceLabel) + '](' + mdCell(pa.sourceUrl) + ')' : mdCell(pa.sourceLabel || 'Paper Audit');
+          lines.push('| ' + (idx + 1) + ' | ' + mdCell(ts) + ' | ' + kindLbl + ' | ' + docCell + ' | ' + (pm.verifiedCitations || 0) + ' | ' + (pm.mismatchedCitations || 0) + ' | ' + (pm.notFoundOrBrokenCitations || 0) + ' | ' + (pm.supportedClaims || 0) + '/' + (pm.totalClaims || 0) + ' |');
+        });
+      } else {
+        lines.push('', '_No paper or citation audits logged yet._');
+      }
+
       return lines.join('\n');
     }
 
@@ -13877,6 +14026,16 @@
             trustScore: a.trustScore,
             counts: a.counts,
             timestamp: a.timestamp
+          };
+        }),
+        paperAudits: stats.paperAudits.map(function (pa) {
+          return {
+            sourceKind: pa.sourceKind,
+            sourceLabel: pa.sourceLabel,
+            sourceUrl: pa.sourceUrl,
+            metrics: pa.metrics,
+            timestamp: pa.timestamp,
+            citations: pa.citations || []
           };
         })
       };
@@ -14093,6 +14252,78 @@
         '</div>';
       }
 
+      if (insp.kind === 'paper') {
+        const paperItem = stats.paperAudits[insp.idx];
+        if (!paperItem) return '';
+        const pm = (paperItem.metrics && typeof paperItem.metrics === 'object') ? paperItem.metrics : {};
+        const dt = paperItem.timestamp ? String(paperItem.timestamp).slice(0, 16).replace('T', ' ') : 'Archived';
+        const safePaperUrl = paperItem.sourceUrl && isHttpUrl(paperItem.sourceUrl) ? paperItem.sourceUrl : '';
+        const cites = Array.isArray(paperItem.citations) ? paperItem.citations : [];
+
+        return '<div class="inspector-backdrop" data-action="report-inspector-close" role="dialog" aria-modal="true" aria-label="Paper &amp; Citation Audit Inspector">' +
+          '<aside class="inspector-drawer" data-inspector-stop="1">' +
+            '<div class="inspector-head">' +
+              '<div>' +
+                '<div class="mono subtle" style="font-size:0.72rem;">PAPER &amp; CITATION AUDIT · #' + (insp.idx + 1) + ' · ' + esc(String(paperItem.sourceKind || 'text').toUpperCase()) + '</div>' +
+                '<h3 style="margin:3px 0 0;">Citation Registry Diff</h3>' +
+              '</div>' +
+              '<button type="button" class="btn btn-sm" data-action="report-inspector-close" aria-label="Close inspector">Close ×</button>' +
+            '</div>' +
+            '<div class="inspector-body">' +
+              '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:12px 14px;border-radius:var(--radius-sm);border:1px solid var(--border-soft);background:var(--surface-2);">' +
+                '<div class="mono" style="font-size:0.82rem;">' +
+                  '<span style="color:var(--green);">Verified ' + (pm.verifiedCitations || 0) + '</span> · ' +
+                  '<span style="color:var(--amber);">Mismatched ' + (pm.mismatchedCitations || 0) + '</span> · ' +
+                  '<span style="color:var(--red);">Not Found ' + (pm.notFoundOrBrokenCitations || 0) + '</span>' +
+                '</div>' +
+                '<div class="mono subtle" style="font-size:0.74rem;">Claims ' + (pm.supportedClaims || 0) + '/' + (pm.totalClaims || 0) + ' · ' + esc(dt) + '</div>' +
+              '</div>' +
+
+              '<div class="inspector-diff-pane is-claim">' +
+                '<div class="mono subtle" style="font-size:0.72rem;margin-bottom:6px;">AUDITED DOCUMENT / SOURCE</div>' +
+                '<p style="margin:0;font-size:0.92rem;font-weight:600;line-height:1.48;">' +
+                  (safePaperUrl
+                    ? '<a href="' + esc(safePaperUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(paperItem.sourceLabel || 'Paper Audit') + ' ↗</a>'
+                    : esc(paperItem.sourceLabel || 'Paper Audit')) +
+                '</p>' +
+                (paperItem.overallSummary ? '<p class="muted" style="margin:8px 0 0;font-size:0.82rem;line-height:1.5;">' + esc(paperItem.overallSummary) + '</p>' : '') +
+              '</div>' +
+
+              (cites.length
+                ? '<div>' +
+                    '<div class="mono subtle" style="font-size:0.72rem;margin-bottom:8px;">CITATION LEDGER (' + cites.length + ')</div>' +
+                    '<div style="display:flex;flex-direction:column;gap:8px;">' +
+                      cites.slice(0, 16).map(function (c) {
+                        const isOk = c.status === 'verified';
+                        const isBad = c.status === 'not-found' || c.status === 'unreachable';
+                        const paneCls = isOk ? 'is-corroborated' : isBad ? 'is-disputed' : '';
+                        const lblCls = isOk ? 'v-supported' : isBad ? 'v-contradicted' : 'v-partial';
+                        const badgeText = isOk ? 'Verified Real' : c.status === 'mismatched' ? 'Mismatched / Misquoted' : 'Not Found · Possible AI Fake';
+                        const safeMatchUrl = c.matchedUrl && isHttpUrl(c.matchedUrl) ? c.matchedUrl : '';
+                        return '<div class="inspector-diff-pane ' + paneCls + '" style="padding:10px 12px;">' +
+                          '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;font-size:0.76rem;">' +
+                            '<strong class="verdict-label ' + lblCls + '">' + esc(badgeText) + '</strong>' +
+                            '<span class="mono subtle">' + esc(c.citedYear || 'n/d') + (c.citedDoi ? ' · ' + esc(c.citedDoi) : '') + '</span>' +
+                          '</div>' +
+                          '<div style="font-size:0.86rem;font-weight:600;margin-bottom:4px;">' + esc(c.citedTitle || 'Untitled Citation') + '</div>' +
+                          (c.existenceNotes ? '<div class="muted" style="font-size:0.79rem;line-height:1.45;">' + esc(c.existenceNotes) + '</div>' : '') +
+                          (safeMatchUrl
+                            ? '<div style="margin-top:6px;font-size:0.76rem;"><a href="' + esc(safeMatchUrl) + '" target="_blank" rel="noopener noreferrer">' + esc(c.matchedRegistry || 'Registry') + ': ' + esc(c.matchedTitle || 'Open Record') + ' ↗</a></div>'
+                            : '') +
+                        '</div>';
+                      }).join('') +
+                    '</div>' +
+                  '</div>'
+                : '<p class="muted" style="margin:0;font-size:0.84rem;">No formal citations were extracted in this run; claim checks were archived.</p>') +
+            '</div>' +
+            '<div class="inspector-foot">' +
+              '<button type="button" class="btn btn-sm" data-action="report-inspector-close">Close</button>' +
+              '<a href="#paper-verifier" class="btn btn-primary btn-sm">Open Paper Verifier →</a>' +
+            '</div>' +
+          '</aside>' +
+        '</div>';
+      }
+
       return '';
     }
 
@@ -14189,7 +14420,7 @@
           ? 'var(--teal)'
           : stats.integrityScore >= 40
             ? 'var(--amber)'
-            : h.length || stats.audits.length
+            : stats.hasAnyEvidence
               ? 'var(--red)'
               : 'var(--ink-subtle)';
 
@@ -14242,12 +14473,12 @@
                       '<h2 style="margin:0;">' + esc(meta.projectTitle) + '</h2>' +
                       '<button type="button" class="dossier-edit-icon-btn no-print" data-action="report-toggle-edit" title="Edit dossier title and metadata" aria-label="Edit dossier title and metadata">' + editPencilSvg + '</button>' +
                     '</div>' +
-                    '<div class="meta-row" style="font-size:0.8rem;"><span>Live Sources: <strong class="mono">' + stats.liveCount + '</strong></span><span>·</span><span>Reference Notes: <strong class="mono">' + stats.offlineCount + '</strong></span><span>·</span><span>Audits Archived: <strong class="mono">' + stats.audits.length + '</strong></span></div>') +
+                    '<div class="meta-row" style="font-size:0.8rem;"><span>Live Sources: <strong class="mono">' + stats.liveCount + '</strong></span><span>·</span><span>Reference Notes: <strong class="mono">' + stats.offlineCount + '</strong></span><span>·</span><span>Audits: <strong class="mono">' + stats.audits.length + '</strong></span><span>·</span><span>Papers Audited: <strong class="mono">' + stats.paperAudits.length + '</strong></span></div>') +
               '</div>' +
               '<div style="text-align:right;">' +
                 '<div class="mono subtle" style="font-size:0.7rem;letter-spacing:0.04em;">EPISTEMIC INTEGRITY</div>' +
                 '<div class="dossier-score-readout" style="justify-content:flex-end;">' +
-                  '<span class="dossier-score-num" style="color:' + scoreAccent + ';">' + (h.length || stats.audits.length ? stats.integrityScore : '—') + '</span>' +
+                  '<span class="dossier-score-num" style="color:' + scoreAccent + ';">' + (stats.hasAnyEvidence ? stats.integrityScore : '—') + '</span>' +
                   '<span class="mono subtle" style="font-size:0.82rem;">/ 100</span>' +
                 '</div>' +
                 '<div class="mono" style="font-size:0.72rem;color:' + scoreAccent + ';margin-top:2px;">' + esc(stats.integrityTier) + '</div>' +
@@ -14507,6 +14738,43 @@
                 }).join('') +
               '</tbody></table></div>'
             : '<p class="muted" style="margin:0;font-size:0.86rem;">No Hallucination Audits archived yet. Run a passage scan in <a href="#audit">Hallucination Audit</a> to populate this ledger.</p>') +
+        '</div>' +
+
+        '<div class="card" style="margin-top:22px;">' +
+          '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">' +
+            '<div>' +
+              '<div class="mono subtle" style="font-size:0.72rem;">SECTION 03 · CLICK ANY ROW TO INSPECT CITATION DIFF</div>' +
+              '<h2 style="margin:2px 0 0;">Paper &amp; Citation Audit Log (' + stats.paperAudits.length + ')</h2>' +
+            '</div>' +
+            '<a href="#paper-verifier" class="btn btn-sm no-print">Verify Paper →</a>' +
+          '</div>' +
+          (stats.paperAudits.length
+            ? '<div class="dossier-table-wrap"><table class="dossier-table"><thead><tr><th>Document / Source</th><th>Format</th><th>Citation Audit</th><th>Claims</th><th>Timestamp</th><th class="no-print" style="text-align:right;">Action</th></tr></thead><tbody>' +
+                stats.paperAudits.map(function (pa, idx) {
+                  const pm = (pa.metrics && typeof pa.metrics === 'object') ? pa.metrics : {};
+                  const dt = pa.timestamp ? String(pa.timestamp).slice(0, 16).replace('T', ' ') : '—';
+                  const isSel = reportUI.inspector && reportUI.inspector.kind === 'paper' && reportUI.inspector.idx === idx;
+                  const kindLbl = String(pa.sourceKind || 'text').toUpperCase();
+                  const badCount = Number(pm.notFoundOrBrokenCitations) || 0;
+                  const misCount = Number(pm.mismatchedCitations) || 0;
+                  const okCount = Number(pm.verifiedCitations) || 0;
+                  return '<tr class="dossier-row-clickable' + (isSel ? ' is-selected' : '') + '" data-action="report-inspect-paper" data-idx="' + idx + '">' +
+                    '<td style="min-width:210px;max-width:360px;font-weight:500;">' + esc(pa.sourceLabel || 'Paper & Citation Audit') + '</td>' +
+                    '<td class="mono subtle" style="white-space:nowrap;font-size:0.76rem;">' + esc(kindLbl) + '</td>' +
+                    '<td class="mono" style="white-space:nowrap;font-size:0.78rem;">' +
+                      '<span style="color:var(--green);">' + okCount + ' real</span> · ' +
+                      '<span style="color:var(--amber);">' + misCount + ' mismatch</span> · ' +
+                      '<span style="color:' + (badCount ? 'var(--red)' : 'var(--ink-subtle)') + ';">' + badCount + ' not found</span>' +
+                    '</td>' +
+                    '<td class="mono" style="white-space:nowrap;font-size:0.78rem;">' + (pm.supportedClaims || 0) + '/' + (pm.totalClaims || 0) + '</td>' +
+                    '<td class="mono subtle" style="white-space:nowrap;font-size:0.76rem;">' + esc(dt) + '</td>' +
+                    '<td class="no-print" style="white-space:nowrap;text-align:right;">' +
+                      '<button type="button" class="btn btn-sm" data-action="report-inspect-paper" data-idx="' + idx + '">Inspect</button>' +
+                    '</td>' +
+                  '</tr>';
+                }).join('') +
+              '</tbody></table></div>'
+            : '<p class="muted" style="margin:0;font-size:0.86rem;">No Paper &amp; Citation audits archived yet. Verify a PDF, DOCX, URL, or bibliography in <a href="#paper-verifier">Paper Verifier</a> to log results here.</p>') +
         '</div>' +
       '</div></section>';
     }
@@ -16873,6 +17141,16 @@
         }
         return;
       }
+      if (action === 'report-inspect-paper') {
+        if (ev.target && ev.target.closest('a[data-inspector-stop]')) return;
+        const idx = parseInt(btn.getAttribute('data-idx'), 10);
+        if (!Number.isNaN(idx) && Array.isArray(state.paperAudits) && state.paperAudits[idx]) {
+          reportUI.inspector = { kind: 'paper', idx: idx };
+          SFX.click();
+          renderCurrentRoute();
+        }
+        return;
+      }
       if (action === 'report-inspector-close') {
         if (ev.target && ev.target.closest('.inspector-drawer') && btn.tagName !== 'BUTTON') return;
         reportUI.inspector = null;
@@ -17353,6 +17631,7 @@
       renderFlashcardsToolView: renderFlashcardsToolView,
       renderReportView: renderReportView,
       buildReportMarkdown: buildReportMarkdown,
+      logPaperAuditToState: logPaperAuditToState,
       extractFlashcardsFromGeneratedArticles: extractFlashcardsFromGeneratedArticles,
       buildAiFlashcardsFromNotes: buildAiFlashcardsFromNotes,
       buildFlashcardSparklinePayload: buildFlashcardSparklinePayload,
@@ -17368,6 +17647,8 @@
       applyTheme: applyTheme,
       renderHomeView: renderHomeView
     };
+
+    window.__VERITAS_LOG_PAPER_AUDIT__ = logPaperAuditToState;
 
     window.__VERITAS_SYNC_SPATIAL__ = function () {
       if (window.__VERITAS_SPATIAL__) {

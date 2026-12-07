@@ -322,16 +322,19 @@ function safeParseJson<T>(raw: string | undefined, fallback: T): T {
 
 function tokenizeTitle(str: string): string[] {
   const stop = new Set([
-    'the', 'and', 'for', 'with', 'from', 'that', 'this', 'into', 'over', 'about',
-    'using', 'based', 'study', 'analysis', 'review', 'approach', 'towards', 'via',
+    'the', 'and', 'for', 'with', 'of', 'in', 'on', 'to', 'a', 'an', 'by', 'at', 'as',
+    'from', 'into', 'over', 'under', 'that', 'this', 'is', 'are', 'was', 'were', 'be',
+    'or', 'it', 'its', 'their', 'our', 'your', 'not', 'but',
   ]);
   return Array.from(
     new Set(
       str
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
         .toLowerCase()
-        .replace(/[^a-z0-9\s]/g, ' ')
+        .replace(/[^a-z0-9\s-]/g, ' ')
         .split(/\s+/)
-        .filter((w) => w.length >= 3 && !stop.has(w))
+        .filter((w) => w.length >= 2 && !stop.has(w))
     )
   );
 }
@@ -346,11 +349,20 @@ function computeTitleSimilarity(a: string, b: string): number {
   for (const w of setA) {
     if (setB.has(w)) hits++;
   }
-  const union = new Set([...setA, ...setB]).size;
-  const jaccard = union ? hits / union : 0;
-  const minSize = Math.min(setA.size, setB.size);
-  const containment = minSize >= 4 ? (hits / minSize) * 0.85 : 0;
-  return Math.max(jaccard, containment);
+  const union = setA.size + setB.size - hits;
+  return union > 0 ? hits / union : 0;
+}
+
+function isUnrelatedBookReview(recTitle: string, citedTitle: string): boolean {
+  const recLow = recTitle.trim().toLowerCase();
+  const citedLow = citedTitle.trim().toLowerCase();
+  const recIsReview =
+    /^(?:book\s+review\b|review\s+of\b|reviewed\s+work\b|reviews?\s*:)/i.test(recLow) ||
+    /\bbook\s+review\s*:/i.test(recLow);
+  const citedIsReview =
+    /^(?:book\s+review\b|review\s+of\b|reviewed\s+work\b|reviews?\s*:)/i.test(citedLow) ||
+    /\bbook\s+review\s*:/i.test(citedLow);
+  return recIsReview && !citedIsReview;
 }
 
 function extractSurnames(authors: string[]): string[] {
@@ -484,7 +496,7 @@ function parseCrossRefWork(
     abstractExcerpt: rawAbstract.slice(0, 900),
     citationCount,
     httpStatus: 200,
-    titleSimilarity: exactDoi ? Math.max(0.85, titleSimilarity) : titleSimilarity,
+    titleSimilarity: exactDoi && !cit.title ? 0.9 : titleSimilarity,
     authorMatch,
     yearMatch,
   };
@@ -550,9 +562,10 @@ async function queryOpenAlex(cit: ExtractedCitationInput): Promise<RegistryMatch
         abstractExcerpt: abstractExcerpt.slice(0, 1000),
         citationCount,
         httpStatus: 200,
-        titleSimilarity: Boolean(doi && rawDoi && doi.toLowerCase() === rawDoi.toLowerCase())
-          ? Math.max(0.9, sim)
-          : sim,
+        titleSimilarity:
+          Boolean(doi && rawDoi && doi.toLowerCase() === rawDoi.toLowerCase()) && !cit.title
+            ? 0.9
+            : sim,
         authorMatch: checkAuthorOverlap(cit.authors, authors),
         yearMatch: Boolean(cit.year && year && Math.abs(parseInt(cit.year, 10) - parseInt(year, 10)) <= 1),
       };
@@ -634,19 +647,30 @@ async function verifyCitationAgainstRegistries(cit: ExtractedCitationInput): Pro
     return scoreB - scoreA;
   });
 
-  const bestScholarly = candidates[0] || null;
+  const hasDirectId = Boolean(normalizeDoi(cit.doi) || cit.arxivId.trim());
+  const filteredCandidates = candidates.filter((r) => hasDirectId || !isUnrelatedBookReview(r.title, cit.title));
+  const bestScholarly = filteredCandidates[0] || null;
   // If OpenAlex had an abstract for a closely matched CrossRef hit, enrich abstract
-  if (bestScholarly && !bestScholarly.abstractExcerpt && oa && oa.abstractExcerpt && oa.titleSimilarity >= 0.55) {
+  if (bestScholarly && !bestScholarly.abstractExcerpt && oa && oa.abstractExcerpt && oa.titleSimilarity >= 0.65) {
     bestScholarly.abstractExcerpt = oa.abstractExcerpt;
   }
 
+  const directIdResolved =
+    Boolean(bestScholarly) &&
+    ((Boolean(normalizeDoi(cit.doi)) &&
+      Boolean(bestScholarly?.doi) &&
+      normalizeDoi(cit.doi).toLowerCase() === normalizeDoi(bestScholarly!.doi).toLowerCase()) ||
+      (Boolean(cit.arxivId.trim()) && bestScholarly?.registry === 'arXiv'));
+
   const strongScholarly =
-    bestScholarly &&
-    (bestScholarly.titleSimilarity >= 0.62 ||
-      (bestScholarly.titleSimilarity >= 0.45 && bestScholarly.authorMatch));
+    Boolean(bestScholarly) &&
+    (directIdResolved || bestScholarly!.titleSimilarity >= 0.65);
 
   if (strongScholarly && bestScholarly) {
     const mismatches: string[] = [];
+    if (cit.title && cit.title.length >= 10 && bestScholarly.titleSimilarity < 0.36) {
+      mismatches.push(`cited title ("${cit.title}") diverges from registry title ("${bestScholarly.title}")`);
+    }
     if (cit.authors.length && bestScholarly.authors.length && !bestScholarly.authorMatch) {
       mismatches.push(`cited authors (${cit.authors.slice(0, 2).join(', ')}) differ from registry (${bestScholarly.authors.slice(0, 2).join(', ')})`);
     }
@@ -758,55 +782,96 @@ function parseReferenceLine(line: string, idx: number, bodySentences: string[]):
   let title = '';
   let venue = '';
 
-  const apaMatch = cleaned.match(/^(.+?)\s*\((19\d{2}|20\d{2})\)\.?\s+([^.?!]+)[.?!]?\s*(.*)$/);
-  if (apaMatch) {
-    const rawAuth = apaMatch[1].trim();
-    authors = rawAuth
-      .split(/,\s*&|&\s*|;\s*|\band\b/i)
-      .map((s) => s.replace(/,\s*[A-Z]\.(\s*[A-Z]\.)?/g, '').trim())
-      .filter((s) => s.length >= 2)
-      .slice(0, 6);
-    title = apaMatch[3].trim();
-    venue = apaMatch[4]
-      .replace(/\bdoi:\s*\S+/gi, '')
-      .replace(/\barxiv:\s*\S+/gi, '')
-      .replace(/https?:\/\/\S+/gi, '')
+  const parenYearMatch = cleaned.match(/\(\s*((?:18|19|20)\d{2})[a-z]?\s*\)\.?\s*/);
+  const chicagoYearMatch = cleaned.match(/(?:\.\s+|\s+)((?:18|19|20)\d{2})[a-z]?\.\s+/);
+
+  let authorsPart = '';
+  let afterYear = cleaned;
+  let resolvedYear = year;
+
+  const parenIdx = parenYearMatch && parenYearMatch.index !== undefined ? parenYearMatch.index : Number.POSITIVE_INFINITY;
+  const chicagoIdx =
+    chicagoYearMatch && chicagoYearMatch.index !== undefined && chicagoYearMatch.index >= 3
+      ? chicagoYearMatch.index
+      : Number.POSITIVE_INFINITY;
+
+  if (parenIdx <= chicagoIdx && parenYearMatch && parenYearMatch.index !== undefined) {
+    resolvedYear = parenYearMatch[1];
+    authorsPart = cleaned.slice(0, parenYearMatch.index).trim();
+    afterYear = cleaned.slice(parenYearMatch.index + parenYearMatch[0].length).trim();
+  } else if (chicagoYearMatch && chicagoYearMatch.index !== undefined && chicagoYearMatch.index >= 3) {
+    resolvedYear = chicagoYearMatch[1];
+    authorsPart = cleaned.slice(0, chicagoYearMatch.index).trim();
+    afterYear = cleaned.slice(chicagoYearMatch.index + chicagoYearMatch[0].length).trim();
+  }
+
+  const cleanAfter = afterYear
+    .replace(/(?:doi:\s*|https?:\/\/(?:dx\.)?doi\.org\/)10\.\d{4,9}\/\S+/gi, '')
+    .replace(/\barxiv:\s*\S+/gi, '')
+    .replace(/https?:\/\/\S+/gi, '')
+    .trim();
+
+  const quotedTitle = cleanAfter.match(/[“"]([^”"]{5,320})[”"]/);
+  if (quotedTitle && quotedTitle.index !== undefined) {
+    title = quotedTitle[1].replace(/[.,;:]+$/, '').trim();
+    venue = cleanAfter
+      .slice(quotedTitle.index + quotedTitle[0].length)
+      .replace(/^[\s.,;:]+/, '')
+      .replace(/\.$/, '')
       .trim()
       .slice(0, 120);
+    if (!authorsPart && quotedTitle.index > 3) {
+      authorsPart = cleanAfter.slice(0, quotedTitle.index).replace(/[.,;:\s]+$/, '').trim();
+    }
   } else {
-    const quotedTitle = cleaned.match(/[“"]([^”"]{8,180})[”"]/);
-    if (quotedTitle) {
-      title = quotedTitle[1].trim();
+    const boundaryRe = /([.?!])\s+(?=[A-Z0-9“"])/g;
+    let splitPos = -1;
+    let splitLen = 0;
+    let bm: RegExpExecArray | null;
+    while ((bm = boundaryRe.exec(cleanAfter)) !== null) {
+      const before = cleanAfter.slice(0, bm.index);
+      if (/(?:^|[\s(])[A-Z]$/.test(before)) continue;
+      if (/\b(?:et\s+al|Dr|Mr|Mrs|Ms|Prof|St|Vol|No|Ed|Eds|pp|U\.S|U\.K)$/i.test(before)) continue;
+      if (bm[1] === '.' && before.trim().length < 8) continue;
+      splitPos = bm.index;
+      splitLen = bm[0].length;
+      break;
+    }
+    if (splitPos !== -1) {
+      title = cleanAfter.slice(0, splitPos).replace(/[.,;]+$/, '').trim();
+      venue = cleanAfter.slice(splitPos + splitLen).replace(/\.$/, '').trim().slice(0, 120);
     } else {
-      const segments = cleaned
-        .replace(/\bdoi:\s*\S+/gi, '')
-        .replace(/\barxiv:\s*\S+/gi, '')
-        .replace(/https?:\/\/\S+/gi, '')
-        .split(/\.\s+/)
-        .map((s) => s.trim())
-        .filter((s) => s.length >= 6);
-      if (segments.length >= 2) {
-        authors = segments[0]
-          .split(/,|&|\band\b/i)
-          .map((s) => s.trim())
-          .filter((s) => s.length >= 2)
-          .slice(0, 5);
-        title = segments[1];
-        venue = segments.slice(2).join('. ').slice(0, 120);
-      } else {
-        title = cleaned.slice(0, 160);
-      }
+      title = cleanAfter.replace(/[.,;]+$/, '').trim().slice(0, 200);
     }
   }
+
+  if (authorsPart) {
+    const primaryChunks = authorsPart
+      .replace(/[.\s]+$/, '')
+      .split(/;\s*|,\s+(?:and|&)\s+|\s+(?:and|&)\s+/i)
+      .map((c) => c.trim())
+      .filter(Boolean);
+    const parsedAuthors: string[] = [];
+    for (const chunk of primaryChunks) {
+      const subParts = chunk
+        .split(/(?<=\.),\s+(?=[A-Z])|,\s+(?=[A-Z][a-zA-Z'\-]+,\s+[A-Z])/)
+        .map((s) => s.trim().replace(/,$/, '').trim())
+        .filter((s) => s.length >= 2);
+      parsedAuthors.push(...subParts);
+    }
+    authors = Array.from(new Set(parsedAuthors)).slice(0, 6);
+  }
+
+  const finalYear = resolvedYear;
 
   // Match body sentences mentioning first author surname or year or title words
   const surnames = extractSurnames(authors);
   let claimedSupport = '';
-  if (surnames.length || year) {
+  if (surnames.length || finalYear) {
     const matchedSentences = bodySentences.filter((s) => {
       const low = s.toLowerCase();
       const hitAuthor = surnames.some((sn) => low.includes(sn));
-      const hitYear = year ? low.includes(year) : false;
+      const hitYear = finalYear ? low.includes(finalYear) : false;
       return hitAuthor && (hitYear || surnames.length > 0);
     });
     if (matchedSentences.length) {
@@ -819,7 +884,7 @@ function parseReferenceLine(line: string, idx: number, bodySentences: string[]):
     rawCitation: cleaned,
     title: title || cleaned.slice(0, 140),
     authors,
-    year,
+    year: finalYear,
     venue,
     doi,
     url,

@@ -348,6 +348,17 @@ export function PaperVerifierModule({ initialText = '' }: { initialText?: string
       setCitationFilter('all');
       setActiveTab(typed.citations.length > 0 ? 'citations' : 'claims');
 
+      try {
+        const logPaperAudit = (
+          window as unknown as { __VERITAS_LOG_PAPER_AUDIT__?: (r: PaperVerifyResponse) => void }
+        ).__VERITAS_LOG_PAPER_AUDIT__;
+        if (typeof logPaperAudit === 'function') {
+          logPaperAudit(typed);
+        }
+      } catch {
+        // Ignore bridge logging errors
+      }
+
       if (typed.metrics.notFoundOrBrokenCitations > 0 || typed.metrics.contradictedClaims > 0) {
         spatialStore.setCoreStatus('refuted', 'CITATION ALERTS', 9000);
       } else if (typed.metrics.mismatchedCitations > 0) {
@@ -401,7 +412,7 @@ export function PaperVerifierModule({ initialText = '' }: { initialText?: string
     window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1500);
   };
 
-  const navigateSector = (route: 'verify' | 'audit' | 'flashcards') => {
+  const navigateSector = (route: 'verify' | 'audit' | 'flashcards' | 'report') => {
     spatialStore.setModule(route);
     window.location.hash = `#${route}`;
   };
@@ -702,6 +713,9 @@ export function PaperVerifierModule({ initialText = '' }: { initialText?: string
             {/* Cross-module handoff */}
             <div className="pv-handoff-row">
               <span className="pv-handoff-label">Continue in Veritas:</span>
+              <button type="button" className="btn btn-sm" onClick={() => navigateSector('report')}>
+                View in Dossier →
+              </button>
               <button type="button" className="btn btn-sm" onClick={() => navigateSector('verify')}>
                 Claim Verifier →
               </button>
