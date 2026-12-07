@@ -357,6 +357,7 @@ export function PaperVerifierModule({ initialText = '' }: { initialText?: string
       }
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Paper & citation audit failed.';
+      setResult(null);
       setError(msg);
       spatialStore.setCoreStatus('idle');
     } finally {
