@@ -1958,9 +1958,11 @@
       font-weight: 500;
     }
     .toast.good { border-color: var(--teal-border); background: rgba(6, 20, 26, 0.94); }
+    .toast.info { border-color: rgba(34, 211, 238, 0.38); background: rgba(11, 30, 44, 0.94); color: #cffafe; }
     .toast.warn { border-color: var(--amber-border); background: rgba(29, 20, 7, 0.94); }
     .toast.bad { border-color: var(--red-border); background: rgba(31, 9, 16, 0.94); }
     [data-theme="light"] .toast.good { background: var(--green-soft); }
+    [data-theme="light"] .toast.info { background: #ecfeff; color: #155e75; border-color: #67e8f9; }
     [data-theme="light"] .toast.warn { background: var(--amber-soft); }
     [data-theme="light"] .toast.bad { background: var(--red-soft); }
 
@@ -7968,9 +7970,24 @@
             count: studioUI.count
           })
         });
-        const data = await resp.json();
+        const contentType = (resp.headers.get('content-type') || '').toLowerCase();
+        if (resp.status === 404 || !contentType.includes('application/json')) {
+          await generateStudioFactsFromWikipedia(topic, null, { fallbackFromAi: true });
+          return;
+        }
+        let data = null;
+        try {
+          data = await resp.json();
+        } catch (_parseErr) {
+          await generateStudioFactsFromWikipedia(topic, null, { fallbackFromAi: true });
+          return;
+        }
         if (!resp.ok) {
-          throw new Error(data.error || ('AI Fact Generator failed (' + resp.status + ')'));
+          if (resp.status === 404 || resp.status === 405 || resp.status === 502 || resp.status === 503 || resp.status === 504) {
+            await generateStudioFactsFromWikipedia(topic, null, { fallbackFromAi: true });
+            return;
+          }
+          throw new Error((data && data.error) || ('AI Fact Generator failed (' + resp.status + ')'));
         }
 
         const genFacts = (data.facts || []).map(function (f, idx) {
@@ -8027,15 +8044,21 @@
           toast('Auto-verification against Wikipedia completed!', 'good');
         }
       } catch (err) {
+        const msg = err && err.message ? String(err.message) : '';
+        if (!msg || /Unexpected token|not valid JSON|Failed to fetch|NetworkError|404/i.test(msg)) {
+          await generateStudioFactsFromWikipedia(topic, null, { fallbackFromAi: true });
+          return;
+        }
         studioUI.busy = false;
-        studioUI.error = err && err.message ? err.message : 'Unable to reach AI Fact Generator.';
+        studioUI.error = msg || 'Unable to reach AI Fact Generator.';
         setCoreSignal('partial', 'OFFLINE', 4500);
         renderCurrentRoute();
       }
     }
 
-    async function generateStudioFactsFromWikipedia(overrideTopic, jumpRoute) {
+    async function generateStudioFactsFromWikipedia(overrideTopic, jumpRoute, opts) {
       const topic = (overrideTopic || studioUI.topic || 'Space').trim();
+      const isFallback = Boolean(opts && opts.fallbackFromAi);
       studioUI.busy = true;
       studioUI.error = '';
       setCoreSignal('scanning', 'EXTRACTING');
@@ -8112,7 +8135,11 @@
         resetFlashcardMasteryProgress();
         saveState();
         setCoreSignal('verified', 'DECK READY', 5000);
-        toast('Built ' + pickedFacts.length + ' source-grounded facts & flashcards from Wikipedia!', 'good');
+        if (isFallback) {
+          toast('Using Live Wikipedia Research Deck', 'info');
+        } else {
+          toast('Built ' + pickedFacts.length + ' source-grounded facts & flashcards from Wikipedia!', 'good');
+        }
         if (jumpRoute && currentRoute() !== jumpRoute) navigate(jumpRoute);
         else renderCurrentRoute();
         if (studioUI.autoVerify && pickedFacts.length) {
@@ -17978,9 +18005,32 @@
         renderCurrentRoute();
         (async function () {
           try {
-            const resp = await fetch('/api/project-ppt');
-            if (!resp.ok) throw new Error('PPT generator unavailable (HTTP ' + resp.status + ')');
-            const blob = await resp.blob();
+            let blob = null;
+            let usedClientFallback = false;
+            try {
+              const resp = await fetch('/api/project-ppt');
+              const ct = (resp.headers.get('content-type') || '').toLowerCase();
+              const looksLikePpt =
+                resp.ok &&
+                !ct.includes('text/html') &&
+                !ct.includes('text/plain') &&
+                !ct.includes('application/json');
+              if (looksLikePpt) {
+                blob = await resp.blob();
+              }
+            } catch (_fetchErr) {
+              // Fall through to client-side pptxgenjs generator
+            }
+
+            if (!blob) {
+              if (typeof window.__VERITAS_GENERATE_PROJECT_PPT__ === 'function') {
+                blob = await window.__VERITAS_GENERATE_PROJECT_PPT__();
+                usedClientFallback = true;
+              } else {
+                throw new Error('Project PPT export requires the local Express server (/api/project-ppt).');
+              }
+            }
+
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
@@ -17990,9 +18040,19 @@
             a.remove();
             window.setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
             SFX.good();
-            toast('15-slide VERITAS // OS Project PPT downloaded!', 'good');
+            toast(
+              usedClientFallback
+                ? '15-slide VERITAS // OS Project PPT generated in browser!'
+                : '15-slide VERITAS // OS Project PPT downloaded!',
+              'good'
+            );
           } catch (err) {
-            toast((err && err.message) ? err.message : 'Unable to download Project PPT right now.', 'warn');
+            toast(
+              (err && err.message)
+                ? err.message
+                : 'Project PPT export requires the local Express server (/api/project-ppt).',
+              'warn'
+            );
           } finally {
             reportUI.pptBusy = false;
             renderCurrentRoute();

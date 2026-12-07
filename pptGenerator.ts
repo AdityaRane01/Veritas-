@@ -294,7 +294,7 @@ function addBanner(
   );
 }
 
-export async function buildProjectPresentationBuffer(): Promise<Buffer> {
+function createProjectPresentation(): PptxGenJS {
   const pptx = new PptxGenJS();
   pptx.layout = 'LAYOUT_WIDE'; // 13.333 x 7.5 in (16:9 widescreen)
   pptx.author = 'Veritas Truth Lab';
@@ -1922,6 +1922,22 @@ export async function buildProjectPresentationBuffer(): Promise<Buffer> {
     s.addNotes('Slide 15: Closing summary of technical stack, security safeguards, and phased roadmap.');
   }
 
+  return pptx;
+}
+
+export async function buildProjectPresentationBuffer(): Promise<Buffer> {
+  const pptx = createProjectPresentation();
   const out = await pptx.write({ outputType: 'nodebuffer' });
   return Buffer.isBuffer(out) ? out : Buffer.from(out as ArrayBuffer);
+}
+
+export async function buildProjectPresentationBlob(): Promise<Blob> {
+  const pptx = createProjectPresentation();
+  const out = await pptx.write({ outputType: 'blob' });
+  if (out instanceof Blob) {
+    return out;
+  }
+  return new Blob([out as BlobPart], {
+    type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  });
 }

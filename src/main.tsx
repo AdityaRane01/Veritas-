@@ -55,6 +55,7 @@ declare global {
     };
     __VERITAS_SYNC_SPATIAL__?: () => void;
     __VERITAS_EXTRACT_PDF_BASE64__?: (base64: string) => Promise<string>;
+    __VERITAS_GENERATE_PROJECT_PPT__?: () => Promise<Blob>;
   }
 }
 
@@ -136,6 +137,11 @@ window.__VERITAS_EXTRACT_PDF_BASE64__ = async (base64: string): Promise<string> 
     bytes[i] = bin.charCodeAt(i);
   }
   return extractPdfTextFromBytes(bytes);
+};
+
+window.__VERITAS_GENERATE_PROJECT_PPT__ = async (): Promise<Blob> => {
+  const { buildProjectPresentationBlob } = await import('../pptGenerator.ts');
+  return buildProjectPresentationBlob();
 };
 
 // =========================================================================
