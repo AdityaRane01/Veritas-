@@ -1638,7 +1638,7 @@ async function fetchWikiIntrosBatch(titles: string[]): Promise<Record<string, st
         relExtras.push('Celsius');
       }
       if (/\b(?:closest|nearest|innermost|farthest|furthest|outermost|hottest|coldest|largest|biggest|smallest)\s+planet\b/i.test(rawClaim)) {
-        if (/\b(?:closest|nearest|innermost|smallest)\b/i.test(rawClaim)) relExtras.push('Mercury (planet)');
+        if (/\bmercury\b/i.test(rawClaim) || /\b(?:closest|nearest|innermost|smallest)\b/i.test(rawClaim)) relExtras.unshift('Mercury (planet)');
         if (/\b(?:largest|biggest)\b/i.test(rawClaim)) relExtras.push('Jupiter');
         if (/\bhottest\b/i.test(rawClaim)) relExtras.push('Venus');
         if (/\b(?:farthest|furthest|outermost)\b/i.test(rawClaim)) relExtras.push('Neptune');
@@ -1646,7 +1646,11 @@ async function fetchWikiIntrosBatch(titles: string[]): Promise<Record<string, st
       }
       const supRankMatch = rawClaim.match(/^(?:the\s+)?([A-Za-z][A-Za-z0-9\s'-]{1,28}?)\s+(?:is|are|was|were)\s+(?:the\s+)?((?:closest|nearest|innermost|farthest|furthest|outermost|hottest|coldest|largest|biggest|smallest|tallest|highest|lowest|longest|shortest|fastest|slowest|oldest|newest|youngest|deepest|heaviest|lightest|brightest|(?:most|least)\s+[a-z]+)\s+[^.?!]{2,48})/i);
       if (supRankMatch) {
-        if (supRankMatch[1]) relExtras.unshift(supRankMatch[1].trim());
+        if (supRankMatch[1]) {
+          const supSubj = supRankMatch[1].trim();
+          if (/^mercury$/i.test(supSubj) && /\bplanet\b/i.test(rawClaim)) relExtras.unshift('Mercury (planet)');
+          else relExtras.unshift(supSubj);
+        }
         if (supRankMatch[2]) relExtras.push(supRankMatch[2].trim());
       }
       if (/\bmost\s+abundant\s+gas\b/i.test(rawClaim) && /\bearth/i.test(rawClaim)) relExtras.push('Atmosphere of Earth');
@@ -1669,6 +1673,12 @@ async function fetchWikiIntrosBatch(titles: string[]): Promise<Record<string, st
       const perQueryHits = results.map((r) => (r.status === 'fulfilled' ? r.value : []));
       const maxPerQuery = Math.max(0, ...perQueryHits.map((arr) => arr.length));
       const claimMentionsModernPlanet = /\b(?:mercury|venus|earth|mars|jupiter|saturn|uranus|neptune)\b/i.test(rawClaim);
+      const claimMentionsPlanet = /\bplanet\b/i.test(rawClaim);
+      const claimMentionsAtomic = /\batomic\s+(?:number|mass|weight)\b/i.test(rawClaim);
+      const leadEntityMatch = rawClaim.match(/^(?:the\s+)?(?:element\s+)?([A-Za-z][A-Za-z0-9\s'-]{1,28}?)(?:'s)?\s+(?:is|are|was|were|has|have|had)\b/i);
+      const leadEntityLow = (atomicSubj?.[1] || supRankMatch?.[1] || leadEntityMatch?.[1] || '').trim().toLowerCase();
+      const relExtrasLow = new Set(relExtras.map((r) => r.toLowerCase()));
+
       for (let slot = 0; slot < maxPerQuery; slot++) {
         for (let qi = 0; qi < perQueryHits.length; qi++) {
           const item = perQueryHits[qi][slot];
@@ -1692,7 +1702,27 @@ async function fetchWikiIntrosBatch(titles: string[]): Promise<Record<string, st
       }
 
       if (searchHits.length) {
-        const topTitles = searchHits.slice(0, 5).map((h) => h.title);
+        const prioritizedHits = searchHits
+          .map((hit, idx) => {
+            const tLow = hit.title.toLowerCase();
+            const tBase = tLow.replace(/\s*\([^)]*\)$/, '').trim();
+            let priority = 0;
+            if (leadEntityLow && (tLow === leadEntityLow || tBase === leadEntityLow)) priority += 100;
+            if (relExtrasLow.has(tLow)) priority += 40;
+            if (claimMentionsPlanet) {
+              if (/\(planet\)/i.test(tLow)) priority += 35;
+              if (/\(element\)|\(mythology\)/i.test(tLow)) priority -= 60;
+            }
+            if (claimMentionsAtomic && leadEntityLow) {
+              if (tBase === leadEntityLow) priority += 45;
+              if (/^atomic\s+(?:mass|number|weight)$/i.test(tLow)) priority -= 25;
+            }
+            return { hit, idx, priority };
+          })
+          .sort((a, b) => (b.priority !== a.priority ? b.priority - a.priority : a.idx - b.idx))
+          .map((x) => x.hit);
+
+        const topTitles = prioritizedHits.slice(0, 5).map((h) => h.title);
         const intros = await fetchWikiIntrosBatch(topTitles);
         const topFull = await Promise.allSettled(
           topTitles.slice(0, 3).map((t) => fetchWikiPageExtract(t, false)),

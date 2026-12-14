@@ -2115,7 +2115,7 @@
       gap: 10px;
       cursor: pointer;
     }
-    .cmd-item:hover, .cmd-item:focus-visible {
+    .cmd-item:hover, .cmd-item:focus-visible, .cmd-item.is-active {
       background: var(--teal-soft);
       border-color: var(--teal-border);
     }
@@ -4187,6 +4187,7 @@
         history: [], // verified claim records
         pinned: [], // bookmarked verified claims
         audits: [],  // AI audit summaries
+        auditedPassageHashes: [], // Deduplicated AI hallucination audit hashes to prevent duplicate audits & repeat XP
         paperAudits: [], // URL/PDF/DOCX Paper & Citation Verifier audits
         auditedPaperHashes: [], // Deduplicated hashes to prevent repeat XP farming
         lastAuditReport: null, // persisted latest AI hallucination audit report
@@ -4312,6 +4313,9 @@
         const key = normalizeClaimHistoryKey(item.claim);
         if (!key) continue;
         // Remove legacy contradictory Mars entry where Mars-closest-to-Sun was falsely marked Supported
+        if (item.ruleFired === 'NON_FACTUAL_INPUT_GUARD' || item.mode === 'guard') {
+          continue;
+        }
         if (/^mars\s+is\s+the\s+closest\s+planet\s+to\s+the\s+sun$/i.test(key) && item.verdict === 'Supported') {
           continue;
         }
@@ -4324,6 +4328,7 @@
 
     function upsertClaimHistory(res) {
       if (!res || typeof res !== 'object') return;
+      if (res.ruleFired === 'NON_FACTUAL_INPUT_GUARD' || res.mode === 'guard') return;
       if (!Array.isArray(state.history)) state.history = [];
       const key = normalizeClaimHistoryKey(res.claim);
       if (key) {
@@ -4333,6 +4338,105 @@
       }
       state.history.unshift(res);
       state.history = sanitizeHistoryList(state.history);
+    }
+
+    function computeAuditReportHash(mode, textA, textB) {
+      const m = mode === 'compare' ? 'compare' : 'single';
+      const normA = String(textA || '').trim().toLowerCase().replace(/\s+/g, ' ');
+      const normB = m === 'compare' ? String(textB || '').trim().toLowerCase().replace(/\s+/g, ' ') : '';
+      const raw = m + '::' + normA + (m === 'compare' ? ('||' + normB) : '');
+      let h = 2166136261;
+      for (let i = 0; i < raw.length; i++) {
+        h ^= raw.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return m + '-' + (h >>> 0).toString(16) + '-' + raw.length;
+    }
+
+    function resolveAuditTally(a) {
+      if (!a || typeof a !== 'object') return { green: 0, amber: 0, red: 0 };
+      const toNum = function (v) {
+        const n = Number(v);
+        return (Number.isFinite(n) && n > 0) ? Math.round(n) : 0;
+      };
+      if (a.counts && typeof a.counts === 'object') {
+        const g = toNum(a.counts.green);
+        const am = toNum(a.counts.amber);
+        const r = toNum(a.counts.red);
+        if (g + am + r > 0) return { green: g, amber: am, red: r };
+      }
+      if (a.report && a.report.counts && typeof a.report.counts === 'object') {
+        const g = toNum(a.report.counts.green);
+        const am = toNum(a.report.counts.amber);
+        const r = toNum(a.report.counts.red);
+        if (g + am + r > 0) return { green: g, amber: am, red: r };
+      }
+      const items = (a.report && Array.isArray(a.report.items) && a.report.items.length)
+        ? a.report.items
+        : ((a.report && Array.isArray(a.report.sentences) && a.report.sentences.length) ? a.report.sentences : null);
+      if (items) {
+        let g = 0, am = 0, r = 0;
+        for (let i = 0; i < items.length; i++) {
+          const it = items[i];
+          if (!it || typeof it !== 'object') continue;
+          const col = it.color || it.status || '';
+          const ver = (it.verification && it.verification.verdict) || it.verdict || '';
+          if (col === 'red' || ver === 'Contradicted') r += 1;
+          else if (col === 'green' || ver === 'Supported') g += 1;
+          else am += 1;
+        }
+        if (g + am + r > 0) return { green: g, amber: am, red: r };
+      }
+      if (a.mode === 'compare' && (a.reportA || a.reportB)) {
+        const tA = resolveAuditTally(a.reportA);
+        const tB = resolveAuditTally(a.reportB);
+        if (tA.green + tA.amber + tA.red + tB.green + tB.amber + tB.red > 0) {
+          return { green: tA.green + tB.green, amber: tA.amber + tB.amber, red: tA.red + tB.red };
+        }
+      }
+      const sup = toNum(a.supported);
+      const warn = toNum(a.partial) + toNum(a.unverified);
+      const con = toNum(a.contradicted);
+      if (sup + warn + con > 0) return { green: sup, amber: warn, red: con };
+      if (a.id === 'demo-audit-1' || (Number(a.trustScore) === 54 && /aes-256/i.test(String(a.excerpt || a.snippet || a.text || '')))) {
+        return { green: 1, amber: 0, red: 1 };
+      }
+      return { green: 0, amber: 0, red: 0 };
+    }
+
+    function sanitizeAuditRecord(a) {
+      if (!a || typeof a !== 'object') return null;
+      const tally = resolveAuditTally(a);
+      const mode = a.mode === 'compare' ? 'compare' : 'single';
+      const hash = (typeof a.hash === 'string' && a.hash)
+        ? a.hash
+        : computeAuditReportHash(mode, a.text || a.textA || a.excerpt || a.snippet || '', a.textB || '');
+      const normalized = Object.assign({}, a, {
+        mode: mode,
+        hash: hash,
+        counts: tally
+      });
+      if (normalized.report && typeof normalized.report === 'object') {
+        normalized.report = Object.assign({}, normalized.report, {
+          counts: resolveAuditTally(normalized.report.counts ? normalized.report : normalized)
+        });
+      }
+      return normalized;
+    }
+
+    function sanitizeAuditList(list) {
+      if (!Array.isArray(list)) return [];
+      const seen = new Set();
+      const out = [];
+      for (let i = 0; i < list.length; i++) {
+        const item = sanitizeAuditRecord(list[i]);
+        if (!item) continue;
+        const key = item.hash || item.id || ('idx-' + i);
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push(item);
+      }
+      return out.slice(0, 12);
     }
 
     function deduplicateCustomQuizzes(list) {
@@ -4364,6 +4468,15 @@
         const resolvedTheme = isV3
           ? ((parsed.theme === 'dark' || parsed.theme === 'light') ? parsed.theme : 'dark')
           : 'dark';
+        const cleanedAudits = sanitizeAuditList(parsed.audits);
+        const cleanedAuditHashes = Array.isArray(parsed.auditedPassageHashes)
+          ? parsed.auditedPassageHashes.filter(function (h) { return typeof h === 'string' && h; }).slice(0, 80)
+          : [];
+        cleanedAudits.forEach(function (a) {
+          if (a && a.hash && a.id !== 'demo-audit-1' && cleanedAuditHashes.indexOf(a.hash) === -1) {
+            cleanedAuditHashes.push(a.hash);
+          }
+        });
         return {
           ...base,
           ...parsed,
@@ -4373,7 +4486,8 @@
           sidebarCollapsed: Boolean(parsed.sidebarCollapsed),
           history: sanitizeHistoryList(parsed.history),
           pinned: Array.isArray(parsed.pinned) ? parsed.pinned : [],
-          audits: Array.isArray(parsed.audits) ? parsed.audits : [],
+          audits: cleanedAudits,
+          auditedPassageHashes: cleanedAuditHashes.slice(0, 80),
           paperAudits: Array.isArray(parsed.paperAudits) ? parsed.paperAudits.slice(0, 12) : [],
           auditedPaperHashes: Array.isArray(parsed.auditedPaperHashes) ? parsed.auditedPaperHashes.slice(0, 80) : [],
           customQuizzes: deduplicateCustomQuizzes(parsed.customQuizzes),
@@ -4524,8 +4638,11 @@
       });
 
       if (!Array.isArray(state.audits)) state.audits = [];
+      const demoAuditText = 'HTTPS uses TLS encryption to secure web traffic. AES-256 uses a 64-bit key.';
+      const demoAuditHash = computeAuditReportHash('single', demoAuditText, '');
       const demoAuditRecord = {
         id: 'demo-audit-1',
+        hash: demoAuditHash,
         modelLabel: 'Sample AI Response',
         mode: 'single',
         trustScore: 54,
@@ -4537,7 +4654,7 @@
         unverified: 0,
         excerpt: 'HTTPS uses TLS encryption to secure web traffic, and AES-256 uses a 64-bit key.',
         snippet: 'HTTPS uses TLS encryption to secure web traffic, and AES-256 uses a 64-bit key.',
-        text: 'HTTPS uses TLS encryption to secure web traffic. AES-256 uses a 64-bit key.',
+        text: demoAuditText,
         report: {
           id: 'demo-audit-1',
           timestamp: nowIso,
@@ -4579,11 +4696,17 @@
         },
         timestamp: nowIso
       };
-      const existingDemoIdx = state.audits.findIndex(function (a) { return a && a.id === 'demo-audit-1'; });
+      const existingDemoIdx = state.audits.findIndex(function (a) {
+        return a && (a.id === 'demo-audit-1' || a.hash === demoAuditHash);
+      });
       if (existingDemoIdx === -1) {
         state.audits.unshift(demoAuditRecord);
       } else {
         state.audits[existingDemoIdx] = demoAuditRecord;
+      }
+      state.audits = sanitizeAuditList(state.audits);
+      if (!state.lastAuditReport) {
+        state.lastAuditReport = demoAuditRecord.report;
       }
 
       if (typeof buildInitialStudioFlashcards === 'function') {
@@ -6567,11 +6690,23 @@
       if (txt.length < 3) {
         return { nonFactual: true, reason: 'input is too short to form a verifiable claim' };
       }
+      if (/<\/?[a-z][^>]*>/i.test(txt)
+          || /\b(?:javascript|vbscript|data)\s*:/i.test(txt)
+          || /\bon(?:error|load|click|mouseover|focus|submit)\s*=/i.test(txt)
+          || /\b(?:alert|eval|prompt|confirm)\s*\(/i.test(txt)
+          || /\b(?:document\.cookie|window\.location)\b/i.test(txt)
+          || /\b(?:SELECT\s+.+\s+FROM|DROP\s+TABLE|UNION\s+SELECT)\b/i.test(txt)) {
+        return { nonFactual: true, reason: 'contains script, markup, or code injection payload' };
+      }
+      const emojiMatches = txt.match(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu) || [];
       const nonSpace = txt.replace(/\s+/g, '');
       const noiseSymbols = (txt.match(/[^a-zA-Z0-9\s.,;:'"?!()\-/%°$€£+&–—]/g) || []).length;
       const alphaMatches = txt.match(/[a-zA-Z]+/g) || [];
       const totalAlphaChars = alphaMatches.join('').length;
 
+      if (emojiMatches.length >= 2 && totalAlphaChars < 4) {
+        return { nonFactual: true, reason: 'contains emojis without a verifiable factual claim' };
+      }
       if (noiseSymbols >= 2) {
         return { nonFactual: true, reason: 'contains random symbols or non-prose characters' };
       }
@@ -6585,7 +6720,7 @@
         return { nonFactual: true, reason: 'contains fused alphanumeric-symbol gibberish' };
       }
 
-      const keyMashRe = /(?:asdf|sdfg|dfgh|fghj|ghjk|hjkl|qwer|tyui|yuio|uiop|zxcv|xcvb|cvbn|vbnm|qazw|wsxe|edcr|qwerty|azerty)/i;
+      const keyMashRe = /(?:asdf|sdfg|dfgh|fghj|ghjk|hjkl|qwer|werty|tyui|yuio|uiop|zxcv|xcvb|cvbn|vbnm|qazw|wsxe|edcr|qwerty|azerty)/i;
       let gibberishCount = 0;
       alphaMatches.forEach(function (w) {
         const isAllCapsAcronym = w.length <= 6 && /^[A-Z]+$/.test(w);
@@ -6597,13 +6732,13 @@
           gibberishCount += 1;
           return;
         }
-        if (!isAllCapsAcronym && w.length >= 6) {
-          if (/[bcdfghjklmnpqrstvwxz]{6,}/i.test(w)) {
+        if (!isAllCapsAcronym && w.length >= 5) {
+          if (/[bcdfghjklmnpqrstvwxz]{5,}/i.test(w)) {
             gibberishCount += 1;
             return;
           }
           const vowels = (w.match(/[aeiouy]/gi) || []).length;
-          if (w.length >= 7 && vowels / w.length < 0.14) {
+          if (w.length >= 7 && vowels / w.length < 0.16) {
             gibberishCount += 1;
             return;
           }
@@ -6722,7 +6857,7 @@
           }
         });
       }
-      const keywordOverlap = claimInfo.keywords.length ? kwMatched / claimInfo.keywords.length : 0;
+      let keywordOverlap = claimInfo.keywords.length ? kwMatched / claimInfo.keywords.length : 0;
 
       const SCORE_COUNTRY_DEMONYMS = {
         germany: ['german', 'german-born'],
@@ -6851,17 +6986,62 @@
         return false;
       }
       const claimAsksAtomicNum = /\batomic\s+number\b/i.test(claimInfo.lower);
-      const sentHasAtomicNum = /\b(?:atomic\s+number|proton\s+number)\b/i.test(sentInfo.lower);
+      const sentHasAtomicNum = /\b(?:atomic\s+number|proton\s+number|protons?)\b/i.test(sentInfo.lower) || /\bz\s*=\s*\d+\b/i.test(sentInfo.lower);
       const claimAsksAtomicMass = /\batomic\s+(?:mass|weight)\b/i.test(claimInfo.lower);
       const sentHasAtomicMass = /\batomic\s+(?:mass|weight)\b/i.test(sentInfo.lower);
       const scientificPropMismatch = (claimAsksAtomicNum && !sentHasAtomicNum) || (claimAsksAtomicMass && !sentHasAtomicMass);
 
       if (claimInfo.numbers.length && sentInfo.numbers.length && !isTempIntervalSent && !isHistoricalTempSent && !isScaleFormulaSent && !scientificPropMismatch) {
         let sentNumsToCompare = sentInfo.numbers;
+        const leadSciSubjM = claimInfo.lower.match(/^(?:the\s+)?(?:element\s+)?([a-z][a-z-]{1,24}?)(?:'s)?\s+(?:has|have|had|is|are|was|were|atomic\s+(?:number|mass|weight))\b/i);
+        const leadSciEntLow = (leadSciSubjM && leadSciSubjM[1]) ? leadSciSubjM[1].trim() : (claimInfo.entities[0] ? claimInfo.entities[0].toLowerCase() : '');
+        const cleanTitleBaseSci = titleLower.replace(/\s*\([^)]*\)$/, '').trim();
+        let activeSciSlice = sentInfo.lower;
+        if ((claimAsksAtomicNum || claimAsksAtomicMass) && leadSciEntLow && /,\s*(?:whereas|while|unlike|as opposed to)\s+|\s+(?:whereas|unlike|as opposed to)\s+/i.test(sentInfo.text)) {
+          const sciParts = sentInfo.text.split(/,\s*(?:whereas|while|unlike|as opposed to)\s+|\s+(?:whereas|unlike|as opposed to)\s+/i);
+          const matchingSciParts = sciParts.filter(function (cp) { return cp.toLowerCase().indexOf(leadSciEntLow) !== -1; });
+          if (matchingSciParts.length > 0 && matchingSciParts.length < sciParts.length) {
+            activeSciSlice = matchingSciParts.join('. ').toLowerCase();
+          }
+        }
+        const sciEntOwned = !leadSciEntLow
+          || cleanTitleBaseSci === leadSciEntLow
+          || new RegExp('\\b' + escapeRegExp(leadSciEntLow) + '\\b', 'i').test(activeSciSlice);
+
         if (claimAsksAtomicNum && sentHasAtomicNum) {
-          const anMatch = sentInfo.lower.match(/\b(?:atomic|proton)\s+number\s+(?:of\s+|is\s+|=\s*)?(\d+)\b/i);
-          if (anMatch && anMatch[1]) {
-            sentNumsToCompare = [{ raw: anMatch[1], value: Number(anMatch[1]), unit: '', isYear: false, isOrdinal: false }];
+          if (!sciEntOwned) {
+            sentNumsToCompare = [];
+          } else {
+            const anMatches = [];
+            const anPatterns = [
+              /\b(?:atomic|proton)\s+number\s*(?:of\s+|is\s+|=\s*|:\s*)?(\d+)\b/gi,
+              /\bz\s*=\s*(\d+)\b/gi,
+              /\b(\d+)\s+protons?\b/gi
+            ];
+            anPatterns.forEach(function (re) {
+              let m;
+              while ((m = re.exec(activeSciSlice)) !== null) {
+                if (m[1]) {
+                  anMatches.push({ raw: m[1], value: Number(m[1]), unit: '', isYear: false, isOrdinal: false });
+                }
+              }
+            });
+            sentNumsToCompare = anMatches;
+          }
+        } else if (claimAsksAtomicMass && sentHasAtomicMass) {
+          if (!sciEntOwned) {
+            sentNumsToCompare = [];
+          } else {
+            const amMatches = [];
+            const amRe = /\b(?:atomic\s+(?:mass|weight)\s*(?:of\s+|is\s+|=\s*|:\s*|about\s+|approximately\s+)?(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*(?:u|da|daltons?|amu|g\/mol)\b)/gi;
+            let m;
+            while ((m = amRe.exec(activeSciSlice)) !== null) {
+              const rawVal = m[1] || m[2];
+              if (rawVal) {
+                amMatches.push({ raw: rawVal, value: Number(rawVal), unit: '', isYear: false, isOrdinal: false });
+              }
+            }
+            sentNumsToCompare = amMatches;
           }
         } else if (claimInfo.entities.length > 0 && /,\s*(?:whereas|while|unlike|as opposed to)\s+|\s+(?:whereas|unlike|as opposed to)\s+/i.test(sentInfo.text)) {
           const cParts = sentInfo.text.split(/,\s*(?:whereas|while|unlike|as opposed to)\s+|\s+(?:whereas|unlike|as opposed to)\s+/i);
@@ -6927,7 +7107,8 @@
               const candNum = sentNumsToCompare[0];
               const isBarePronounWord = !candNum.unit && /^(?:one|zero)$/i.test(String(candNum.raw || ''));
               const isBareClaimOne = !cn.unit && /^(?:one|zero)$/i.test(String(cn.raw || ''));
-              if (!isBarePronounWord && !isBareClaimOne) {
+              const isWordNumForNonNumericNoun = !candNum.unit && /^[a-z]+$/i.test(String(candNum.raw || '')) && new RegExp('\\b' + escapeRegExp(String(candNum.raw)) + '\\s+(?:times|isotopes?|atoms?|electrons?|bonds?|molecules?|orbitals?|types?|forms?|kinds?|ways?|parts?|halves?)\\b', 'i').test(sentInfo.lower);
+              if (!isBarePronounWord && !isBareClaimOne && !isWordNumForNonNumericNoun) {
                 competitor = candNum;
               }
             }
@@ -7372,6 +7553,7 @@
       }
       const superlativeList = claimInfo.lower.match(/\b(?:hottest|coldest|largest|biggest|smallest|tallest|highest|lowest|longest|shortest|fastest|slowest|oldest|newest|youngest|closest|nearest|farthest|furthest|deepest|heaviest|lightest|brightest|(?:most|least)\s+(?:abundant|common|popular|dense|massive|populous|spoken|used|important|famous|frequent|deadly|toxic|soluble|reactive))\b/g) || [];
       let superlativeBoost = false;
+      let directSuperlativeConfirmed = false;
       const isClassicalPlanetPage = /\bclassical\s+planet\b/i.test(titleLower);
       if (superlativeList.length && !isVerbatimSentenceMatch) {
         const claimNoParensLower = claimInfo.lower.replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
@@ -7407,7 +7589,6 @@
           }
         }
         // 2. Direct record-holder refutation or confirmation (e.g., "Mercury is the first/closest planet from/to the Sun")
-        let directSuperlativeConfirmed = false;
         if (!entitySwap && leadEntLow && isClosestPlanetSunClaim) {
           const firstPlanetM = sentNoParensLower.match(/(?:^|\b(?:while|whereas|and|but)\s+)(?:the\s+)?([a-z][a-z0-9'-]{2,20})\s+is\s+(?:the\s+)?(?:first|closest|nearest|innermost)(?:\s+and\s+\w+)?\s+planet\s+(?:from|to)\s+the\s+sun\b/i)
             || sentNoParensLower.match(/(?:^|\b(?:while|whereas|and|but)\s+)(?:the\s+)?([a-z][a-z0-9'-]{2,20})\s+is\s+the\s+smallest\s+planet\s+and\s+(?:the\s+)?(?:closest|nearest)\s+to\s+the\s+sun\b/i);
@@ -7423,6 +7604,12 @@
               directSuperlativeConfirmed = true;
               superlativeBoost = true;
               relTargetMismatch = false;
+              if (matchedTerms.indexOf(sup) === -1) {
+                matchedTerms.push(sup);
+                if (claimInfo.keywords.length > 0) {
+                  keywordOverlap = Math.min(1, keywordOverlap + (1 / claimInfo.keywords.length));
+                }
+              }
             }
           }
         }
@@ -7458,33 +7645,71 @@
             const supSubjRe = new RegExp('(?:^|\\band\\s+)(?:the\\s+|a\\s+|an\\s+)?([a-z][a-z0-9\\s\'-]{1,36}?)\\s+(?:is|are|was|were)\\s+(?:the\\s+)?(?:[a-z]+\\s+){0,6}?' + supRegex.source, 'i');
             const supSubjM = supClause.match(supSubjRe);
             const leadAliases = [leadEntLow].concat(Array.from(combinedAliasMap.get(leadEntLow) || []));
+            const leadFoundInClauseOrTitle = termOrAliasMatches(leadEntLow, supClause, titleLower);
             const leadFoundInSentOrTitle = termOrAliasMatches(leadEntLow, sentNoParensLower, titleLower);
             const actualSubjRaw = supSubjM && supSubjM[1] ? supSubjM[1].trim().replace(/^(?:the|a|an)\s+/i, '').trim() : '';
             const actualMatchesLead = actualSubjRaw && leadAliases.some(function (cand) {
               return actualSubjRaw.indexOf(cand) !== -1 || cand.indexOf(actualSubjRaw) !== -1;
             });
 
+            // Verify that supClause actually discusses the same superlative domain/target as the claim
+            // (e.g. "closest planet to the Sun" must not match "Jupiter's closest approach to Earth")
+            const claimAfterSupIdx = claimNoParensLower.indexOf(sup);
+            const claimTailStr = claimAfterSupIdx >= 0 ? claimNoParensLower.slice(claimAfterSupIdx + sup.length).trim() : '';
+            const claimTailKws = parseSentence(claimTailStr).keywords.filter(function (k) {
+              return k.raw !== leadEntLow && k.raw.length >= 3;
+            });
+            let supClauseMatchesDomain = true;
+            if (isClosestPlanetSunClaim || isFarthestPlanetSunClaim) {
+              const hasPlanetAndSun = /\bplanet\b/i.test(supClause) && /\bsun\b/i.test(supClause);
+              const isApproachOrMoonNoise = /\b(?:closest\s+approach|nearest\s+approach|flyby|spacecraft|probe|moon|satellite|perigee|perihelion\s+distance)\b/i.test(supClause);
+              supClauseMatchesDomain = hasPlanetAndSun && !isApproachOrMoonNoise;
+            } else if (claimTailKws.length > 0) {
+              const supClauseParsed = parseSentence(supClause);
+              const domainHits = claimTailKws.filter(function (k) {
+                return supClauseParsed.tokens.has(k.raw) || supClauseParsed.stems.has(k.stem);
+              }).length;
+              supClauseMatchesDomain = domainHits >= Math.min(2, claimTailKws.length);
+            }
+
+            const hasExplicitCopulaHolder = Boolean(
+              (actualSubjRaw && actualSubjRaw !== 'it' && actualSubjRaw !== 'this' && actualSubjRaw !== 'that')
+              || new RegExp('\\b(?:is|are|was|were)\\s+the\\s+(?:[a-z]+\\s+){0,4}?' + supRegex.source, 'i').test(supClause)
+            );
+
             if (!leadFoundInSentOrTitle) {
-              entitySwap = true;
-              superlativeBoost = true;
-              entitySwapDetail = 'Claim attributes "' + sup + '" to "' + leadEntDisplay + '", whereas source refers to "' + (cleanPageLabel || pageTitle) + '".';
-              conflictTerms.push(cleanPageLabel || pageTitle);
+              if (supClauseMatchesDomain && hasExplicitCopulaHolder) {
+                entitySwap = true;
+                superlativeBoost = true;
+                const holderLabel = (actualSubjRaw && actualSubjRaw !== 'it' && actualSubjRaw !== 'this' && actualSubjRaw !== 'that')
+                  ? (actualSubjRaw.charAt(0).toUpperCase() + actualSubjRaw.slice(1))
+                  : (cleanPageLabel || pageTitle);
+                entitySwapDetail = 'Claim attributes "' + sup + '" to "' + leadEntDisplay + '", whereas source refers to "' + holderLabel + '".';
+                conflictTerms.push(holderLabel);
+              } else {
+                relTargetMismatch = true;
+              }
             } else if (actualSubjRaw && !actualMatchesLead) {
               const actualSubj = actualSubjRaw.charAt(0).toUpperCase() + actualSubjRaw.slice(1);
-              if (actualSubjRaw && actualSubjRaw !== 'it' && actualSubjRaw !== 'this' && actualSubjRaw !== 'that') {
+              if (supClauseMatchesDomain && actualSubjRaw && actualSubjRaw !== 'it' && actualSubjRaw !== 'this' && actualSubjRaw !== 'that') {
                 entitySwap = true;
                 superlativeBoost = true;
                 entitySwapDetail = 'Claim attributes "' + sup + '" to "' + leadEntDisplay + '", whereas source states "' + actualSubj + '".';
                 conflictTerms.push(actualSubj);
+              } else if (!leadFoundInClauseOrTitle) {
+                relTargetMismatch = true;
               }
             } else {
               // Guard against tangential articles (e.g. "Classical planet") merely mentioning both subject and superlative separately
-              const leadIsSubjectOfSup = leadAliases.some(function (cand) {
+              const leadIsSubjectOfSup = supClauseMatchesDomain && leadAliases.some(function (cand) {
                 return new RegExp('\\b' + escapeRegExp(cand) + '\\b[^.?!]{0,56}\\b(?:is|are|was|were)\\b[^.?!]{0,44}' + supRegex.source, 'i').test(supClause)
                   || (titleLower.replace(/\s*\([^)]*\)$/, '').trim() === cand && new RegExp('\\b(?:is|are|was|were)\\s+the\\s+(?:[a-z]+\\s+){0,4}?' + supRegex.source, 'i').test(supClause));
               });
               if (!leadIsSubjectOfSup) {
                 relTargetMismatch = true;
+              } else {
+                directSuperlativeConfirmed = true;
+                superlativeBoost = true;
               }
             }
           }
@@ -7527,13 +7752,18 @@
       }
       const cleanLeadTitleBase = titleLower.replace(/\s*\([^)]*\)$/, '').trim();
       const firstClaimEntLow = claimInfo.entities[0] ? claimInfo.entities[0].toLowerCase() : (claimInfo.keywords[0] ? claimInfo.keywords[0].raw : '');
-      if (cleanLeadTitleBase && firstClaimEntLow && cleanLeadTitleBase === firstClaimEntLow && !relTargetMismatch) {
-        rankScore += 0.12;
+      const isExactEntityTitle = Boolean(cleanLeadTitleBase && firstClaimEntLow && cleanLeadTitleBase === firstClaimEntLow);
+      if (isExactEntityTitle && !relTargetMismatch) {
+        rankScore += 0.18;
+      }
+      if (/\bplanet\b/i.test(claimInfo.lower)) {
+        if (/\(planet\)/i.test(titleLower)) rankScore += 0.08;
+        if (/\(element\)|\(mythology\)/i.test(titleLower)) rankScore -= 0.45;
       }
       if (superlativeBoost && entitySwap) {
         rankScore += 0.26;
       } else if (superlativeBoost && !entitySwap && !relTargetMismatch) {
-        rankScore += 0.20;
+        rankScore += 0.24;
       } else if (numberMatches === 0 && topicScore >= 0.40) {
         if (numberMismatches > 0) rankScore += 0.08;
         if (entitySwap) rankScore += 0.14;
@@ -7558,6 +7788,8 @@
         antonymDetail: antonymDetail,
         entitySwap: entitySwap,
         entitySwapDetail: entitySwapDetail,
+        directSuperlativeConfirmed: directSuperlativeConfirmed,
+        isExactEntityTitle: isExactEntityTitle,
         relTargetMismatch: relTargetMismatch,
         isFictionOrMetaphor: isFictionOrMetaphor,
         missingEntities: missingEntities,
@@ -7566,18 +7798,30 @@
       };
     }
 
+    function hasWordBoundaryMatch(hayLower, termLower) {
+      const clean = String(termLower || '').trim().toLowerCase();
+      if (!clean || clean.length < 2) return false;
+      return new RegExp('(?:^|[^a-z0-9])' + escapeRegExp(clean) + '(?:$|[^a-z0-9])', 'i').test(hayLower);
+    }
+
     function searchOfflineKB(claimInfo) {
+      const claimLow = String(claimInfo.lower || '');
+      const claimWantsPlanet = /\bplanet\b/i.test(claimLow);
       const scored = CURATED_KB.map(function (entry) {
+        const titleLow = entry.title.toLowerCase();
+        const titleBase = titleLow.replace(/\s*\([^)]*\)$/, '').trim();
         const hay = (entry.title + ' ' + entry.text + ' ' + entry.cat).toLowerCase();
         let hits = 0;
         claimInfo.keywords.forEach(function (kw) {
-          if (hay.indexOf(kw.raw) !== -1 || hay.indexOf(kw.stem) !== -1) hits += 1.2;
+          if (hasWordBoundaryMatch(hay, kw.raw) || (kw.stem.length >= 4 && hasWordBoundaryMatch(hay, kw.stem))) hits += 1.2;
         });
-        claimInfo.entities.forEach(function (ent) {
+        claimInfo.entities.forEach(function (ent, idx) {
           const el = ent.toLowerCase();
-          if (entry.title.toLowerCase().indexOf(el) !== -1) hits += 3.0;
-          else if (hay.indexOf(el) !== -1) hits += 1.8;
+          if (titleBase === el || titleLow === el) hits += (idx === 0 ? 7.0 : 4.5);
+          else if (hasWordBoundaryMatch(titleLow, el)) hits += 3.5;
+          else if (hasWordBoundaryMatch(hay, el)) hits += 1.8;
         });
+        if (claimWantsPlanet && /\(planet\)/i.test(titleLow) && hits > 0) hits += 2.5;
         return { entry: entry, hits: hits };
       }).filter(function (x) { return x.hits > 0; })
         .sort(function (a, b) { return b.hits - a.hits; });
@@ -7659,8 +7903,10 @@
         if (!cand || cand.isFictionOrMetaphor || cand.relTargetMismatch || cand.entitySwap || cand.numberMismatches > 0 || cand.antonymClash || cand.negationFlip) return false;
         if (cand.missingEntities.length > 0 || cand.entityOverlap < 0.74) return false;
         if (claimInfo.numbers.length > 0 && cand.numberMatches === 0) return false;
+        if (cand.directSuperlativeConfirmed && cand.topicScore >= 0.48) return true;
         return (cand.topicScore >= 0.56 && cand.keywordOverlap >= 0.75)
-          || (claimInfo.numbers.length > 0 && cand.numberMatches > 0 && cand.topicScore >= 0.50 && cand.keywordOverlap >= 0.66);
+          || (claimInfo.numbers.length > 0 && cand.numberMatches > 0 && cand.topicScore >= 0.50 && cand.keywordOverlap >= 0.66)
+          || (cand.isExactEntityTitle && cand.topicScore >= 0.52 && cand.keywordOverlap >= 0.68);
       }
       let hasStrongDirectSupport = isDirectStrongSupporter(best);
       if (best && !hasStrongDirectSupport && !best.entitySwap && best.numberMismatches === 0 && !best.antonymClash && !best.negationFlip) {
@@ -7673,9 +7919,10 @@
         }
       }
       if (best && !hasStrongDirectSupport && !best.entitySwap && best.numberMismatches === 0 && !best.antonymClash && !best.negationFlip) {
+        const bestIsExactTitleSupport = Boolean(best.isExactEntityTitle && !best.relTargetMismatch && !best.isFictionOrMetaphor && best.missingEntities.length === 0 && (claimInfo.numbers.length === 0 || best.numberMatches > 0));
         const refuter = candidates.find(function (c) {
           const samePageOk = c.pageTitle === best.pageTitle && c.topicScore >= 0.34 && (best.numberMatches === 0 || c.entitySwap || c.antonymClash);
-          const crossPageSwapOk = c.topicScore >= 0.30 && (c.entitySwap || c.antonymClash || (best.numberMatches === 0 && c.numberMismatches > 0 && c.keywordOverlap >= 0.65));
+          const crossPageSwapOk = !bestIsExactTitleSupport && c.topicScore >= 0.30 && (c.entitySwap || c.antonymClash || (best.numberMatches === 0 && c.numberMismatches > 0 && c.keywordOverlap >= 0.65));
           return (samePageOk || crossPageSwapOk) &&
             (c.numberMismatches > 0 || c.entitySwap || c.antonymClash || (c.negationFlip && c.keywordOverlap >= 0.72));
         });
@@ -7990,7 +8237,9 @@
               onStage(2); // Read intros + full text of top pages
               const titles = searchResults.slice(0, 8).map(function (r) { return r.title; });
               const intros = await wikiFetchIntros(titles);
-              const leadSubjLow = supRankM ? supRankM[1].trim().toLowerCase() : '';
+              const leadSubjLow = (supRankM && supRankM[1])
+                ? supRankM[1].trim().toLowerCase()
+                : (leadSubjVerbM && leadSubjVerbM[1] ? leadSubjVerbM[1].trim().toLowerCase() : '');
               const rankedTitles = titles.map(function (t) {
                 const introText = intros[t] || '';
                 const sents = splitIntoSentences(introText);
@@ -8003,7 +8252,14 @@
                 const tBase = tLow.replace(/\s*\([^)]*\)$/, '').trim();
                 if (/\(disambiguation\)/i.test(t) || /may refer to:/i.test(introText.slice(0, 120))) topSc -= 0.5;
                 if (/\bclassical\s+planet\b/i.test(tLow) && /\b(?:mercury|venus|earth|mars|jupiter|saturn|uranus|neptune)\b/i.test(claimInfo.lower)) topSc -= 0.55;
-                if (leadSubjLow && (tBase === leadSubjLow || tLow === leadSubjLow)) topSc += 0.35;
+                if (leadSubjLow && (tBase === leadSubjLow || tLow === leadSubjLow)) topSc += 0.45;
+                if (/\bplanet\b/i.test(claimInfo.lower)) {
+                  if (/\(planet\)/i.test(tLow)) topSc += 0.28;
+                  if (/\(element\)|\(mythology\)/i.test(tLow)) topSc -= 0.50;
+                }
+                if (/\batomic\s+(?:number|mass|weight)\b/i.test(claimInfo.lower) && leadSubjLow && /^atomic\s+(?:mass|number|weight)$/i.test(tLow)) {
+                  topSc -= 0.25;
+                }
                 if (supRankM && /\bplanet\b/i.test(claimInfo.lower) && /^(?:mercury|venus|earth|mars|jupiter|saturn|uranus|neptune|solar system)$/i.test(tBase)) topSc += 0.28;
                 claimInfo.keywords.forEach(function (kw) {
                   if (tLow === kw.stem || tLow === kw.raw || tBase === kw.raw) topSc += 0.25;
@@ -8802,6 +9058,13 @@
         toast('Paste an article, study notes, or messy paragraph first.', 'warn');
         return;
       }
+      const guardCheck = classifyNonFactualInput(raw);
+      if (guardCheck.nonFactual) {
+        if (SFX && SFX.bad) SFX.bad(); else SFX.click();
+        toast('Non-factual or invalid input rejected (' + guardCheck.reason + ') — no XP awarded.', 'warn');
+        setCoreSignal('partial', 'GUARDED', 4500);
+        return;
+      }
       verifyUI.input = raw;
       verifyUI.autoExtractBusy = true;
       setCoreSignal('scanning', 'EXTRACTING');
@@ -9279,17 +9542,48 @@
 
     let studioGenerationSeq = 0;
 
+    function truncateTopicLabel(str, maxLen) {
+      const limit = Number(maxLen) > 8 ? Number(maxLen) : 68;
+      const clean = String(str || '').replace(/\s+/g, ' ').trim();
+      if (clean.length <= limit) return clean;
+      return clean.slice(0, limit - 1).trimEnd() + '…';
+    }
+
     function isLikelyGibberishTopic(rawTopic) {
       const t = String(rawTopic || '').trim();
       if (!t) return true;
-      const letters = (t.match(/[a-z]/gi) || []).length;
+      if (/<\/?[a-z][^>]*>/i.test(t)
+          || /\b(?:javascript|vbscript|data)\s*:/i.test(t)
+          || /\bon(?:error|load|click|mouseover|focus|submit)\s*=/i.test(t)
+          || /\b(?:alert|eval|prompt|confirm)\s*\(/i.test(t)
+          || /\b(?:document\.cookie|window\.location)\b/i.test(t)) {
+        return true;
+      }
+      const strippedEmoji = t.replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F\u200D]/gu, '');
+      const emojiCount = (t.match(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu) || []).length;
+      const letters = (strippedEmoji.match(/[a-z]/gi) || []).length;
       if (letters < 2) return true;
+      if (emojiCount >= 3 && letters < 4) return true;
       const nonSpace = t.replace(/\s+/g, '');
-      const symbols = (nonSpace.match(/[^a-z0-9\s\-&'+/.,()]/gi) || []).length;
+      const symbols = (nonSpace.match(/[^a-z0-9\s\-&'+/.,():]/gi) || []).length;
       if (symbols / Math.max(1, nonSpace.length) >= 0.25) return true;
-      const words = t.toLowerCase().replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(Boolean);
-      if (words.length === 1 && words[0].length >= 8 && !/[aeiouy]/i.test(words[0])) return true;
-      if (words.length === 1 && /(.)\1{2,}/.test(words[0]) && /\d/.test(t) && /[^a-z0-9\s]/i.test(t)) return true;
+      const words = strippedEmoji.replace(/[^a-zA-Z\s]/g, ' ').split(/\s+/).filter(Boolean);
+      if (!words.length) return true;
+      const keyMashRe = /(?:asdf|sdfg|dfgh|fghj|ghjk|hjkl|qwer|werty|tyui|yuio|uiop|zxcv|xcvb|cvbn|vbnm|qazw|wsxe|edcr|qwerty|azerty)/i;
+      let badWords = 0;
+      words.forEach(function (origWord) {
+        const w = origWord.toLowerCase();
+        const isAllCapsAcronym = origWord.length <= 6 && /^[A-Z]+$/.test(origWord);
+        if (keyMashRe.test(w)) { badWords += 1; return; }
+        if (/(.)\1{3,}/i.test(w)) { badWords += 1; return; }
+        if (/(.)\1{2,}/i.test(w) && (/\d/.test(t) || w.length >= 6)) { badWords += 1; return; }
+        if (!isAllCapsAcronym && w.length >= 5 && !/[aeiouy]/i.test(w)) { badWords += 1; return; }
+        if (!isAllCapsAcronym && w.length >= 7) {
+          const vowels = (w.match(/[aeiouy]/gi) || []).length;
+          if (vowels / w.length < 0.16) { badWords += 1; return; }
+        }
+      });
+      if (badWords > 0 && badWords >= Math.ceil(words.length * 0.5)) return true;
       return false;
     }
 
@@ -9326,12 +9620,13 @@
         return;
       }
       if (isLikelyGibberishTopic(topic)) {
-        const noMatchMsg = 'No matching Wikipedia articles found for "' + topic + '". Try a clearer subject or keyword.';
+        const shortTopic = truncateTopicLabel(topic, 48);
+        const noMatchMsg = 'No matching topics found for "' + shortTopic + '". Try a clearer subject or keyword.';
         studioUI.topic = topic;
         studioUI.busy = false;
         studioUI.error = noMatchMsg;
         studioUI.fcError = noMatchMsg;
-        toast('No matching Wikipedia articles found for "' + topic + '".', 'warn');
+        toast('No matching topics found for "' + shortTopic + '".', 'warn');
         renderCurrentRoute();
         return;
       }
@@ -9594,12 +9889,13 @@
       const domainProfile = STUDIO_DOMAIN_PROFILES[activeDomain] || STUDIO_DOMAIN_PROFILES['General Knowledge'];
 
       if (isLikelyGibberishTopic(topic)) {
-        const noMatchMsg = 'No matching Wikipedia articles found for "' + topic + '". Try a clearer subject or keyword.';
+        const shortTopic = truncateTopicLabel(topic, 48);
+        const noMatchMsg = 'No matching topics found for "' + shortTopic + '". Try a clearer subject or keyword.';
         studioUI.busy = false;
         studioUI.error = noMatchMsg;
         studioUI.fcError = noMatchMsg;
         setCoreSignal('partial', 'NO MATCH', 4000);
-        toast('No matching Wikipedia articles found for "' + topic + '".', 'warn');
+        toast('No matching topics found for "' + shortTopic + '".', 'warn');
         renderCurrentRoute();
         return;
       }
@@ -9656,19 +9952,26 @@
         } catch (_e) {}
 
         if (!pages.length) {
-          const kb = searchOfflineKB(parseSentence(topic));
+          const parsedTopic = parseSentence(topic);
+          const sigTerms = parsedTopic.keywords.filter(function (k) { return k.raw.length >= 3; }).map(function (k) { return k.raw; });
+          const kb = searchOfflineKB(parsedTopic).filter(function (entry) {
+            if (!sigTerms.length) return false;
+            const hay = (entry.title + ' ' + entry.text).toLowerCase();
+            return sigTerms.some(function (term) { return hasWordBoundaryMatch(hay, term); });
+          });
           pages = kb.length ? kb : [];
         }
 
         if (myGenSeq !== studioGenerationSeq) return;
 
         if (!pages.length) {
-          const noMatchMsg = 'No matching Wikipedia articles found for "' + topic + '". Try a clearer subject or keyword.';
+          const shortTopic = truncateTopicLabel(topic, 48);
+          const noMatchMsg = 'No matching topics found for "' + shortTopic + '". Try a clearer subject or keyword.';
           studioUI.busy = false;
           studioUI.error = noMatchMsg;
           studioUI.fcError = noMatchMsg;
           setCoreSignal('partial', 'NO MATCH', 4000);
-          toast('No matching Wikipedia articles found for "' + topic + '".', 'warn');
+          toast('No matching topics found for "' + shortTopic + '".', 'warn');
           renderCurrentRoute();
           return;
         }
@@ -9701,18 +10004,20 @@
         });
 
         if (!pickedFacts.length) {
-          const noMatchMsg = 'No matching Wikipedia articles found for "' + topic + '". Try a clearer subject or keyword.';
+          const shortTopic = truncateTopicLabel(topic, 48);
+          const noMatchMsg = 'No matching topics found for "' + shortTopic + '". Try a clearer subject or keyword.';
           studioUI.busy = false;
           studioUI.error = noMatchMsg;
           studioUI.fcError = noMatchMsg;
           setCoreSignal('partial', 'NO MATCH', 4000);
-          toast('No matching Wikipedia articles found for "' + topic + '".', 'warn');
+          toast('No matching topics found for "' + shortTopic + '".', 'warn');
           renderCurrentRoute();
           return;
         }
 
-        studioUI.topicTitle = topic + ' · Wikipedia Research Deck';
-        studioUI.executiveBrief = 'Built directly from ' + pages.length + ' domain-aligned Wikipedia/curated source article(s) on "' + topic + '".';
+        const displayTopic = truncateTopicLabel(topic, 60);
+        studioUI.topicTitle = displayTopic + ' · Wikipedia Research Deck';
+        studioUI.executiveBrief = 'Built directly from ' + pages.length + ' domain-aligned Wikipedia/curated source article(s) on "' + displayTopic + '".';
         studioUI.facts = pickedFacts;
         studioUI.selectedFactIdx = 0;
         state.studioFlashcards = pickedFacts.map(function (gf) {
@@ -9882,17 +10187,33 @@
       }
     }
 
-    async function buildAiFlashcardsFromNotes(sourceText, topicLabel) {
+    async function buildAiFlashcardsFromNotes(sourceText, topicLabel, opts) {
       const text = (sourceText || '').trim();
+      const isTopicMode = Boolean(opts && opts.isTopicMode);
       if (!text) {
         toast('Enter a topic or paste notes first to build AI flashcards.', 'warn');
         return;
       }
+      const isShortTopicQuery = isTopicMode || (text.length <= 80 && !/[.!?]\s+\S/.test(text) && text.indexOf('\n') === -1);
+      if ((isShortTopicQuery && isLikelyGibberishTopic(text)) || (!isShortTopicQuery && isLikelyGibberishTopic(text) && splitIntoSentences(text).length === 0)) {
+        const shortTopic = truncateTopicLabel(text, 48);
+        const noMatchMsg = 'No matching topics found for "' + shortTopic + '". Try a clearer subject or keyword.';
+        studioUI.fcCustomBusy = false;
+        verifyUI.flashcardsBusy = false;
+        studioUI.fcError = noMatchMsg;
+        setCoreSignal('partial', 'NO MATCH', 4000);
+        toast('No matching topics found for "' + shortTopic + '".', 'warn');
+        renderCurrentRoute();
+        return;
+      }
+
       studioUI.fcCustomBusy = true;
       studioUI.fcError = '';
       verifyUI.flashcardsBusy = true;
       setCoreSignal('scanning', 'SYNTHESIZING');
       renderCurrentRoute();
+
+      const safeTopicLabel = truncateTopicLabel(topicLabel || studioUI.topic || 'Study Deck', 54);
 
       function buildLocalFlashcardsFromNotesText(rawText, label) {
         const sents = splitIntoSentences(rawText).filter(function (s) { return s.length >= 24 && s.length <= 260; });
@@ -9918,18 +10239,6 @@
         });
       }
 
-      const isShortTopicQuery = text.length <= 80 && !/[.!?]\s+\S/.test(text) && text.indexOf('\n') === -1;
-      if (isShortTopicQuery && isLikelyGibberishTopic(text)) {
-        const noMatchMsg = 'No matching Wikipedia articles found for "' + text + '". Try a clearer subject or keyword.';
-        studioUI.fcCustomBusy = false;
-        verifyUI.flashcardsBusy = false;
-        studioUI.fcError = noMatchMsg;
-        setCoreSignal('partial', 'NO MATCH', 4000);
-        toast('No matching Wikipedia articles found for "' + text + '".', 'warn');
-        renderCurrentRoute();
-        return;
-      }
-
       try {
         let cards = [];
         let usedLocalFallback = false;
@@ -9940,7 +10249,7 @@
             body: JSON.stringify({
               task: 'auto-flashcards',
               text: text,
-              topic: topicLabel || studioUI.topic || 'Study Deck',
+              topic: safeTopicLabel,
               count: 6
             })
           }, { key: 'ai-notes-flashcards:' + text.slice(0, 48).toLowerCase(), cooldownMs: 900 });
@@ -9953,9 +10262,9 @@
                 back: c.back || '',
                 explanation: c.explanation || '',
                 hint: c.hint || '',
-                tag: c.tag || topicLabel || 'AI Study',
+                tag: truncateTopicLabel(c.tag || safeTopicLabel || 'AI Study', 36),
                 difficulty: c.difficulty || 'Standard',
-                sourceTitle: topicLabel || 'AI Study Deck',
+                sourceTitle: safeTopicLabel || 'AI Study Deck',
                 mastery: 'new'
               };
             });
@@ -9973,7 +10282,7 @@
           return;
         }
         if (!cards.length) {
-          cards = buildLocalFlashcardsFromNotesText(text, topicLabel || studioUI.topic || 'Study Deck');
+          cards = buildLocalFlashcardsFromNotesText(text, safeTopicLabel);
           usedLocalFallback = true;
         }
         if (!cards.length) throw new Error('No flashcards could be generated from those notes.');
@@ -10125,7 +10434,7 @@
             '<div class="card-flat" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">' +
               '<div style="flex:1;min-width:220px;">' +
                 '<strong>Extract from Fact Studio Articles (' + articles.length + ')</strong>' +
-                '<p class="muted" style="font-size:0.82rem;margin:3px 0 0;">Active topic: ' + esc(studioUI.topicTitle || studioUI.topic) + '</p>' +
+                '<p class="muted" style="font-size:0.82rem;margin:3px 0 0;overflow-wrap:anywhere;" title="' + esc(studioUI.topicTitle || studioUI.topic) + '">Active topic: ' + esc(truncateTopicLabel(studioUI.topicTitle || studioUI.topic, 64)) + '</p>' +
               '</div>' +
               '<button type="button" class="btn btn-primary btn-sm" data-action="studio-fc-from-articles"' + (studioUI.fcCustomBusy || !articles.length ? ' disabled' : '') + '>' + (studioUI.fcCustomBusy ? 'Extracting…' : 'Extract Cards') + '</button>' +
             '</div>' +
@@ -10164,9 +10473,9 @@
               (cards.length ? '<button type="button" class="btn btn-sm" data-action="studio-fc-view" data-view="study">← Back to Study</button>' : '') +
             '</div>' +
             (studioUI.fcError
-              ? '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:10px 12px;margin-bottom:12px;border:1px solid var(--amber);border-radius:var(--radius-sm);color:var(--amber);font-size:0.84rem;font-weight:600;">' +
+              ? '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:10px 12px;margin-bottom:12px;border:1px solid var(--amber);border-radius:var(--radius-sm);color:var(--amber);font-size:0.84rem;font-weight:600;overflow-wrap:anywhere;">' +
                   '<span>' + esc(studioUI.fcError) + '</span>' +
-                  (!/No matching Wikipedia articles found/i.test(studioUI.fcError)
+                  (!/No matching (?:topics|Wikipedia articles) found/i.test(studioUI.fcError)
                     ? '<button type="button" class="btn btn-sm" data-action="studio-fc-wiki-topic"' + (studioUI.busy ? ' disabled' : '') + '>Build from Wikipedia Instead</button>'
                     : '') +
                 '</div>'
@@ -10183,7 +10492,7 @@
             '<div class="skeleton-box" style="width:42%;margin-bottom:12px;"></div>' +
             '<div class="skeleton-box" style="width:88%;height:26px;margin-bottom:12px;"></div>' +
             '<div class="skeleton-box" style="width:70%;margin-bottom:8px;"></div>' +
-            '<p class="mono subtle" style="margin:12px 0 0;font-size:0.78rem;">Building fresh Study Deck for "' + esc(studioUI.topic || studioUI.fcTopicInput || 'topic') + '"…</p>' +
+            '<p class="mono subtle" style="margin:12px 0 0;font-size:0.78rem;overflow-wrap:anywhere;">Building fresh Study Deck for "' + esc(truncateTopicLabel(studioUI.topic || studioUI.fcTopicInput || 'topic', 54)) + '"…</p>' +
           '</div>' +
         '</div>';
       }
@@ -10191,7 +10500,7 @@
       return '<div class="fc-workspace">' +
         modeBarHtml +
         (studioUI.fcError
-          ? '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:10px 12px;margin-bottom:12px;border:1px solid var(--amber);border-radius:var(--radius-sm);color:var(--amber);font-size:0.84rem;font-weight:600;">' +
+          ? '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:10px 12px;margin-bottom:12px;border:1px solid var(--amber);border-radius:var(--radius-sm);color:var(--amber);font-size:0.84rem;font-weight:600;overflow-wrap:anywhere;">' +
               '<span>' + esc(studioUI.fcError) + '</span>' +
             '</div>'
           : '') +
@@ -10200,7 +10509,7 @@
             '<div class="meta-row mono" style="font-size:0.78rem;">' +
               '<strong style="color:var(--ink);">Card ' + (idx + 1) + ' of ' + cards.length + '</strong>' +
               '<span>·</span>' +
-              '<span>' + esc(fc ? (fc.tag || 'Study') : 'Deck') + '</span>' +
+              '<span title="' + esc(fc ? (fc.tag || 'Study') : 'Deck') + '">' + esc(truncateTopicLabel(fc ? (fc.tag || 'Study') : 'Deck', 36)) + '</span>' +
               '<span>·</span>' +
               '<span style="color:' + (fc && fc.mastery === 'mastered' ? 'var(--green)' : fc && fc.mastery === 'learning' ? 'var(--amber)' : 'var(--ink-muted)') + ';">' + esc(mLabel) + '</span>' +
             '</div>' +
@@ -10224,7 +10533,7 @@
                       (studioUI.fcShowHint && fc.hint ? '<p class="muted" style="font-size:0.86rem;margin:0;"><strong>Hint:</strong> ' + esc(fc.hint) + '</p>' : '') +
                     '</div>' +
                     '<div class="meta-row subtle mono" style="justify-content:space-between;font-size:0.72rem;">' +
-                      '<span>Source: ' + esc(fc.sourceTitle || 'Veritas Deck') + '</span>' +
+                      '<span title="' + esc(fc.sourceTitle || 'Veritas Deck') + '">Source: ' + esc(truncateTopicLabel(fc.sourceTitle || 'Veritas Deck', 42)) + '</span>' +
                       '<span>' + esc(fc.difficulty || 'Standard') + '</span>' +
                     '</div>' +
                   '</div>' +
@@ -10238,7 +10547,7 @@
                       '<div class="fc-card-explanation">' + esc(fcExplanation) + '</div>' +
                     '</div>' +
                     '<div class="meta-row subtle mono" style="justify-content:space-between;font-size:0.72rem;">' +
-                      '<span>Source: ' + esc(fc.sourceTitle || 'Veritas Deck') + '</span>' +
+                      '<span title="' + esc(fc.sourceTitle || 'Veritas Deck') + '">Source: ' + esc(truncateTopicLabel(fc.sourceTitle || 'Veritas Deck', 42)) + '</span>' +
                       '<span>Click to flip back ↻</span>' +
                     '</div>' +
                   '</div>' +
@@ -10333,22 +10642,27 @@
       let tabBodyHtml = '';
 
       if (tab === 'facts') {
+        const isNoMatchStudioErr = /No matching (?:topics|Wikipedia articles) found/i.test(studioUI.error || '');
         const errorBox = studioUI.error
           ? '<div class="card" style="margin-bottom:16px;border-color:var(--amber);">' +
-              '<p style="color:var(--amber);font-weight:700;margin-bottom:8px;">' + esc(studioUI.error) + '</p>' +
-              '<div class="btn-row">' +
-                '<button type="button" class="btn btn-sm btn-primary" data-action="studio-generate">Retry AI Fact Generator</button>' +
-                '<button type="button" class="btn btn-sm" data-action="studio-wiki-fallback">Build Verified Facts &amp; Flashcards from Wikipedia Instead</button>' +
-              '</div>' +
+              '<p style="color:var(--amber);font-weight:700;margin-bottom:' + (isNoMatchStudioErr ? '0' : '8px') + ';overflow-wrap:anywhere;">' + esc(studioUI.error) + '</p>' +
+              (!isNoMatchStudioErr
+                ? '<div class="btn-row">' +
+                    '<button type="button" class="btn btn-sm btn-primary" data-action="studio-generate">Retry AI Fact Generator</button>' +
+                    '<button type="button" class="btn btn-sm" data-action="studio-wiki-fallback">Build Verified Facts &amp; Flashcards from Wikipedia Instead</button>' +
+                  '</div>'
+                : '') +
             '</div>'
           : '';
 
+        const briefTitleFull = String(studioUI.topicTitle || '').trim();
+        const briefTitleShort = truncateTopicLabel(briefTitleFull, 76);
         const briefHtml = '<div class="card" style="margin-bottom:18px;">' +
           '<div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;">' +
-            '<div style="flex:1;min-width:240px;">' +
+            '<div style="flex:1;min-width:240px;max-width:100%;overflow:hidden;">' +
               '<span class="kicker">Automated AI Briefing · ' + facts.length + ' Fact Cards · ' + cards.length + ' Flashcards</span>' +
-              '<h2>' + esc(studioUI.topicTitle) + '</h2>' +
-              (studioUI.executiveBrief ? '<p class="muted" style="margin-top:6px;">' + esc(studioUI.executiveBrief) + '</p>' : '') +
+              '<h2 title="' + esc(briefTitleFull) + '" style="overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;">' + esc(briefTitleShort) + '</h2>' +
+              (studioUI.executiveBrief ? '<p class="muted" style="margin-top:6px;overflow-wrap:anywhere;">' + esc(studioUI.executiveBrief) + '</p>' : '') +
             '</div>' +
             '<div class="btn-row">' +
               '<button type="button" class="btn btn-sm btn-primary" data-action="studio-auto-verify-all"' + (studioUI.verifyingIdx >= 0 || !facts.length ? ' disabled' : '') + '>' + (studioUI.verifyingIdx >= 0 ? ('Verifying #' + (studioUI.verifyingIdx + 1) + '…') : 'Auto-Verify All Facts') + '</button>' +
@@ -10526,11 +10840,12 @@
       resultB: null,
       selectedIdx: 0,
       compareSide: 'A',
-      enhancerRaw: ENHANCER_PRESETS.cyber,
+      enhancerRaw: '',
       enhancerStrategy: 'role',
       enhancerAudience: 'cyber',
       enhancerGuards: { citations: true, nostats: true, uncertain: true, atomic: true, consistent: true },
       enhancerFromCatcher: '',
+      rewardedEnhancerKeys: new Set(),
       legendOpen: false,
       legendColor: 'all',
       legendSide: 'A',
@@ -10635,8 +10950,10 @@
       return 'Marked AMBER because of partial evidence or caution signals (' + (flags.length ? flags.map(function (f) { return f.label; }).join(', ') : res.verdict) + '). Verify primary specs before trusting.';
     }
 
-    async function auditPassage(text) {
-      const sents = splitIntoSentences(text).slice(0, 10);
+    async function auditPassage(text, opts) {
+      const allSents = splitIntoSentences(text);
+      const maxSentences = (opts && opts.analyzeAll) ? 50 : 10;
+      const sents = allSents.slice(0, maxSentences);
       const parsedList = sents.map(function (s) { return { sentence: s, parsed: parseSentence(s) }; });
       const selfConflicts = detectCrossSentenceContradictions(parsedList);
       const items = [];
@@ -10694,6 +11011,9 @@
         excerpt: text.slice(0, 120) + (text.length > 120 ? '…' : ''),
         trustScore: trustScore,
         counts: counts,
+        totalSentences: allSents.length,
+        analyzedSentences: sents.length,
+        isTruncated: allSents.length > sents.length,
         items: items
       };
       summary.rewritePrompt = buildRewritePrompt(summary, text);
@@ -11214,6 +11534,15 @@
       const showDrawer = auditUI.legendOpen && (!sideTag || auditUI.legendSide === sideTag);
       const sideAttr = sideTag ? (' data-side="' + sideTag + '"') : '';
 
+      const totalSentsCount = Number(audit.totalSentences) || (Array.isArray(audit.items) ? audit.items.length : 0);
+      const analyzedSentsCount = Number(audit.analyzedSentences) || (Array.isArray(audit.items) ? audit.items.length : 0);
+      const truncNoticeHtml = (audit.isTruncated || totalSentsCount > analyzedSentsCount)
+        ? '<div role="status" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:10px 12px;margin-bottom:12px;border:1px solid var(--amber);border-radius:var(--radius-sm);background:var(--amber-soft);color:var(--amber);font-size:0.84rem;font-weight:600;">' +
+            '<span>Showing ' + analyzedSentsCount + ' of ' + totalSentsCount + ' sentences in this passage.</span>' +
+            '<button type="button" class="btn btn-sm" data-action="audit-analyze-all"' + sideAttr + (auditUI.busy ? ' disabled' : '') + '>Analyze All ' + Math.min(50, totalSentsCount) + ' Sentences</button>' +
+          '</div>'
+        : '';
+
       return '<div class="card">' +
         '<div style="display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:12px;">' +
           '<div style="display:flex;align-items:center;gap:16px;">' +
@@ -11236,6 +11565,7 @@
           '<button type="button" class="legend-help-btn" data-action="audit-legend-toggle" data-color="all" data-side="' + panelSide + '" aria-expanded="' + (showDrawer ? 'true' : 'false') + '">? What do these colors mean?</button>' +
         '</div>' +
         (showDrawer ? renderColorMeaningGuide(sideTag) : '') +
+        truncNoticeHtml +
         '<div class="heatmap-box" aria-label="Sentence hallucination heatmap">' + heatHtml + '</div>' +
       '</div>';
     }
@@ -11485,7 +11815,7 @@
                   ? '<div class="card-flat" style="margin-top:10px;padding:10px;font-size:0.82rem;"><strong>Auto-Fix Changes Applied:</strong><ul style="margin:4px 0 0 18px;padding:0;">' + auditUI.autoFixedChanges.map(function (ch) { return '<li>' + esc(ch) + '</li>'; }).join('') + '</ul></div>'
                   : '') +
                 '<div class="btn-row" style="margin-top:10px;">' +
-                  '<button type="button" class="btn btn-primary btn-sm" data-action="audit-ai-autofix"' + (auditUI.autoFixBusy ? ' disabled' : '') + '>' + (auditUI.autoFixBusy ? 'AI Fixing Passage…' : 'AI Auto-Fix Passage') + '</button>' +
+                  '<button type="button" class="btn btn-primary btn-sm" data-action="audit-ai-autofix" aria-busy="' + ((auditUI.autoFixBusy || auditUI.busy) ? 'true' : 'false') + '"' + ((auditUI.autoFixBusy || auditUI.busy) ? ' disabled' : '') + '>' + (auditUI.autoFixBusy ? 'AI Fixing Passage…' : (auditUI.busy ? 'Re-Auditing…' : 'AI Auto-Fix Passage')) + '</button>' +
                   '<button type="button" class="btn btn-sm" data-action="copy-rewrite-prompt">Copy Rewrite Prompt</button>' +
                   '<button type="button" class="btn btn-sm" data-action="audit-send-enhancer">Customize in Prompt Enhancer →</button>' +
                 '</div>' +
@@ -11505,11 +11835,12 @@
                   const scoreCol = a.trustScore >= 75 ? 'var(--green)' : a.trustScore >= 48 ? 'var(--amber)' : 'var(--red)';
                   const hasFull = !!(a.report || (a.reportA && a.reportB));
                   const dateLbl = a.timestamp ? String(a.timestamp).slice(0, 16).replace('T', ' ') : '';
+                  const tally = resolveAuditTally(a);
                   return '<div class="card-flat" style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:10px 12px;">' +
                     '<div style="flex:1;min-width:220px;">' +
                       '<div class="meta-row mono" style="font-size:0.74rem;">' +
                         '<strong style="color:' + scoreCol + ';">Trust ' + a.trustScore + '/100</strong>' +
-                        '<span>·</span><span>✓ ' + ((a.counts && a.counts.green) || 0) + ' · ! ' + ((a.counts && a.counts.amber) || 0) + ' · ✕ ' + ((a.counts && a.counts.red) || 0) + '</span>' +
+                        '<span>·</span><span>✓ ' + tally.green + ' · ! ' + tally.amber + ' · ✕ ' + tally.red + '</span>' +
                         (dateLbl ? '<span>·</span><span class="subtle">' + esc(dateLbl) + '</span>' : '') +
                       '</div>' +
                       '<div style="font-size:0.86rem;margin-top:3px;">' + esc(a.excerpt || 'AI Hallucination Audit') + '</div>' +
@@ -11533,7 +11864,7 @@
             renderMicBannerHtml('audit-input-a') +
             '<div class="btn-row" style="margin-top:12px;justify-content:space-between;">' +
               '<div class="btn-row">' +
-                '<button type="button" class="btn btn-primary" data-action="run-audit"' + (auditUI.busy ? ' disabled' : '') + '>' + (auditUI.busy ? 'Scanning sentences…' : 'Catch Hallucinations') + '</button>' +
+                '<button type="button" class="btn btn-primary" data-action="run-audit" aria-busy="' + ((auditUI.busy || auditUI.autoFixBusy) ? 'true' : 'false') + '"' + ((auditUI.busy || auditUI.autoFixBusy) ? ' disabled' : '') + '>' + (auditUI.busy ? 'Scanning sentences…' : 'Catch Hallucinations') + '</button>' +
                 '<button type="button" class="btn btn-sm" data-action="audit-sample" data-sample="cyber">Cyber Sample</button>' +
                 '<button type="button" class="btn btn-sm" data-action="audit-sample" data-sample="space">Space Sample</button>' +
               '</div>' +
@@ -11635,7 +11966,7 @@
             '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;"><label class="field-label" for="audit-input-b" style="margin-bottom:0;">AI Answer B (e.g., ChatGPT)</label>' + renderMicButtonHtml('audit-input-b', 'Mic') + '</div><textarea id="audit-input-b" style="min-height:135px;">' + esc(auditUI.textB) + '</textarea>' + renderMicBannerHtml('audit-input-b') + '</div>' +
           '</div>' +
           '<div class="btn-row" style="margin-bottom:18px;">' +
-            '<button type="button" class="btn btn-primary" data-action="run-audit-compare" aria-label="Run Side-by-Side Comparison of 2 AI Answers"' + (auditUI.busy ? ' disabled' : '') + '>' + (auditUI.busy ? 'Comparing both answers…' : 'Run Side-by-Side Comparison') + '</button>' +
+            '<button type="button" class="btn btn-primary" data-action="run-audit-compare" aria-label="Run Side-by-Side Comparison of 2 AI Answers" aria-busy="' + ((auditUI.busy || auditUI.autoFixBusy) ? 'true' : 'false') + '"' + ((auditUI.busy || auditUI.autoFixBusy) ? ' disabled' : '') + '>' + (auditUI.busy ? 'Comparing both answers…' : 'Run Side-by-Side Comparison') + '</button>' +
             '<button type="button" class="btn btn-sm" data-action="audit-swap-compare">Swap A ↔ B</button>' +
             '<button type="button" class="btn btn-sm" data-action="audit-load-compare-sample">Load Comparison Sample</button>' +
             (!(auditUI.resultA && auditUI.resultB) ? '<button type="button" class="btn btn-sm" data-action="audit-legend-toggle" data-color="all" aria-expanded="' + (auditUI.legendOpen ? 'true' : 'false') + '">? What do these colors mean?</button>' : '') +
@@ -11662,6 +11993,7 @@
     }
 
     async function executeSingleAudit(overrideText, opts) {
+      if (auditUI.busy) return;
       stopVoiceInput(true);
       const keepAutoFix = !!(opts && opts.keepAutoFix);
       const ta = document.getElementById('audit-input-a');
@@ -11686,7 +12018,7 @@
       setCoreSignal('scanning', 'AUDITING');
       renderCurrentRoute();
       try {
-        const res = await auditPassage(txt);
+        const res = await auditPassage(txt, { analyzeAll: Boolean(opts && opts.analyzeAll) });
         const persisted = Object.assign({}, res, { text: txt });
         auditUI.resultA = persisted;
         auditUI.selectedIdx = 0;
@@ -11694,21 +12026,42 @@
           auditUI.autoFixAfterScore = res.trustScore;
         }
         state.lastAuditReport = persisted;
-        state.audits.unshift({
-          id: res.id,
+        if (!Array.isArray(state.audits)) state.audits = [];
+        if (!Array.isArray(state.auditedPassageHashes)) state.auditedPassageHashes = [];
+        const reportHash = computeAuditReportHash('single', txt, '');
+        const existingIdx = state.audits.findIndex(function (a) {
+          return a && (a.hash === reportHash || (a.mode !== 'compare' && computeAuditReportHash('single', a.text || a.excerpt || '', '') === reportHash));
+        });
+        const alreadyRewarded = state.auditedPassageHashes.indexOf(reportHash) !== -1 || existingIdx !== -1;
+        const nextRecord = sanitizeAuditRecord({
+          id: existingIdx !== -1 && state.audits[existingIdx].id ? state.audits[existingIdx].id : res.id,
+          hash: reportHash,
           timestamp: res.timestamp,
           mode: 'single',
           excerpt: res.excerpt,
           trustScore: res.trustScore,
-          counts: res.counts,
+          counts: resolveAuditTally(res),
           text: txt,
           report: persisted
         });
-        if (state.audits.length > 12) state.audits.pop();
+        state.audits = state.audits.filter(function (a) {
+          return !a || (a.hash !== reportHash && !(a.mode !== 'compare' && computeAuditReportHash('single', a.text || a.excerpt || '', '') === reportHash));
+        });
+        state.audits.unshift(nextRecord);
+        if (state.audits.length > 12) state.audits = state.audits.slice(0, 12);
+        if (!alreadyRewarded) {
+          state.auditedPassageHashes.unshift(reportHash);
+          if (state.auditedPassageHashes.length > 80) state.auditedPassageHashes = state.auditedPassageHashes.slice(0, 80);
+        }
         saveState();
         unlockAchievement('audit_eye');
         SFX.stamp();
-        addXP(25, 'Caught AI Hallucination Audit');
+        if (!(opts && opts.analyzeAll) && !alreadyRewarded) {
+          addXP(25, 'Caught AI Hallucination Audit');
+        }
+        if (res.isTruncated) {
+          toast('Showing ' + res.analyzedSentences + ' of ' + res.totalSentences + ' sentences. Use "Analyze All" to scan the full passage.', 'warn');
+        }
         const auditSignal = res.counts && res.counts.red > 0 ? 'refuted' : (res.trustScore >= 75 ? 'verified' : 'partial');
         setCoreSignal(auditSignal, undefined, 9500);
       } catch (err) {
@@ -11726,7 +12079,8 @@
       }
     }
 
-    async function executeCompareAudit(overrideA, overrideB) {
+    async function executeCompareAudit(overrideA, overrideB, opts) {
+      if (auditUI.busy) return;
       stopVoiceInput(true);
       const ta = document.getElementById('audit-input-a');
       const tb = document.getElementById('audit-input-b');
@@ -11749,8 +12103,9 @@
       setCoreSignal('scanning', 'COMPARING');
       renderCurrentRoute();
       try {
-        const rA = await auditPassage(tA);
-        const rB = await auditPassage(tB);
+        const passOpts = { analyzeAll: Boolean(opts && opts.analyzeAll) };
+        const rA = await auditPassage(tA, passOpts);
+        const rB = await auditPassage(tB, passOpts);
         const pA = Object.assign({}, rA, { text: tA });
         const pB = Object.assign({}, rB, { text: tB });
         auditUI.resultA = pA;
@@ -11758,8 +12113,16 @@
         auditUI.selectedIdx = 0;
         auditUI.compareSide = rA.trustScore <= rB.trustScore ? 'A' : 'B';
         state.lastAuditReport = pA;
-        state.audits.unshift({
-          id: uid(),
+        if (!Array.isArray(state.audits)) state.audits = [];
+        if (!Array.isArray(state.auditedPassageHashes)) state.auditedPassageHashes = [];
+        const reportHash = computeAuditReportHash('compare', tA, tB);
+        const existingIdx = state.audits.findIndex(function (a) {
+          return a && (a.hash === reportHash || (a.mode === 'compare' && computeAuditReportHash('compare', a.textA || '', a.textB || '') === reportHash));
+        });
+        const alreadyRewarded = state.auditedPassageHashes.indexOf(reportHash) !== -1 || existingIdx !== -1;
+        const nextRecord = sanitizeAuditRecord({
+          id: existingIdx !== -1 && state.audits[existingIdx].id ? state.audits[existingIdx].id : uid(),
+          hash: reportHash,
           timestamp: new Date().toISOString(),
           mode: 'compare',
           excerpt: 'Compare: A (' + rA.trustScore + ') vs B (' + rB.trustScore + ')',
@@ -11770,11 +12133,27 @@
           reportA: pA,
           reportB: pB
         });
-        if (state.audits.length > 12) state.audits.pop();
+        state.audits = state.audits.filter(function (a) {
+          return !a || (a.hash !== reportHash && !(a.mode === 'compare' && computeAuditReportHash('compare', a.textA || '', a.textB || '') === reportHash));
+        });
+        state.audits.unshift(nextRecord);
+        if (state.audits.length > 12) state.audits = state.audits.slice(0, 12);
+        if (!alreadyRewarded) {
+          state.auditedPassageHashes.unshift(reportHash);
+          if (state.auditedPassageHashes.length > 80) state.auditedPassageHashes = state.auditedPassageHashes.slice(0, 80);
+        }
         saveState();
         unlockAchievement('audit_eye');
         SFX.stamp();
-        addXP(35, 'Compared two AI answers');
+        if (!(opts && opts.analyzeAll) && !alreadyRewarded) {
+          addXP(35, 'Compared two AI answers');
+        }
+        if (rA.isTruncated || rB.isTruncated) {
+          const notes = [];
+          if (rA.isTruncated) notes.push('Answer A: ' + rA.analyzedSentences + ' of ' + rA.totalSentences);
+          if (rB.isTruncated) notes.push('Answer B: ' + rB.analyzedSentences + ' of ' + rB.totalSentences);
+          toast('Showing ' + notes.join(' · ') + ' sentences. Click "Analyze All" to scan the rest.', 'warn');
+        }
         const anyRed = (rA.counts.red + rB.counts.red) > 0;
         const avgTrust = Math.round((rA.trustScore + rB.trustScore) / 2);
         setCoreSignal(anyRed ? 'refuted' : (avgTrust >= 75 ? 'verified' : 'partial'), undefined, 9500);
@@ -12305,8 +12684,23 @@
     function handleQuizFileSelect(file) {
       if (!file) return;
       quizUI.uploadError = '';
+      const clearQuizFileInput = function () {
+        const inp = document.getElementById('quiz-file-input');
+        if (inp) inp.value = '';
+      };
+      if (file.size === 0) {
+        clearQuizUpload();
+        clearQuizFileInput();
+        quizUI.uploadError = 'File "' + (file.name || 'selected file') + '" is empty (0 bytes). Please upload a non-empty PDF, PNG, JPG, or WebP file.';
+        toast(quizUI.uploadError, 'warn');
+        renderCurrentRoute();
+        return;
+      }
       if (file.size > 8 * 1024 * 1024) {
+        clearQuizUpload();
+        clearQuizFileInput();
         quizUI.uploadError = 'File "' + file.name + '" exceeds the 8 MB upload limit.';
+        toast(quizUI.uploadError, 'warn');
         renderCurrentRoute();
         return;
       }
@@ -12315,7 +12709,10 @@
       const isPdf = mime === 'application/pdf' || lower.endsWith('.pdf');
       const isImg = mime === 'image/png' || mime === 'image/jpeg' || mime === 'image/webp' || /\.(png|jpe?g|webp)$/i.test(lower);
       if (!isPdf && !isImg) {
+        clearQuizUpload();
+        clearQuizFileInput();
         quizUI.uploadError = 'Unsupported file type. Please upload a PDF, PNG, JPG, or WebP file.';
+        toast(quizUI.uploadError, 'warn');
         renderCurrentRoute();
         return;
       }
@@ -16813,10 +17210,8 @@
           const ts = a.timestamp ? String(a.timestamp).slice(0, 16).replace('T', ' ') + ' UTC' : '—';
           const modeLbl = a.mode === 'compare' ? 'Compare A vs B' : 'Single Audit';
           const trustVal = Math.max(0, Math.min(100, Math.round(Number(a.trustScore) || 0)));
-          const cGreen = (a.counts && Number(a.counts.green)) || 0;
-          const cAmber = (a.counts && Number(a.counts.amber)) || 0;
-          const cRed = (a.counts && Number(a.counts.red)) || 0;
-          lines.push('| ' + (idx + 1) + ' | ' + mdCell(ts) + ' | ' + modeLbl + ' | ' + mdCell(a.excerpt || 'AI Hallucination Audit') + ' | **' + trustVal + '/100** | ' + cGreen + ' | ' + cAmber + ' | ' + cRed + ' |');
+          const tally = resolveAuditTally(a);
+          lines.push('| ' + (idx + 1) + ' | ' + mdCell(ts) + ' | ' + modeLbl + ' | ' + mdCell(a.excerpt || 'AI Hallucination Audit') + ' | **' + trustVal + '/100** | ' + tally.green + ' | ' + tally.amber + ' | ' + tally.red + ' |');
         });
       } else {
         lines.push('', '_No hallucination audits logged yet._');
@@ -16921,13 +17316,14 @@
             };
           }),
           a: stats.audits.slice(0, auditLimit).map(function (a) {
+            const tally = resolveAuditTally(a);
             return {
               e: String(a.excerpt || '').slice(0, 160),
               s: Math.max(0, Math.min(100, Math.round(Number(a.trustScore) || 0))),
               c: {
-                g: Math.max(0, Number(a.counts && a.counts.green) || 0),
-                a: Math.max(0, Number(a.counts && a.counts.amber) || 0),
-                r: Math.max(0, Number(a.counts && a.counts.red) || 0)
+                g: tally.green,
+                a: tally.amber,
+                r: tally.red
               },
               t: String(a.timestamp || '').slice(0, 24)
             };
@@ -17298,11 +17694,14 @@
                   '<div class="mono subtle" style="font-size:0.7rem;">TRUST SCORE</div>' +
                   '<strong class="mono" style="font-size:1.15rem;color:' + scoreCol + ';">' + score + '/100</strong>' +
                 '</div>' +
-                '<div class="mono" style="font-size:0.82rem;">' +
-                  '<span style="color:var(--green);">Corroborated ' + ((auditItem.counts && auditItem.counts.green != null) ? auditItem.counts.green : (auditItem.supported || 0)) + '</span> · ' +
-                  '<span style="color:var(--amber);">Uncertain ' + ((auditItem.counts && auditItem.counts.amber != null) ? auditItem.counts.amber : ((auditItem.partial || 0) + (auditItem.unverified || 0))) + '</span> · ' +
-                  '<span style="color:var(--red);">Disputed ' + ((auditItem.counts && auditItem.counts.red != null) ? auditItem.counts.red : (auditItem.contradicted || 0)) + '</span>' +
-                '</div>' +
+                (function () {
+                  const inspTally = resolveAuditTally(auditItem);
+                  return '<div class="mono" style="font-size:0.82rem;">' +
+                    '<span style="color:var(--green);">Corroborated ' + inspTally.green + '</span> · ' +
+                    '<span style="color:var(--amber);">Uncertain ' + inspTally.amber + '</span> · ' +
+                    '<span style="color:var(--red);">Disputed ' + inspTally.red + '</span>' +
+                  '</div>';
+                })() +
                 '<div class="mono subtle" style="font-size:0.74rem;">' + esc(dt) + '</div>' +
               '</div>' +
 
@@ -17845,13 +18244,11 @@
                   const hasFull = !!(a.report || (a.reportA && a.reportB));
                   const dt = a.timestamp ? String(a.timestamp).slice(0, 16).replace('T', ' ') : '—';
                   const isSel = reportUI.inspector && reportUI.inspector.kind === 'audit' && reportUI.inspector.idx === idx;
-                  const okCnt = (a.counts && a.counts.green != null) ? a.counts.green : (a.supported || 0);
-                  const warnCnt = (a.counts && a.counts.amber != null) ? a.counts.amber : ((a.partial || 0) + (a.unverified || 0));
-                  const errCnt = (a.counts && a.counts.red != null) ? a.counts.red : (a.contradicted || 0);
+                  const tally = resolveAuditTally(a);
                   return '<tr class="dossier-row-clickable' + (isSel ? ' is-selected' : '') + '" data-action="report-inspect-audit" data-idx="' + idx + '">' +
                     '<td data-label="Audited Passage" data-stack="1" style="min-width:210px;max-width:380px;font-weight:500;">' + esc(a.excerpt || a.snippet || 'Hallucination Audit Record') + '</td>' +
                     '<td data-label="Trust Score" class="mono" style="white-space:nowrap;"><strong style="color:' + scoreCol + ';">' + a.trustScore + '/100</strong></td>' +
-                    '<td data-label="Sentence Tally" class="mono" style="white-space:nowrap;font-size:0.78rem;">' + okCnt + ' ok · ' + warnCnt + ' warn · ' + errCnt + ' err</td>' +
+                    '<td data-label="Sentence Tally" class="mono" style="white-space:nowrap;font-size:0.78rem;">' + tally.green + ' ok · ' + tally.amber + ' warn · ' + tally.red + ' err</td>' +
                     '<td data-label="Timestamp" class="mono subtle" style="white-space:nowrap;font-size:0.76rem;">' + esc(dt) + '</td>' +
                     '<td data-label="Action" data-actions="1" class="no-print" style="white-space:nowrap;text-align:right;">' +
                       '<div style="display:inline-flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;">' +
@@ -18409,15 +18806,40 @@
       { id: 'cmd-recheck', label: 'Re-check Live Wikipedia API connection', tag: 'Network', run: function () { checkConnectivity(false); } }
     ];
 
+    let cmdkActiveIdx = 0;
+    let cmdkFilteredItems = CMD_ITEMS.slice();
+
+    function updateCmdActiveVisual() {
+      const ul = document.getElementById('cmdk-list');
+      if (!ul) return;
+      const btns = ul.querySelectorAll('.cmd-item');
+      btns.forEach(function (b, idx) {
+        const isActive = idx === cmdkActiveIdx;
+        b.classList.toggle('is-active', isActive);
+        b.setAttribute('aria-selected', isActive ? 'true' : 'false');
+        if (isActive && typeof b.scrollIntoView === 'function') {
+          try { b.scrollIntoView({ block: 'nearest' }); } catch (_e) {}
+        }
+      });
+    }
+
+    function executeCmdItem(cmd) {
+      closeCmdK();
+      if (cmd && typeof cmd.run === 'function') {
+        cmd.run();
+      }
+    }
+
     function renderCmdList(query) {
       const ul = document.getElementById('cmdk-list');
       if (!ul) return;
       const q = (query || '').trim().toLowerCase();
-      const filtered = CMD_ITEMS.filter(function (c) {
+      cmdkFilteredItems = CMD_ITEMS.filter(function (c) {
         return !q || c.label.toLowerCase().indexOf(q) !== -1 || c.tag.toLowerCase().indexOf(q) !== -1;
       });
-      ul.innerHTML = filtered.map(function (c) {
-        return '<li><button type="button" class="cmd-item" data-action="run-cmd" data-cmd="' + c.id + '"><span>' + esc(c.label) + '</span><span class="mono subtle" style="font-size:0.74rem;">' + esc(c.tag) + '</span></button></li>';
+      cmdkActiveIdx = 0;
+      ul.innerHTML = cmdkFilteredItems.map(function (c, idx) {
+        return '<li><button type="button" class="cmd-item' + (idx === 0 ? ' is-active' : '') + '" aria-selected="' + (idx === 0 ? 'true' : 'false') + '" data-action="run-cmd" data-cmd="' + c.id + '" data-cmd-idx="' + idx + '"><span>' + esc(c.label) + '</span><span class="mono subtle" style="font-size:0.74rem;">' + esc(c.tag) + '</span></button></li>';
       }).join('') || '<li class="muted" style="padding:10px;">No matching commands.</li>';
     }
 
@@ -18430,6 +18852,7 @@
       m.setAttribute('role', 'dialog');
       m.setAttribute('aria-modal', 'true');
       m.classList.add('open');
+      cmdkActiveIdx = 0;
       if (inp) { inp.value = ''; renderCmdList(''); window.setTimeout(function () { inp.focus(); }, 20); }
     }
 
@@ -19000,7 +19423,13 @@
         const inp = document.getElementById('fc-topic-input');
         const t = (inp ? inp.value : studioUI.fcTopicInput || '').trim();
         studioUI.fcTopicInput = t;
-        buildAiFlashcardsFromNotes(t, t || 'AI Study Deck');
+        if (!t) {
+          SFX.click();
+          toast('Please enter a topic first to generate flashcards.', 'warn');
+          if (inp && typeof inp.focus === 'function') inp.focus();
+          return;
+        }
+        buildAiFlashcardsFromNotes(t, t, { isTopicMode: true });
         return;
       }
       if (action === 'studio-fc-wiki-topic') {
@@ -19246,9 +19675,24 @@
           if (rawEl && typeof rawEl.focus === 'function') rawEl.focus();
           return;
         }
+        if (isLikelyGibberishTopic(rawVal) && splitIntoSentences(rawVal).length === 0) {
+          SFX.click();
+          toast('Enter a clear prompt or topic (not gibberish or symbols) before enhancing.', 'warn');
+          if (rawEl && typeof rawEl.focus === 'function') rawEl.focus();
+          return;
+        }
         const built = buildEnhancedPrompt();
+        if (built.isEmpty || !built.enhanced) {
+          toast('Enter a rough prompt or topic first before copying an enhanced prompt.', 'warn');
+          return;
+        }
         copyText(built.enhanced, 'Enhanced Anti-Hallucination Prompt');
-        addXP(10, 'Generated Enhanced Prompt');
+        const enhancerKey = rawVal.toLowerCase().replace(/\s+/g, ' ');
+        if (!auditUI.rewardedEnhancerKeys) auditUI.rewardedEnhancerKeys = new Set();
+        if (!auditUI.rewardedEnhancerKeys.has(enhancerKey)) {
+          auditUI.rewardedEnhancerKeys.add(enhancerKey);
+          addXP(10, 'Generated Enhanced Prompt');
+        }
         return;
       }
       if (action === 'audit-send-verify') {
@@ -19269,6 +19713,14 @@
       }
       if (action === 'run-audit') { executeSingleAudit(); return; }
       if (action === 'run-audit-compare') { executeCompareAudit(); return; }
+      if (action === 'audit-analyze-all') {
+        if (auditUI.mode === 'compare') {
+          executeCompareAudit(auditUI.textA, auditUI.textB, { analyzeAll: true });
+        } else {
+          executeSingleAudit(auditUI.textA, { analyzeAll: true });
+        }
+        return;
+      }
       if (action === 'audit-load-compare-sample') {
         auditUI.textA = COMPARE_SAMPLE.a;
         auditUI.textB = COMPARE_SAMPLE.b;
@@ -19335,7 +19787,7 @@
         return;
       }
       if (action === 'audit-ai-autofix') {
-        if (!auditUI.resultA || auditUI.autoFixBusy) return;
+        if (!auditUI.resultA || auditUI.autoFixBusy || auditUI.busy) return;
         const auditSnapshot = auditUI.resultA;
         const beforeScore = Number(auditSnapshot.trustScore) || 0;
         const originalText = auditUI.textA;
@@ -19367,47 +19819,46 @@
           let changesSummary = [];
           let engineLabel = 'AI Auto-Fix';
           try {
-            const resp = await debouncedAiFetch('/api/ai/automate', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                task: 'auto-rewrite',
-                text: originalText,
-                issues: issues,
-                contradictions: contradictions
-              })
-            }, { key: 'ai-auto-rewrite', cooldownMs: 1500 });
-            const parsedResp = await safeParseJsonResponse(resp);
-            if (parsedResp.ok && parsedResp.data && typeof parsedResp.data.rewrittenText === 'string' && parsedResp.data.rewrittenText.trim()) {
-              const enforced = enforceEvidenceValuesClient(
-                parsedResp.data.rewrittenText.trim(),
-                contradictions,
-                Array.isArray(parsedResp.data.changesSummary) ? parsedResp.data.changesSummary : []
-              );
-              rewrittenText = enforced.rewrittenText;
-              changesSummary = enforced.changesSummary;
-              setVeritasRuntimeMode(parsedResp.data.fallbackUsed ? 'local-fallback' : 'live-ai');
-              if (parsedResp.data.fallbackUsed) engineLabel = 'Local Fallback';
+            try {
+              const resp = await debouncedAiFetch('/api/ai/automate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  task: 'auto-rewrite',
+                  text: originalText,
+                  issues: issues,
+                  contradictions: contradictions
+                })
+              }, { key: 'ai-auto-rewrite', cooldownMs: 1500 });
+              const parsedResp = await safeParseJsonResponse(resp);
+              if (parsedResp.ok && parsedResp.data && typeof parsedResp.data.rewrittenText === 'string' && parsedResp.data.rewrittenText.trim()) {
+                const enforced = enforceEvidenceValuesClient(
+                  parsedResp.data.rewrittenText.trim(),
+                  contradictions,
+                  Array.isArray(parsedResp.data.changesSummary) ? parsedResp.data.changesSummary : []
+                );
+                rewrittenText = enforced.rewrittenText;
+                changesSummary = enforced.changesSummary;
+                setVeritasRuntimeMode(parsedResp.data.fallbackUsed ? 'local-fallback' : 'live-ai');
+                if (parsedResp.data.fallbackUsed) engineLabel = 'Local Fallback';
+              }
+            } catch (_err) {
+              // Fall through cleanly to deterministic local rewrite fallback
             }
-          } catch (_err) {
-            // Fall through cleanly to deterministic local rewrite fallback
-          }
 
-          if (!rewrittenText) {
-            const localRes = localAutoFixPassage(originalText, auditSnapshot);
-            rewrittenText = localRes.rewrittenText;
-            changesSummary = localRes.changesSummary;
-            engineLabel = 'Local Fallback';
-            setVeritasRuntimeMode('local-fallback');
-          }
+            if (!rewrittenText) {
+              const localRes = localAutoFixPassage(originalText, auditSnapshot);
+              rewrittenText = localRes.rewrittenText;
+              changesSummary = localRes.changesSummary;
+              engineLabel = 'Local Fallback';
+              setVeritasRuntimeMode('local-fallback');
+            }
 
-          try {
             auditUI.textA = rewrittenText;
             auditUI.autoFixedChanges = changesSummary;
             auditUI.autoFixBeforeScore = beforeScore;
             auditUI.autoFixAfterScore = null;
             auditUI.autoFixEngine = engineLabel;
-            auditUI.autoFixBusy = false;
             const taFix = document.getElementById('audit-input-a');
             if (taFix) taFix.value = rewrittenText;
             await executeSingleAudit(rewrittenText, { keepAutoFix: true });
@@ -19415,10 +19866,10 @@
             auditUI.autoFixAfterScore = afterScore;
             const delta = afterScore - beforeScore;
             toast(engineLabel + ' complete: Trust ' + beforeScore + '/100 → ' + afterScore + '/100 (' + (delta >= 0 ? '+' : '') + delta + ' pts).', 'good');
-            renderCurrentRoute();
           } catch (err) {
-            auditUI.autoFixBusy = false;
             toast(err && err.message ? err.message : 'Auto-Fix re-audit failed.', 'warn');
+          } finally {
+            auditUI.autoFixBusy = false;
             renderCurrentRoute();
           }
         })();
@@ -20481,7 +20932,22 @@
         window.setTimeout(function () { runVerificationFromInput(rec.claim); }, 40);
         return;
       }
-      if (action === 'report-toggle-edit') { reportUI.editMode = !reportUI.editMode; SFX.click(); renderCurrentRoute(); return; }
+      if (action === 'report-toggle-edit') {
+        reportUI.editMode = !reportUI.editMode;
+        if (!reportUI.editMode) saveState();
+        SFX.click();
+        renderCurrentRoute();
+        if (reportUI.editMode) {
+          window.setTimeout(function () {
+            const titleEl = document.getElementById('rm-title');
+            if (titleEl) {
+              titleEl.focus();
+              try { titleEl.select(); } catch (_e) {}
+            }
+          }, 20);
+        }
+        return;
+      }
       if (action === 'report-export-toggle') { reportUI.exportMenuOpen = !reportUI.exportMenuOpen; SFX.click(); renderCurrentRoute(); return; }
       if (action === 'report-share-link') {
         reportUI.exportMenuOpen = false;
@@ -20803,15 +21269,78 @@
         openCmdK();
         return;
       }
+      const cmdkModal = document.getElementById('cmdk-modal');
+      const cmdkOpen = Boolean(cmdkModal && cmdkModal.classList.contains('open'));
+      if (cmdkOpen) {
+        if (ev.key === 'Escape') {
+          ev.preventDefault();
+          closeCmdK();
+          return;
+        }
+        if (ev.key === 'ArrowDown' && cmdkFilteredItems.length) {
+          ev.preventDefault();
+          cmdkActiveIdx = (cmdkActiveIdx + 1) % cmdkFilteredItems.length;
+          updateCmdActiveVisual();
+          return;
+        }
+        if (ev.key === 'ArrowUp' && cmdkFilteredItems.length) {
+          ev.preventDefault();
+          cmdkActiveIdx = (cmdkActiveIdx - 1 + cmdkFilteredItems.length) % cmdkFilteredItems.length;
+          updateCmdActiveVisual();
+          return;
+        }
+        if (ev.key === 'Enter') {
+          ev.preventDefault();
+          const focusedCmdBtn = target && target.closest ? target.closest('.cmd-item[data-cmd]') : null;
+          let chosen = null;
+          if (focusedCmdBtn) {
+            const focusedId = focusedCmdBtn.getAttribute('data-cmd');
+            chosen = CMD_ITEMS.find(function (c) { return c.id === focusedId; }) || null;
+          }
+          if (!chosen && cmdkFilteredItems.length) {
+            chosen = cmdkFilteredItems[cmdkActiveIdx] || cmdkFilteredItems[0];
+          }
+          if (chosen) {
+            executeCmdItem(chosen);
+          } else {
+            closeCmdK();
+          }
+          return;
+        }
+      }
+
       if (ev.key === 'Escape') {
         hideHeatmapTooltip();
         closeCmdK();
         closeModal();
+        let shouldRerender = false;
+        if (reportUI.editMode) {
+          if (target && target.hasAttribute && target.hasAttribute('data-report-meta')) {
+            const field = target.getAttribute('data-report-meta');
+            if (!state.reportMeta) state.reportMeta = {};
+            state.reportMeta[field] = target.value;
+          }
+          saveState();
+          reportUI.editMode = false;
+          shouldRerender = true;
+        }
         if (reportUI.inspector || reportUI.exportMenuOpen) {
           reportUI.inspector = null;
           reportUI.exportMenuOpen = false;
-          renderCurrentRoute();
+          shouldRerender = true;
         }
+        if (shouldRerender) renderCurrentRoute();
+        return;
+      }
+      if (target && target.hasAttribute && target.hasAttribute('data-report-meta') && ev.key === 'Enter') {
+        ev.preventDefault();
+        const field = target.getAttribute('data-report-meta');
+        if (!state.reportMeta) state.reportMeta = {};
+        state.reportMeta[field] = target.value;
+        saveState();
+        reportUI.editMode = false;
+        SFX.click();
+        renderCurrentRoute();
         return;
       }
       if (ev.target && ev.target.id === 'home-verify-input' && ev.key === 'Enter') {
@@ -20976,6 +21505,18 @@
       hydrateSharedReportFromUrl();
       renderCurrentRoute();
       window.scrollTo(0, 0);
+    });
+
+    /* Sync localStorage state across open browser tabs */
+    window.addEventListener('storage', function (ev) {
+      if (ev && ev.key !== null && ev.key !== STORAGE_KEY) return;
+      state = loadState();
+      if (!auditUI.busy && !auditUI.autoFixBusy) {
+        auditUI.resultA = state.lastAuditReport || null;
+      }
+      applyTheme();
+      syncHeaderUI();
+      renderCurrentRoute();
     });
 
     /* Trigger Recharts resize when collapsible mastery details panel opens */

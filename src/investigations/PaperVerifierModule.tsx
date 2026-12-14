@@ -293,7 +293,15 @@ export function PaperVerifierModule({ initialText = '' }: { initialText?: string
 
   const readSelectedFile = (file: File) => {
     setError('');
+    if (file.size === 0) {
+      setSelectedFile(null);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      setError(`File "${file.name}" is empty (0 bytes). Please upload a non-empty PDF, DOCX, TXT, or Markdown file.`);
+      return;
+    }
     if (file.size > MAX_CLIENT_UPLOAD_BYTES) {
+      setSelectedFile(null);
+      if (fileInputRef.current) fileInputRef.current.value = '';
       setError(`File "${file.name}" is ${formatBytes(file.size)}, exceeding the 8 MB upload limit.`);
       return;
     }
@@ -304,6 +312,8 @@ export function PaperVerifierModule({ initialText = '' }: { initialText?: string
       lower.endsWith('.txt') ||
       lower.endsWith('.md');
     if (!okExt) {
+      setSelectedFile(null);
+      if (fileInputRef.current) fileInputRef.current.value = '';
       setError('Unsupported format. Please upload a PDF, DOCX, TXT, or Markdown (.md) file.');
       return;
     }
@@ -327,7 +337,9 @@ export function PaperVerifierModule({ initialText = '' }: { initialText?: string
 
   const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) readSelectedFile(file);
+    if (file) {
+      readSelectedFile(file);
+    }
   };
 
   const handleDrop = (e: DragEvent<HTMLDivElement>) => {
@@ -633,14 +645,14 @@ export function PaperVerifierModule({ initialText = '' }: { initialText?: string
                   fileInputRef.current?.click();
                 }
               }}
-              aria-label="Upload PDF or DOCX paper"
+              aria-label="Upload PDF, DOCX, TXT, or Markdown paper"
             >
               <input
                 id="pv-file-input"
                 ref={fileInputRef}
                 type="file"
-                accept=".pdf,.docx"
-                aria-label="Upload PDF or DOCX file"
+                accept=".pdf,.docx,.txt,.md"
+                aria-label="Upload PDF, DOCX, TXT, or Markdown file"
                 className="sr-only"
                 onChange={handleFileChange}
               />
@@ -652,8 +664,8 @@ export function PaperVerifierModule({ initialText = '' }: { initialText?: string
                 </div>
               ) : (
                 <div className="pv-file-picked">
-                  <strong>Drop a PDF or DOCX paper here</strong>
-                  <span>Or click to browse (.pdf, .docx) · Up to 8 MB · Extracts footnotes, references &amp; claims</span>
+                  <strong>Drop a PDF, DOCX, TXT, or MD paper here</strong>
+                  <span>Or click to browse (.pdf, .docx, .txt, .md) · Up to 8 MB · Extracts footnotes, references &amp; claims</span>
                 </div>
               )}
             </div>
