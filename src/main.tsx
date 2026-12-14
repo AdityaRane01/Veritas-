@@ -1,16 +1,8 @@
 import './index.css';
+import { lazy, Suspense } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import {
-  ArcadeStreakChart,
-  type ArcadeStreakSummary,
-  type StreakDayPoint,
-} from './ArcadeStreakChart.tsx';
-import {
-  FlashcardMasterySparkline,
-  type MasteryPoint,
-  type MasterySparklineSummary,
-} from './FlashcardMasterySparkline.tsx';
-import { HolographicCoreCanvas } from './spatial/HolographicCoreCanvas.tsx';
+import type { ArcadeStreakSummary, StreakDayPoint } from './ArcadeStreakChart.tsx';
+import type { MasteryPoint, MasterySparklineSummary } from './FlashcardMasterySparkline.tsx';
 import { SpatialShell } from './spatial/SpatialShell.tsx';
 import {
   spatialStore,
@@ -20,8 +12,31 @@ import {
   type SpatialModule,
   type SpatialTelemetry,
 } from './spatial/spatialStore.ts';
-import { PaperVerifierModule } from './investigations/PaperVerifierModule.tsx';
-import { extractPdfTextFromBytes } from './investigations/clientPaperVerifier.ts';
+
+// Code-split heavy Three.js, Recharts, and Paper Verifier bundles via React.lazy
+const HolographicCoreCanvas = lazy(() =>
+  import('./spatial/HolographicCoreCanvas.tsx').then((m) => ({
+    default: m.HolographicCoreCanvas,
+  }))
+);
+
+const PaperVerifierModule = lazy(() =>
+  import('./investigations/PaperVerifierModule.tsx').then((m) => ({
+    default: m.PaperVerifierModule,
+  }))
+);
+
+const ArcadeStreakChart = lazy(() =>
+  import('./ArcadeStreakChart.tsx').then((m) => ({
+    default: m.ArcadeStreakChart,
+  }))
+);
+
+const FlashcardMasterySparkline = lazy(() =>
+  import('./FlashcardMasterySparkline.tsx').then((m) => ({
+    default: m.FlashcardMasterySparkline,
+  }))
+);
 
 declare global {
   interface Window {
@@ -98,10 +113,14 @@ window.__VERITAS_SET_RUNTIME_MODE__ = (mode: RuntimeMode) => spatialStore.setRun
   spatialStore.setRuntimeMode('local-fallback');
 })();
 
-// Mount persistent 3D WebGL Holographic Intelligence Core ONCE behind the app
+// Mount persistent 3D WebGL Holographic Intelligence Core lazily behind the app
 const spatialBgHost = document.getElementById('veritas-spatial-bg');
 if (spatialBgHost) {
-  createRoot(spatialBgHost).render(<HolographicCoreCanvas />);
+  createRoot(spatialBgHost).render(
+    <Suspense fallback={null}>
+      <HolographicCoreCanvas />
+    </Suspense>
+  );
 }
 
 // Mount Top Telemetry Bar & Bottom Floating Orbital Dock ONCE
@@ -111,7 +130,7 @@ if (spatialChromeHost) {
 }
 
 // =========================================================================
-// URL & PDF PAPER VERIFIER (CITATION CHECKER) MOUNTING
+// URL & PDF PAPER VERIFIER (CITATION CHECKER) MOUNTING (LAZY-LOADED)
 // =========================================================================
 let activePaperRoot: Root | null = null;
 let activePaperContainer: HTMLElement | null = null;
@@ -149,7 +168,19 @@ function mountPaperVerifier(initialText?: string) {
   }
 
   activePaperRoot?.render(
-    <PaperVerifierModule initialText={initialText || ''} />
+    <Suspense
+      fallback={
+        <div className="inv-workspace-root">
+          <div className="card inv-loading-panel" role="status" aria-live="polite">
+            <span className="mono" style={{ fontSize: '0.84rem' }}>
+              Loading Paper &amp; Citation Verifier…
+            </span>
+          </div>
+        </div>
+      }
+    >
+      <PaperVerifierModule initialText={initialText || ''} />
+    </Suspense>
   );
 }
 
@@ -163,6 +194,7 @@ window.__VERITAS_EXTRACT_PDF_BASE64__ = async (base64: string): Promise<string> 
   for (let i = 0; i < bin.length; i++) {
     bytes[i] = bin.charCodeAt(i);
   }
+  const { extractPdfTextFromBytes } = await import('./investigations/clientPaperVerifier.ts');
   return extractPdfTextFromBytes(bytes);
 };
 
@@ -172,7 +204,7 @@ window.__VERITAS_GENERATE_PROJECT_PPT__ = async (): Promise<Blob> => {
 };
 
 // =========================================================================
-// EXISTING RECHARTS ISLANDS (Arcade Streak Chart & Flashcard Sparkline)
+// RECHARTS ISLANDS (Arcade Streak Chart & Flashcard Sparkline, LAZY-LOADED)
 // =========================================================================
 let activeRoot: Root | null = null;
 let activeContainer: HTMLElement | null = null;
@@ -200,7 +232,17 @@ function mountArcadeStreakChart(data: StreakDayPoint[], summary: ArcadeStreakSum
     activeRoot = createRoot(el);
     activeContainer = el;
   }
-  activeRoot?.render(<ArcadeStreakChart data={data} summary={summary} />);
+  activeRoot?.render(
+    <Suspense
+      fallback={
+        <div className="card-flat" style={{ padding: '14px', fontSize: '0.8rem' }}>
+          Loading retention chart…
+        </div>
+      }
+    >
+      <ArcadeStreakChart data={data} summary={summary} />
+    </Suspense>
+  );
 }
 
 let activeFcRoot: Root | null = null;
@@ -229,7 +271,17 @@ function mountFcSparkline(data: MasteryPoint[], summary: MasterySparklineSummary
     activeFcRoot = createRoot(el);
     activeFcContainer = el;
   }
-  activeFcRoot?.render(<FlashcardMasterySparkline data={data} summary={summary} />);
+  activeFcRoot?.render(
+    <Suspense
+      fallback={
+        <div className="card-flat" style={{ padding: '12px', fontSize: '0.78rem' }}>
+          Loading mastery sparkline…
+        </div>
+      }
+    >
+      <FlashcardMasterySparkline data={data} summary={summary} />
+    </Suspense>
+  );
 }
 
 window.__VERITAS_MOUNT_ARCADE_STREAK_CHART__ = mountArcadeStreakChart;

@@ -1,6 +1,3 @@
-import * as pdfjsLib from 'pdfjs-dist';
-import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
-import JSZip from 'jszip';
 import { isBlockedLocalOrPrivateHost, validatePublicPaperUrl } from './urlSafety.ts';
 
 export { isBlockedLocalOrPrivateHost, validatePublicPaperUrl };
@@ -89,11 +86,16 @@ const STOPWORDS = new Set([
 ]);
 
 let pdfWorkerConfigured = false;
-function ensurePdfWorker(): void {
+async function loadPdfJs() {
+  const [pdfjsLib, workerMod] = await Promise.all([
+    import('pdfjs-dist'),
+    import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
+  ]);
   if (!pdfWorkerConfigured) {
-    pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+    pdfjsLib.GlobalWorkerOptions.workerSrc = workerMod.default;
     pdfWorkerConfigured = true;
   }
+  return pdfjsLib;
 }
 
 function normalizeAscii(text: string): string {
@@ -284,7 +286,7 @@ function decodeBase64ToBytes(b64: string): Uint8Array {
 }
 
 export async function extractPdfTextFromBytes(bytes: Uint8Array): Promise<string> {
-  ensurePdfWorker();
+  const pdfjsLib = await loadPdfJs();
   const loadingTask = pdfjsLib.getDocument({
     data: bytes.slice(),
     useSystemFonts: true,
@@ -390,6 +392,7 @@ function extractTextFromWordXml(xmlStr: string): string {
 }
 
 export async function extractDocxTextFromBytes(bytes: Uint8Array): Promise<string> {
+  const { default: JSZip } = await import('jszip');
   const zip = await JSZip.loadAsync(bytes);
   const docFile = zip.file('word/document.xml');
   if (!docFile) {

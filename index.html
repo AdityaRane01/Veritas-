@@ -283,7 +283,7 @@
       flex: 1 0 auto;
       min-width: 0;
       max-width: 100%;
-      padding-bottom: var(--dock-clearance);
+      padding-bottom: max(7rem, calc(var(--dock-clearance) + 16px));
     }
 
     /* Empty space around UI panels stays pointer-events:none so users can orbit/drag the 3D core */
@@ -1751,6 +1751,42 @@
     .hm-sent.amber { background: var(--amber-soft); border-bottom-color: var(--amber-border); }
     .hm-sent.red { background: var(--red-soft); border-bottom-color: var(--red-border); }
     .pb-28 { padding-bottom: 7rem !important; }
+    .min-w-0 { min-width: 0; }
+    .break-words { word-break: break-word; overflow-wrap: break-word; }
+    .line-clamp-4 {
+      display: -webkit-box;
+      -webkit-line-clamp: 4;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .verdict-claim-heading {
+      min-width: 0;
+      max-width: 100%;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      text-wrap: pretty;
+    }
+    .verdict-claim-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      margin-top: 6px;
+      padding: 2px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border-soft);
+      background: var(--surface-2);
+      color: var(--teal);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 140ms var(--ease), border-color 140ms var(--ease);
+    }
+    .verdict-claim-toggle:hover,
+    .verdict-claim-toggle:focus-visible {
+      background: var(--teal-soft);
+      border-color: var(--teal-border);
+    }
     .hm-sent.amber:hover, .hm-sent.red:hover,
     .hm-sent.amber:focus-visible, .hm-sent.red:focus-visible {
       box-shadow: 0 0 0 1px var(--teal);
@@ -2125,20 +2161,22 @@
       top: calc(var(--header-h) + 12px);
       bottom: auto;
       right: 18px;
+      left: auto;
       z-index: 600;
       display: flex;
       flex-direction: column;
+      align-items: flex-end;
       gap: 8px;
-      max-width: 350px;
+      max-width: min(360px, calc(100vw - 24px));
       pointer-events: none;
     }
     @media (max-width: 640px) {
       .toast-region {
-        top: calc(var(--header-h) + 8px);
+        top: calc(var(--header-h) + 10px);
         bottom: auto;
         right: 12px;
-        left: 12px;
-        max-width: none;
+        left: auto;
+        max-width: min(340px, calc(100vw - 24px));
       }
     }
     .toast {
@@ -2470,12 +2508,15 @@
       min-width: 0;
     }
     .report-verdict-tag {
+      display: flex;
+      flex-wrap: wrap;
       font-size: 0.68rem;
       font-weight: 700;
       letter-spacing: 0.04em;
       white-space: normal;
       overflow-wrap: anywhere;
       word-break: break-word;
+      min-width: 0;
       max-width: 100%;
       flex: 0 1 auto;
       line-height: 1.4;
@@ -2489,10 +2530,12 @@
       .report-verdict-main {
         flex: 0 1 auto;
         width: 100%;
+        min-width: 0;
       }
       .report-verdict-tag {
         align-self: flex-start;
         width: 100%;
+        min-width: 0;
       }
     }
     .report-verdict-banner.good {
@@ -2656,6 +2699,9 @@
     }
     html[data-route="report"] .dossier-header {
       padding: 14px 16px !important;
+      min-width: 0;
+      max-width: 100%;
+      overflow-wrap: anywhere;
     }
     html[data-route="report"] .card-flat,
     html[data-route="report"] .attention-item {
@@ -2823,10 +2869,20 @@
     }
     .dossier-title-row {
       display: flex;
-      align-items: center;
+      align-items: flex-start;
       gap: 7px;
       flex-wrap: wrap;
       margin: 2px 0 2px;
+      min-width: 0;
+      max-width: 100%;
+    }
+    .dossier-title-row h2 {
+      flex: 1 1 0%;
+      min-width: 0;
+      max-width: 100%;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      text-wrap: pretty;
     }
     .dossier-edit-icon-btn {
       display: inline-flex;
@@ -4018,7 +4074,7 @@
 
   <!-- Main Spatial Content Stage (empty margins pass pointer events through to 3D core) -->
   <div class="spatial-stage">
-    <main id="app-main" tabindex="-1"></main>
+    <main id="app-main" class="pb-28" tabindex="-1"></main>
 
     <footer class="site-footer no-print">
       <div class="footer-inner">
@@ -8383,7 +8439,8 @@
       forgeGuess: null,
       forgeChecked: false,
       forgeStreak: 0,
-      showVault: false
+      showVault: false,
+      expandedClaims: {}
     };
 
     const groundingCache = new Map();
@@ -8736,14 +8793,20 @@
       }
 
       const verdictModeBadge = renderModeBadgeHtml(currentVeritasRuntimeMode);
+      const claimTextRaw = String(rec.claim || '');
+      const isLongClaim = claimTextRaw.length > 160 || claimTextRaw.split('\n').length > 3;
+      const isClaimExpanded = Boolean(verifyUI.expandedClaims && verifyUI.expandedClaims[rec.id]);
       return '<article class="verdict-card" data-verdict-id="' + esc(rec.id) + '">' +
         '<div class="verdict-header">' +
-          '<div style="flex:1;min-width:220px;">' +
+          '<div class="min-w-0" style="flex:1;min-width:0;">' +
             '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">' +
               '<span class="verdict-label ' + cls + '">' + sym + ' ' + esc(rec.verdictBadge || (rec.verdict + ' · ' + rec.confidence + '% confidence')) + '</span>' +
               verdictModeBadge +
             '</div>' +
-            '<h3 style="margin-top:6px;">“' + esc(rec.claim) + '”</h3>' +
+            '<h3 class="verdict-claim-heading break-words [overflow-wrap:anywhere]' + (isLongClaim && !isClaimExpanded ? ' line-clamp-4' : '') + '" style="margin-top:6px;">“' + esc(claimTextRaw) + '”</h3>' +
+            (isLongClaim
+              ? '<button type="button" class="verdict-claim-toggle" data-action="toggle-claim-expand" data-id="' + esc(rec.id) + '" aria-expanded="' + (isClaimExpanded ? 'true' : 'false') + '">' + (isClaimExpanded ? 'Show less' : 'Show more') + '</button>'
+              : '') +
           '</div>' +
           SVG.verdictStamp(rec.verdict) +
         '</div>' +
@@ -8975,6 +9038,7 @@
       verifyUI.progressText = 'Verifying…';
       verifyUI.truncatedInfo = null;
       verifyUI.results = [];
+      verifyUI.expandedClaims = {};
       setCoreSignal('scanning', 'SCANNING');
       renderCurrentRoute();
 
@@ -16551,12 +16615,12 @@
 
     function sanitizeDossierMeta(raw) {
       const m = (raw && typeof raw === 'object') ? raw : {};
-      const legacyTitle = String(m.projectTitle || '').trim();
+      const legacyTitle = String(m.projectTitle || '').trim().slice(0, 120);
       const title = (!legacyTitle || /B\.Tech|Assistant — Veritas/i.test(legacyTitle))
         ? 'Epistemic Verification Dossier'
         : legacyTitle;
-      const classification = String(m.classification || 'Institutional Intelligence Brief').trim();
-      const analystDesk = String(m.analystDesk || 'Veritas Research Desk').trim();
+      const classification = String(m.classification || 'Institutional Intelligence Brief').trim().slice(0, 80);
+      const analystDesk = String(m.analystDesk || 'Veritas Research Desk').trim().slice(0, 80);
       return { projectTitle: title, classification: classification, analystDesk: analystDesk };
     }
 
@@ -17964,17 +18028,17 @@
         '<div class="dossier-header" style="margin-bottom:0;display:flex;flex-direction:column;justify-content:space-between;">' +
           '<div>' +
             '<div class="dossier-head-row">' +
-              '<div class="dossier-head-main">' +
-                '<div class="mono subtle" style="font-size:0.72rem;letter-spacing:0.03em;">' + esc(meta.classification) + ' · ' + esc(meta.analystDesk) + '</div>' +
+              '<div class="dossier-head-main min-w-0">' +
+                '<div class="mono subtle min-w-0 break-words [overflow-wrap:anywhere]" style="font-size:0.72rem;letter-spacing:0.03em;">' + esc(meta.classification) + ' · ' + esc(meta.analystDesk) + '</div>' +
                 (reportUI.editMode
                   ? '<div class="grid-3" style="gap:10px;margin-top:8px;">' +
-                      '<div><label class="field-label" for="rm-title">Dossier Title</label><input type="text" id="rm-title" data-report-meta="projectTitle" value="' + esc(meta.projectTitle) + '" /></div>' +
-                      '<div><label class="field-label" for="rm-class">Classification</label><input type="text" id="rm-class" data-report-meta="classification" value="' + esc(meta.classification) + '" /></div>' +
-                      '<div><label class="field-label" for="rm-desk">Research Desk</label><input type="text" id="rm-desk" data-report-meta="analystDesk" value="' + esc(meta.analystDesk) + '" /></div>' +
+                      '<div class="min-w-0"><label class="field-label" for="rm-title">Dossier Title (max 120)</label><input type="text" id="rm-title" data-report-meta="projectTitle" maxlength="120" value="' + esc(meta.projectTitle) + '" /></div>' +
+                      '<div class="min-w-0"><label class="field-label" for="rm-class">Classification</label><input type="text" id="rm-class" data-report-meta="classification" maxlength="80" value="' + esc(meta.classification) + '" /></div>' +
+                      '<div class="min-w-0"><label class="field-label" for="rm-desk">Research Desk</label><input type="text" id="rm-desk" data-report-meta="analystDesk" maxlength="80" value="' + esc(meta.analystDesk) + '" /></div>' +
                     '</div>' +
                     '<div style="margin-top:8px;" class="no-print"><button type="button" class="btn btn-sm" data-action="report-toggle-edit">Done Editing</button></div>'
-                  : '<div class="dossier-title-row">' +
-                      '<h2 style="margin:0;font-size:1.25rem;line-height:1.2;">' + esc(meta.projectTitle) + '</h2>' +
+                  : '<div class="dossier-title-row min-w-0">' +
+                      '<h2 class="min-w-0 max-w-full break-words [overflow-wrap:anywhere]" style="margin:0;font-size:1.25rem;line-height:1.2;">' + esc(meta.projectTitle) + '</h2>' +
                       '<button type="button" class="dossier-edit-icon-btn no-print" data-action="report-toggle-edit" title="Edit dossier title and metadata" aria-label="Edit dossier title and metadata">' + editPencilSvg + '</button>' +
                     '</div>' +
                     '<div class="dossier-meta-strip" aria-label="Dossier evidence metadata">' +
@@ -18009,13 +18073,13 @@
               '</div>' +
             '</div>' +
 
-            '<div class="report-verdict-banner ' + bannerTone + '" style="margin-top:9px;">' +
-              '<div class="report-verdict-main">' +
+            '<div class="report-verdict-banner flex-wrap min-w-0 max-w-full ' + bannerTone + '" style="margin-top:9px;">' +
+              '<div class="report-verdict-main flex-wrap min-w-0">' +
                 '<span class="report-verdict-dot" style="background:' + bannerDotColor + ';" aria-hidden="true"></span>' +
-                '<strong class="report-verdict-text">' + esc(verdictPosture.label) + '</strong>' +
+                '<strong class="report-verdict-text min-w-0 break-words [overflow-wrap:anywhere]">' + esc(verdictPosture.label) + '</strong>' +
                 (!stats.hasAnyEvidence ? ' <button type="button" class="dossier-inline-link no-print" data-action="load-demo-workspace" style="flex-shrink:0;">Load Demo Workspace</button>' : '') +
               '</div>' +
-              '<span class="mono subtle report-verdict-tag">' + esc(verdictPosture.tag) + '</span>' +
+              '<span class="mono subtle report-verdict-tag flex-wrap whitespace-normal break-words [overflow-wrap:anywhere] min-w-0 max-w-full">' + esc(verdictPosture.tag) + '</span>' +
             '</div>' +
 
             proportionBarHtml +
@@ -19025,6 +19089,24 @@
         const targetTitle = btn.getAttribute('data-title') || '';
         const targetClaim = btn.getAttribute('data-claim') || verifyUI.input || '';
         runVerificationFromInput(targetClaim, targetTitle);
+        return;
+      }
+      if (action === 'toggle-claim-expand') {
+        const id = btn.getAttribute('data-id');
+        if (id) {
+          if (!verifyUI.expandedClaims) verifyUI.expandedClaims = {};
+          verifyUI.expandedClaims[id] = !verifyUI.expandedClaims[id];
+          const card = btn.closest('.verdict-card');
+          const heading = card ? card.querySelector('.verdict-claim-heading') : null;
+          if (heading) {
+            const expanded = !!verifyUI.expandedClaims[id];
+            heading.classList.toggle('line-clamp-4', !expanded);
+            btn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+            btn.textContent = expanded ? 'Show less' : 'Show more';
+          } else {
+            renderCurrentRoute();
+          }
+        }
         return;
       }
       if (action === 'toggle-pin-claim') {
@@ -21245,8 +21327,11 @@
       }
       if (el.hasAttribute('data-report-meta')) {
         const field = el.getAttribute('data-report-meta');
+        const maxLen = field === 'projectTitle' ? 120 : 80;
+        const clampedVal = String(el.value || '').slice(0, maxLen);
+        if (el.value !== clampedVal) el.value = clampedVal;
         if (!state.reportMeta) state.reportMeta = {};
-        state.reportMeta[field] = el.value;
+        state.reportMeta[field] = clampedVal;
         saveState();
         return;
       }
@@ -21317,8 +21402,9 @@
         if (reportUI.editMode) {
           if (target && target.hasAttribute && target.hasAttribute('data-report-meta')) {
             const field = target.getAttribute('data-report-meta');
+            const maxLen = field === 'projectTitle' ? 120 : 80;
             if (!state.reportMeta) state.reportMeta = {};
-            state.reportMeta[field] = target.value;
+            state.reportMeta[field] = String(target.value || '').slice(0, maxLen);
           }
           saveState();
           reportUI.editMode = false;
@@ -21335,8 +21421,9 @@
       if (target && target.hasAttribute && target.hasAttribute('data-report-meta') && ev.key === 'Enter') {
         ev.preventDefault();
         const field = target.getAttribute('data-report-meta');
+        const maxLen = field === 'projectTitle' ? 120 : 80;
         if (!state.reportMeta) state.reportMeta = {};
-        state.reportMeta[field] = target.value;
+        state.reportMeta[field] = String(target.value || '').slice(0, maxLen);
         saveState();
         reportUI.editMode = false;
         SFX.click();
