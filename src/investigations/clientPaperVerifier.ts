@@ -1,6 +1,9 @@
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import JSZip from 'jszip';
+import { isBlockedLocalOrPrivateHost, validatePublicPaperUrl } from './urlSafety.ts';
+
+export { isBlockedLocalOrPrivateHost, validatePublicPaperUrl };
 
 export interface MatchedRegistryRecord {
   registry: 'CrossRef' | 'OpenAlex' | 'arXiv' | 'Live Web' | 'None';
@@ -191,6 +194,9 @@ async function fetchViaBackendProxy(
   accept: 'json' | 'text',
   timeoutMs: number
 ): Promise<{ handled: boolean; data?: any; text?: string }> {
+  if (!validatePublicPaperUrl(url).ok) {
+    return { handled: true, data: null, text: '' };
+  }
   if (referenceProxyAvailable === false) return { handled: false };
   if (typeof window === 'undefined' || window.location.protocol === 'file:') {
     referenceProxyAvailable = false;
@@ -225,6 +231,7 @@ async function fetchViaBackendProxy(
 }
 
 async function fetchJsonWithTimeout(url: string, timeoutMs = 7000): Promise<any | null> {
+  if (!validatePublicPaperUrl(url).ok) return null;
   const proxied = await fetchViaBackendProxy(url, 'json', timeoutMs);
   if (proxied.handled) {
     return proxied.data ?? null;
@@ -248,6 +255,7 @@ async function fetchJsonWithTimeout(url: string, timeoutMs = 7000): Promise<any 
 }
 
 async function fetchTextWithTimeout(url: string, timeoutMs = 5500): Promise<string | null> {
+  if (!validatePublicPaperUrl(url).ok) return null;
   const proxied = await fetchViaBackendProxy(url, 'text', timeoutMs);
   if (proxied.handled) {
     return proxied.text ? proxied.text : null;
@@ -758,16 +766,12 @@ async function resolveInputDocument(payload: Record<string, unknown>): Promise<{
   const mode = String(payload.mode || 'text');
 
   if (mode === 'url') {
-    const rawUrl = String(payload.url || '').trim();
-    let parsed: URL;
-    try {
-      parsed = new URL(rawUrl);
-      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-        throw new Error('Only public http:// or https:// URLs are supported.');
-      }
-    } catch {
-      throw new Error('Please enter a valid public URL starting with https:// or http://.');
+    const checked = validatePublicPaperUrl(String(payload.url || ''));
+    if (!checked.ok) {
+      throw new Error(checked.error);
     }
+    const rawUrl = checked.url;
+    const parsed = new URL(rawUrl);
 
     // 1. Wikipedia URL -> live Wikipedia REST + MediaWiki extract
     const wikiMatch = rawUrl.match(/https?:\/\/([a-z]{2,3})\.wikipedia\.org\/wiki\/([^#?]+)/i);

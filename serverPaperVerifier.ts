@@ -47,7 +47,8 @@ export interface RegistryMatchRecord {
   yearMatch: boolean;
 }
 
-function isPrivateOrReservedIp(ip: string): boolean {
+function isPrivateOrReservedIp(rawIp: string): boolean {
+  const ip = rawIp.trim().replace(/^\[|\]$/g, '').split('%')[0];
   const family = net.isIP(ip);
   if (family === 4) {
     const parts = ip.split('.').map((n) => parseInt(n, 10));
@@ -63,14 +64,28 @@ function isPrivateOrReservedIp(ip: string): boolean {
   }
   if (family === 6) {
     const low = ip.toLowerCase();
-    if (low === '::' || low === '::1') return true;
+    if (
+      low === '::' ||
+      low === '::1' ||
+      /^(?:0+:){6,7}0*1$/.test(low) ||
+      /^(?:0+:){6,7}0+$/.test(low)
+    ) {
+      return true;
+    }
     if (low.startsWith('fc') || low.startsWith('fd')) return true;
     if (low.startsWith('fe8') || low.startsWith('fe9') || low.startsWith('fea') || low.startsWith('feb')) {
       return true;
     }
     if (low.startsWith('ff')) return true;
-    const v4Mapped = low.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
-    if (v4Mapped) return isPrivateOrReservedIp(v4Mapped[1]);
+    const v4MappedDotted = low.match(/(?:^::ffff:|^(?:0+:){5}ffff:)(\d+\.\d+\.\d+\.\d+)$/);
+    if (v4MappedDotted) return isPrivateOrReservedIp(v4MappedDotted[1]);
+    const v4MappedHex = low.match(/(?:^::ffff:|^(?:0+:){5}ffff:)([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+    if (v4MappedHex) {
+      const hi = parseInt(v4MappedHex[1], 16);
+      const lo = parseInt(v4MappedHex[2], 16);
+      const dotted = `${(hi >> 8) & 0xff}.${hi & 0xff}.${(lo >> 8) & 0xff}.${lo & 0xff}`;
+      return isPrivateOrReservedIp(dotted);
+    }
     return false;
   }
   return true;
@@ -79,10 +94,10 @@ function isPrivateOrReservedIp(ip: string): boolean {
 async function assertPublicDestination(urlStr: string): Promise<string> {
   const safe = validatePublicHttpUrl(urlStr);
   if (!safe) {
-    throw new Error('Only public http:// or https:// URLs are permitted.');
+    throw new Error('Private, loopback, or non-public URLs are blocked. Only public http:// or https:// URLs are permitted.');
   }
   const parsed = new URL(safe);
-  const host = parsed.hostname;
+  const host = parsed.hostname.replace(/^\[|\]$/g, '');
   if (net.isIP(host)) {
     if (isPrivateOrReservedIp(host)) {
       throw new Error('Private or loopback IP addresses are blocked.');

@@ -18,7 +18,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { spatialStore } from '../spatial/spatialStore.ts';
-import { runClientPaperVerification } from './clientPaperVerifier.ts';
+import { runClientPaperVerification, validatePublicPaperUrl } from './clientPaperVerifier.ts';
 
 function safeExternalHref(url?: string): string | null {
   if (!url || typeof url !== 'string') return null;
@@ -344,14 +344,23 @@ export function PaperVerifierModule({ initialText = '' }: { initialText?: string
   const runVerification = async (overridePayload?: Record<string, unknown>) => {
     let payload: Record<string, unknown>;
     if (overridePayload) {
-      payload = overridePayload;
+      if (overridePayload.mode === 'url') {
+        const checkedOverride = validatePublicPaperUrl(String(overridePayload.url || ''));
+        if (!checkedOverride.ok) {
+          setError(checkedOverride.error);
+          return;
+        }
+        payload = { ...overridePayload, url: checkedOverride.url };
+      } else {
+        payload = overridePayload;
+      }
     } else if (mode === 'url') {
-      const cleanUrl = urlInput.trim();
-      if (!cleanUrl) {
-        setError('Paste a public article or paper URL (https://...) to audit.');
+      const checked = validatePublicPaperUrl(urlInput);
+      if (!checked.ok) {
+        setError(checked.error);
         return;
       }
-      payload = { mode: 'url', url: cleanUrl };
+      payload = { mode: 'url', url: checked.url };
     } else if (mode === 'file') {
       if (!selectedFile) {
         setError('Upload a PDF, DOCX, TXT, or Markdown document first.');
@@ -624,12 +633,14 @@ export function PaperVerifierModule({ initialText = '' }: { initialText?: string
                   fileInputRef.current?.click();
                 }
               }}
-              aria-label="Upload PDF, DOCX, TXT, or Markdown paper"
+              aria-label="Upload PDF or DOCX paper"
             >
               <input
+                id="pv-file-input"
                 ref={fileInputRef}
                 type="file"
                 accept=".pdf,.docx"
+                aria-label="Upload PDF or DOCX file"
                 className="sr-only"
                 onChange={handleFileChange}
               />
@@ -641,8 +652,8 @@ export function PaperVerifierModule({ initialText = '' }: { initialText?: string
                 </div>
               ) : (
                 <div className="pv-file-picked">
-                  <strong>Drop a PDF, DOCX, TXT, or Markdown paper here</strong>
-                  <span>Or click to browse · Up to 8 MB · Extracts footnotes, references &amp; claims</span>
+                  <strong>Drop a PDF or DOCX paper here</strong>
+                  <span>Or click to browse (.pdf, .docx) · Up to 8 MB · Extracts footnotes, references &amp; claims</span>
                 </div>
               )}
             </div>

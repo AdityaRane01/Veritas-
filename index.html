@@ -2122,7 +2122,8 @@
 
     .toast-region {
       position: fixed;
-      bottom: 112px;
+      top: calc(var(--header-h) + 12px);
+      bottom: auto;
       right: 18px;
       z-index: 600;
       display: flex;
@@ -2133,7 +2134,8 @@
     }
     @media (max-width: 640px) {
       .toast-region {
-        bottom: 98px;
+        top: calc(var(--header-h) + 8px);
+        bottom: auto;
         right: 12px;
         left: 12px;
         max-width: none;
@@ -2471,9 +2473,27 @@
       font-size: 0.68rem;
       font-weight: 700;
       letter-spacing: 0.04em;
-      white-space: nowrap;
-      flex-shrink: 0;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+      max-width: 100%;
+      flex: 0 1 auto;
+      line-height: 1.4;
       align-self: center;
+    }
+    @media (max-width: 640px) {
+      .report-verdict-banner {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+      .report-verdict-main {
+        flex: 0 1 auto;
+        width: 100%;
+      }
+      .report-verdict-tag {
+        align-self: flex-start;
+        width: 100%;
+      }
     }
     .report-verdict-banner.good {
       background: var(--green-soft);
@@ -3342,7 +3362,7 @@
     }
 
     @keyframes popToast {
-      0% { opacity: 0; transform: translateY(10px) scale(0.96); }
+      0% { opacity: 0; transform: translateY(-8px) scale(0.97); }
       100% { opacity: 1; transform: translateY(0) scale(1); }
     }
 
@@ -4504,20 +4524,66 @@
       });
 
       if (!Array.isArray(state.audits)) state.audits = [];
-      const hasDemoAudit = state.audits.some(function (a) { return a && a.id === 'demo-audit-1'; });
-      if (!hasDemoAudit) {
-        state.audits.unshift({
+      const demoAuditRecord = {
+        id: 'demo-audit-1',
+        modelLabel: 'Sample AI Response',
+        mode: 'single',
+        trustScore: 54,
+        counts: { green: 1, amber: 0, red: 1 },
+        totalClaims: 2,
+        supported: 1,
+        contradicted: 1,
+        partial: 0,
+        unverified: 0,
+        excerpt: 'HTTPS uses TLS encryption to secure web traffic, and AES-256 uses a 64-bit key.',
+        snippet: 'HTTPS uses TLS encryption to secure web traffic, and AES-256 uses a 64-bit key.',
+        text: 'HTTPS uses TLS encryption to secure web traffic. AES-256 uses a 64-bit key.',
+        report: {
           id: 'demo-audit-1',
-          modelLabel: 'Sample AI Response',
+          timestamp: nowIso,
+          excerpt: 'HTTPS uses TLS encryption to secure web traffic, and AES-256 uses a 64-bit key.',
           trustScore: 54,
-          totalClaims: 2,
-          supported: 1,
-          contradicted: 1,
-          partial: 0,
-          unverified: 0,
-          snippet: 'HTTPS uses TLS encryption to secure web traffic, and AES-256 uses a 64-bit key.',
-          timestamp: nowIso
-        });
+          counts: { green: 1, amber: 0, red: 1 },
+          items: [
+            {
+              sentence: 'HTTPS uses TLS encryption to secure web traffic.',
+              color: 'green',
+              sentenceTrust: 95,
+              colorReason: 'Corroborated by primary HTTPS/TLS reference with zero risk flags.',
+              flags: [],
+              verification: {
+                verdict: 'Supported',
+                confidence: 95,
+                evidenceTitle: 'HTTPS',
+                evidenceUrl: 'https://en.wikipedia.org/wiki/HTTPS',
+                evidence: 'Hypertext Transfer Protocol Secure (HTTPS) encrypts communication using Transport Layer Security (TLS).',
+                reason: 'Directly corroborated by the cited Wikipedia article on HTTPS and TLS encryption.'
+              }
+            },
+            {
+              sentence: 'AES-256 uses a 64-bit key.',
+              color: 'red',
+              sentenceTrust: 13,
+              colorReason: 'Numeric contradiction: AES-256 uses a 256-bit key, not a 64-bit key.',
+              flags: [{ code: 'numeric_contradiction', label: 'Numeric Contradiction', severity: 'high' }],
+              verification: {
+                verdict: 'Contradicted',
+                confidence: 96,
+                evidenceTitle: 'Advanced Encryption Standard',
+                evidenceUrl: 'https://en.wikipedia.org/wiki/Advanced_Encryption_Standard',
+                evidence: 'AES supports key sizes of 128, 192, and 256 bits, with AES-256 specifically using a 256-bit key.',
+                reason: 'Numeric contradiction: claim asserts 64-bit key size, whereas source specifies 256-bit key size for AES-256.'
+              }
+            }
+          ]
+        },
+        timestamp: nowIso
+      };
+      const existingDemoIdx = state.audits.findIndex(function (a) { return a && a.id === 'demo-audit-1'; });
+      if (existingDemoIdx === -1) {
+        state.audits.unshift(demoAuditRecord);
+      } else {
+        state.audits[existingDemoIdx] = demoAuditRecord;
       }
 
       if (typeof buildInitialStudioFlashcards === 'function') {
@@ -6784,9 +6850,20 @@
         if (claimFreezes) return distFreeze <= 55 && distFreeze < distBoil;
         return false;
       }
-      if (claimInfo.numbers.length && sentInfo.numbers.length && !isTempIntervalSent && !isHistoricalTempSent && !isScaleFormulaSent) {
+      const claimAsksAtomicNum = /\batomic\s+number\b/i.test(claimInfo.lower);
+      const sentHasAtomicNum = /\b(?:atomic\s+number|proton\s+number)\b/i.test(sentInfo.lower);
+      const claimAsksAtomicMass = /\batomic\s+(?:mass|weight)\b/i.test(claimInfo.lower);
+      const sentHasAtomicMass = /\batomic\s+(?:mass|weight)\b/i.test(sentInfo.lower);
+      const scientificPropMismatch = (claimAsksAtomicNum && !sentHasAtomicNum) || (claimAsksAtomicMass && !sentHasAtomicMass);
+
+      if (claimInfo.numbers.length && sentInfo.numbers.length && !isTempIntervalSent && !isHistoricalTempSent && !isScaleFormulaSent && !scientificPropMismatch) {
         let sentNumsToCompare = sentInfo.numbers;
-        if (claimInfo.entities.length > 0 && /,\s*(?:whereas|while|unlike|as opposed to)\s+|\s+(?:whereas|unlike|as opposed to)\s+/i.test(sentInfo.text)) {
+        if (claimAsksAtomicNum && sentHasAtomicNum) {
+          const anMatch = sentInfo.lower.match(/\b(?:atomic|proton)\s+number\s+(?:of\s+|is\s+|=\s*)?(\d+)\b/i);
+          if (anMatch && anMatch[1]) {
+            sentNumsToCompare = [{ raw: anMatch[1], value: Number(anMatch[1]), unit: '', isYear: false, isOrdinal: false }];
+          }
+        } else if (claimInfo.entities.length > 0 && /,\s*(?:whereas|while|unlike|as opposed to)\s+|\s+(?:whereas|unlike|as opposed to)\s+/i.test(sentInfo.text)) {
           const cParts = sentInfo.text.split(/,\s*(?:whereas|while|unlike|as opposed to)\s+|\s+(?:whereas|unlike|as opposed to)\s+/i);
           const leadEntLow = claimInfo.entities[0].toLowerCase();
           const matchingParts = cParts.filter(function (cp) { return cp.toLowerCase().indexOf(leadEntLow) !== -1; });
@@ -7240,7 +7317,7 @@
         }
       }
       let relTargetMismatch = false;
-      if (isTempIntervalSent || isHistoricalTempSent || isScaleFormulaSent || phaseClashedTemp || taxCopulaUnsupported || isCodeOrFormulaDump || orbitMismatch || variantSubjectMismatch) relTargetMismatch = true;
+      if (isTempIntervalSent || isHistoricalTempSent || isScaleFormulaSent || phaseClashedTemp || taxCopulaUnsupported || isCodeOrFormulaDump || orbitMismatch || variantSubjectMismatch || scientificPropMismatch) relTargetMismatch = true;
       // When claim has no capitalized named entities (e.g. "Gold is a gas at room temperature"), require the grammatical lead subject keyword
       if (claimInfo.entities.length === 0 && claimInfo.keywords.length > 0) {
         const subjKw = claimInfo.keywords[0];
@@ -7329,21 +7406,28 @@
             conflictTerms.push(ordPlanetM[1]);
           }
         }
-        // 2. Direct record-holder refutation (e.g., "Mercury is the first/closest planet from/to the Sun")
+        // 2. Direct record-holder refutation or confirmation (e.g., "Mercury is the first/closest planet from/to the Sun")
+        let directSuperlativeConfirmed = false;
         if (!entitySwap && leadEntLow && isClosestPlanetSunClaim) {
           const firstPlanetM = sentNoParensLower.match(/(?:^|\b(?:while|whereas|and|but)\s+)(?:the\s+)?([a-z][a-z0-9'-]{2,20})\s+is\s+(?:the\s+)?(?:first|closest|nearest|innermost)(?:\s+and\s+\w+)?\s+planet\s+(?:from|to)\s+the\s+sun\b/i)
-            || sentNoParensLower.match(/(?:^|\b(?:while|whereas|and|but)\s+)(?:the\s+)?([a-z][a-z0-9'-]{2,20})\s+is\s+the\s+smallest\s+planet\s+and\s+the\s+(?:closest|nearest)\s+to\s+the\s+sun\b/i);
-          if (firstPlanetM && firstPlanetM[1] && firstPlanetM[1].toLowerCase() !== leadEntLow) {
-            const truePlanet = firstPlanetM[1].charAt(0).toUpperCase() + firstPlanetM[1].slice(1);
-            entitySwap = true;
-            superlativeBoost = true;
-            relTargetMismatch = false;
-            entitySwapDetail = 'Claim states "' + leadEntDisplay + '" is the closest planet to the Sun, whereas source states "' + truePlanet + '" is the closest planet to the Sun.';
-            conflictTerms.push(truePlanet);
+            || sentNoParensLower.match(/(?:^|\b(?:while|whereas|and|but)\s+)(?:the\s+)?([a-z][a-z0-9'-]{2,20})\s+is\s+the\s+smallest\s+planet\s+and\s+(?:the\s+)?(?:closest|nearest)\s+to\s+the\s+sun\b/i);
+          if (firstPlanetM && firstPlanetM[1]) {
+            if (firstPlanetM[1].toLowerCase() !== leadEntLow) {
+              const truePlanet = firstPlanetM[1].charAt(0).toUpperCase() + firstPlanetM[1].slice(1);
+              entitySwap = true;
+              superlativeBoost = true;
+              relTargetMismatch = false;
+              entitySwapDetail = 'Claim states "' + leadEntDisplay + '" is the closest planet to the Sun, whereas source states "' + truePlanet + '" is the closest planet to the Sun.';
+              conflictTerms.push(truePlanet);
+            } else {
+              directSuperlativeConfirmed = true;
+              superlativeBoost = true;
+              relTargetMismatch = false;
+            }
           }
         }
 
-        if (!entitySwap) {
+        if (!entitySwap && !directSuperlativeConfirmed) {
           const missingSup = superlativeList.some(function (sItem) {
             if (sItem === 'largest' || sItem === 'biggest') return !/\b(largest|biggest)\b/i.test(sentNoParensLower);
             if (sItem === 'closest' || sItem === 'nearest') return !/\b(closest|nearest|innermost)\b/i.test(sentNoParensLower);
@@ -7366,7 +7450,13 @@
             const supSentEndRaw = supIdx >= 0 ? sentNoParensLower.indexOf('. ', supIdx) : -1;
             const supSentEnd = supSentEndRaw !== -1 ? supSentEndRaw : sentNoParensLower.length;
             const supSentSlice = sentNoParensLower.slice(supSentStart, supSentEnd);
-            const supSubjM = supSentSlice.match(/(?:^|\b(?:while|whereas|and|but)\s+)(?:the\s+|a\s+|an\s+)?([a-z][a-z0-9\s'-]{1,36}?)\s+(?:is|are|was|were)\s+(?:the\s+)?(?:[a-z]+\s+){0,3}?(?:hottest|coldest|largest|biggest|smallest|tallest|highest|lowest|longest|shortest|fastest|slowest|oldest|newest|youngest|closest|nearest|innermost|farthest|furthest|outermost|deepest|heaviest|lightest|brightest|(?:most|least)\s+[a-z]+)/i);
+            // Narrow to the specific clause containing the claim's superlative so compound contrast sentences
+            // (e.g. "Jupiter is the largest planet..., while Mercury is the smallest planet and the closest to the Sun")
+            // extract the subject governing THIS superlative rather than an earlier clause's subject.
+            const clauseParts = supSentSlice.split(/(?:,\s*|\s+)(?:while|whereas|but)\s+|;\s*/i);
+            const supClause = clauseParts.find(function (cp) { return supRegex.test(cp); }) || supSentSlice;
+            const supSubjRe = new RegExp('(?:^|\\band\\s+)(?:the\\s+|a\\s+|an\\s+)?([a-z][a-z0-9\\s\'-]{1,36}?)\\s+(?:is|are|was|were)\\s+(?:the\\s+)?(?:[a-z]+\\s+){0,6}?' + supRegex.source, 'i');
+            const supSubjM = supClause.match(supSubjRe);
             const leadAliases = [leadEntLow].concat(Array.from(combinedAliasMap.get(leadEntLow) || []));
             const leadFoundInSentOrTitle = termOrAliasMatches(leadEntLow, sentNoParensLower, titleLower);
             const actualSubjRaw = supSubjM && supSubjM[1] ? supSubjM[1].trim().replace(/^(?:the|a|an)\s+/i, '').trim() : '';
@@ -7390,8 +7480,8 @@
             } else {
               // Guard against tangential articles (e.g. "Classical planet") merely mentioning both subject and superlative separately
               const leadIsSubjectOfSup = leadAliases.some(function (cand) {
-                return new RegExp('\\b' + escapeRegExp(cand) + '\\b[^.?!]{0,48}\\b(?:is|are|was|were)\\b[^.?!]{0,36}' + supRegex.source, 'i').test(supSentSlice)
-                  || (titleLower.replace(/\s*\([^)]*\)$/, '').trim() === cand && new RegExp('\\b(?:is|are|was|were)\\s+the\\s+(?:[a-z]+\\s+){0,2}?' + supRegex.source, 'i').test(supSentSlice));
+                return new RegExp('\\b' + escapeRegExp(cand) + '\\b[^.?!]{0,56}\\b(?:is|are|was|were)\\b[^.?!]{0,44}' + supRegex.source, 'i').test(supClause)
+                  || (titleLower.replace(/\s*\([^)]*\)$/, '').trim() === cand && new RegExp('\\b(?:is|are|was|were)\\s+the\\s+(?:[a-z]+\\s+){0,4}?' + supRegex.source, 'i').test(supClause));
               });
               if (!leadIsSubjectOfSup) {
                 relTargetMismatch = true;
@@ -7430,12 +7520,20 @@
       if (sentIsFictionOrBrand) rankScore -= 0.50;
       if (taxCopulaUnsupported) rankScore -= 0.28;
       if (isCodeOrFormulaDump || variantSubjectMismatch) rankScore -= 0.45;
-      if (numberMatches > 0 && !isTempIntervalSent && !phaseClashedTemp && !isCodeOrFormulaDump && !variantSubjectMismatch) rankScore += 0.24;
+      if (scientificPropMismatch) rankScore -= 0.35;
+      if (numberMatches > 0 && !isTempIntervalSent && !phaseClashedTemp && !isCodeOrFormulaDump && !variantSubjectMismatch && !scientificPropMismatch) rankScore += 0.24;
       if (!isFictionOrMetaphor && !relTargetMismatch && entityOverlap >= 0.8 && keywordOverlap >= 0.72 && numberMismatches === 0 && !negationFlip && !entitySwap && !antonymClash) {
         rankScore += 0.14;
       }
+      const cleanLeadTitleBase = titleLower.replace(/\s*\([^)]*\)$/, '').trim();
+      const firstClaimEntLow = claimInfo.entities[0] ? claimInfo.entities[0].toLowerCase() : (claimInfo.keywords[0] ? claimInfo.keywords[0].raw : '');
+      if (cleanLeadTitleBase && firstClaimEntLow && cleanLeadTitleBase === firstClaimEntLow && !relTargetMismatch) {
+        rankScore += 0.12;
+      }
       if (superlativeBoost && entitySwap) {
         rankScore += 0.26;
+      } else if (superlativeBoost && !entitySwap && !relTargetMismatch) {
+        rankScore += 0.20;
       } else if (numberMatches === 0 && topicScore >= 0.40) {
         if (numberMismatches > 0) rankScore += 0.08;
         if (entitySwap) rankScore += 0.14;
@@ -7867,7 +7965,12 @@
                 pushQuery('Solar System');
               }
             }
+            const leadSubjVerbM = lookupClaim.trim().match(/^(?:the\s+)?(?:element\s+)?([A-Za-z][A-Za-z0-9\s'-]{1,24}?)\s+(?:has|have|had|is|are|was|were)\b/i);
+            if (leadSubjVerbM && leadSubjVerbM[1] && /\batomic\s+(?:number|mass|weight)\b/i.test(lookupClaim)) {
+              pushQuery(leadSubjVerbM[1].trim());
+            }
             [qStripped, qCompact, qCanon, qFull].forEach(pushQuery);
+            if (leadSubjVerbM && leadSubjVerbM[1]) pushQuery(leadSubjVerbM[1].trim());
             if (claimInfo.relation && claimInfo.relation.target) pushQuery(claimInfo.relation.target);
 
             const searchResults = [];
@@ -8646,16 +8749,24 @@
             }
           });
           batch.push(res);
-          upsertClaimHistory(res);
-          if (res.verdict === 'Contradicted') unlockAchievement('myth_buster');
+          const isGuardRejected = res && res.ruleFired === 'NON_FACTUAL_INPUT_GUARD';
+          if (!isGuardRejected) {
+            upsertClaimHistory(res);
+            if (res.verdict === 'Contradicted') unlockAchievement('myth_buster');
+          }
         }
-        if (batch.length) {
+        const factualBatch = batch.filter(function (b) { return b && b.ruleFired !== 'NON_FACTUAL_INPUT_GUARD'; });
+        if (factualBatch.length) {
           unlockAchievement('first_stamp');
           SFX.stamp();
-          addXP(15 * batch.length, 'Verified ' + batch.length + ' claim' + (batch.length > 1 ? 's' : ''));
-          const hasRefuted = batch.some(function (b) { return b.verdict === 'Contradicted'; });
-          const allVerified = batch.every(function (b) { return b.verdict === 'Supported'; });
+          addXP(15 * factualBatch.length, 'Verified ' + factualBatch.length + ' claim' + (factualBatch.length > 1 ? 's' : ''));
+          const hasRefuted = factualBatch.some(function (b) { return b.verdict === 'Contradicted'; });
+          const allVerified = factualBatch.every(function (b) { return b.verdict === 'Supported'; });
           setCoreSignal(hasRefuted ? 'refuted' : (allVerified ? 'verified' : 'partial'), undefined, 9500);
+        } else if (batch.length) {
+          if (SFX && SFX.bad) SFX.bad(); else SFX.click();
+          toast('Non-factual or gibberish input rejected before lookup (no XP awarded).', 'warn');
+          setCoreSignal('partial', 'GUARDED', 5000);
         } else {
           setCoreSignal('idle');
         }
@@ -9166,21 +9277,41 @@
       renderCurrentRoute();
     }
 
-    async function autoVerifyStudioFacts(factsArr) {
+    let studioGenerationSeq = 0;
+
+    function isLikelyGibberishTopic(rawTopic) {
+      const t = String(rawTopic || '').trim();
+      if (!t) return true;
+      const letters = (t.match(/[a-z]/gi) || []).length;
+      if (letters < 2) return true;
+      const nonSpace = t.replace(/\s+/g, '');
+      const symbols = (nonSpace.match(/[^a-z0-9\s\-&'+/.,()]/gi) || []).length;
+      if (symbols / Math.max(1, nonSpace.length) >= 0.25) return true;
+      const words = t.toLowerCase().replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(Boolean);
+      if (words.length === 1 && words[0].length >= 8 && !/[aeiouy]/i.test(words[0])) return true;
+      if (words.length === 1 && /(.)\1{2,}/.test(words[0]) && /\d/.test(t) && /[^a-z0-9\s]/i.test(t)) return true;
+      return false;
+    }
+
+    async function autoVerifyStudioFacts(factsArr, genSeq) {
       const target = factsArr || studioUI.facts;
+      const expectedSeq = genSeq !== undefined ? genSeq : studioGenerationSeq;
       for (let i = 0; i < target.length; i++) {
+        if (expectedSeq !== studioGenerationSeq) return;
         studioUI.verifyingIdx = i;
         if (currentRoute() === 'studio') renderCurrentRoute();
         try {
           const res = await verifyClaim(target[i].claim, {
             forceTitle: target[i].wikiSearchTerm || ''
           });
+          if (expectedSeq !== studioGenerationSeq) return;
           target[i].verification = res;
           upsertClaimHistory(res);
         } catch (_e) {
           // Leave verification null if interrupted
         }
       }
+      if (expectedSeq !== studioGenerationSeq) return;
       studioUI.verifyingIdx = -1;
       saveState();
       if (currentRoute() === 'studio') renderCurrentRoute();
@@ -9191,11 +9322,29 @@
       const topic = (overrideTopic !== undefined ? overrideTopic : (inp ? inp.value : studioUI.topic)).trim();
       if (!topic) {
         toast('Enter a topic first for the AI Fact Generator.', 'warn');
+        if (inp && typeof inp.focus === 'function') inp.focus();
         return;
       }
+      if (isLikelyGibberishTopic(topic)) {
+        const noMatchMsg = 'No matching Wikipedia articles found for "' + topic + '". Try a clearer subject or keyword.';
+        studioUI.topic = topic;
+        studioUI.busy = false;
+        studioUI.error = noMatchMsg;
+        studioUI.fcError = noMatchMsg;
+        toast('No matching Wikipedia articles found for "' + topic + '".', 'warn');
+        renderCurrentRoute();
+        return;
+      }
+      const myGenSeq = ++studioGenerationSeq;
+      clearStudioAutoPlay();
       studioUI.topic = topic;
+      studioUI.fcTopicInput = topic;
       studioUI.busy = true;
+      studioUI.verifyingIdx = -1;
       studioUI.error = '';
+      studioUI.fcError = '';
+      studioUI.fcAnswerDraft = '';
+      studioUI.fcAnswerCheck = null;
       setCoreSignal('scanning', 'SYNTHESIZING');
       renderCurrentRoute();
 
@@ -9210,22 +9359,24 @@
             tone: studioUI.tone,
             count: studioUI.count
           })
-        }, { key: 'ai-generate-facts', cooldownMs: 1500 });
+        }, { key: 'ai-generate-facts:' + topic.toLowerCase(), cooldownMs: 900 });
+        if (myGenSeq !== studioGenerationSeq) return;
         const contentType = (resp.headers.get('content-type') || '').toLowerCase();
         if (resp.status === 404 || !contentType.includes('application/json')) {
-          await generateStudioFactsFromWikipedia(topic, null, { fallbackFromAi: true });
+          await generateStudioFactsFromWikipedia(topic, null, { fallbackFromAi: true, strictTopic: true, genSeq: myGenSeq });
           return;
         }
         let data = null;
         try {
           data = await resp.json();
         } catch (_parseErr) {
-          await generateStudioFactsFromWikipedia(topic, null, { fallbackFromAi: true });
+          await generateStudioFactsFromWikipedia(topic, null, { fallbackFromAi: true, strictTopic: true, genSeq: myGenSeq });
           return;
         }
-        if (!resp.ok) {
-          if (resp.status === 404 || resp.status === 405 || resp.status === 502 || resp.status === 503 || resp.status === 504) {
-            await generateStudioFactsFromWikipedia(topic, null, { fallbackFromAi: true });
+        if (myGenSeq !== studioGenerationSeq) return;
+        if (!resp.ok || !data || !Array.isArray(data.facts) || !data.facts.length) {
+          if (resp.status === 404 || resp.status === 405 || resp.status === 429 || resp.status >= 500 || (resp.ok && (!data || !Array.isArray(data.facts) || !data.facts.length))) {
+            await generateStudioFactsFromWikipedia(topic, null, { fallbackFromAi: true, strictTopic: true, genSeq: myGenSeq });
             return;
           }
           throw new Error((data && data.error) || ('AI Fact Generator failed (' + resp.status + ')'));
@@ -9268,6 +9419,8 @@
         studioUI.fcIdx = 0;
         studioUI.fcFlipped = false;
         studioUI.fcShowHint = false;
+        studioUI.fcAnswerDraft = '';
+        studioUI.fcAnswerCheck = null;
         studioUI.fcView = 'study';
         studioUI.busy = false;
         resetFlashcardMasteryProgress();
@@ -9281,14 +9434,17 @@
 
         if (studioUI.autoVerify && genFacts.length) {
           setCoreSignal('scanning', 'VERIFYING');
-          await autoVerifyStudioFacts(studioUI.facts);
-          setCoreSignal('verified', 'VERIFIED', 6000);
-          toast('Auto-verification against Wikipedia completed!', 'good');
+          await autoVerifyStudioFacts(studioUI.facts, myGenSeq);
+          if (myGenSeq === studioGenerationSeq) {
+            setCoreSignal('verified', 'VERIFIED', 6000);
+            toast('Auto-verification against Wikipedia completed!', 'good');
+          }
         }
       } catch (err) {
+        if (myGenSeq !== studioGenerationSeq) return;
         const msg = err && err.message ? String(err.message) : '';
         if (!msg || /Unexpected token|not valid JSON|Failed to fetch|NetworkError|404/i.test(msg)) {
-          await generateStudioFactsFromWikipedia(topic, null, { fallbackFromAi: true });
+          await generateStudioFactsFromWikipedia(topic, null, { fallbackFromAi: true, strictTopic: true, genSeq: myGenSeq });
           return;
         }
         studioUI.busy = false;
@@ -9426,25 +9582,54 @@
     }
 
     async function generateStudioFactsFromWikipedia(overrideTopic, jumpRoute, opts) {
-      const topic = (overrideTopic || studioUI.topic || 'Space').trim();
+      const rawTopic = overrideTopic !== undefined && overrideTopic !== null ? overrideTopic : (studioUI.topic || '');
+      const topic = String(rawTopic).trim();
+      if (!topic) {
+        toast('Please enter a topic first to search Wikipedia.', 'warn');
+        return;
+      }
       const isFallback = Boolean(opts && opts.fallbackFromAi);
+      const myGenSeq = (opts && opts.genSeq) ? opts.genSeq : (++studioGenerationSeq);
       const activeDomain = (opts && opts.domain) || studioUI.category || 'General Knowledge';
       const domainProfile = STUDIO_DOMAIN_PROFILES[activeDomain] || STUDIO_DOMAIN_PROFILES['General Knowledge'];
+
+      if (isLikelyGibberishTopic(topic)) {
+        const noMatchMsg = 'No matching Wikipedia articles found for "' + topic + '". Try a clearer subject or keyword.';
+        studioUI.busy = false;
+        studioUI.error = noMatchMsg;
+        studioUI.fcError = noMatchMsg;
+        setCoreSignal('partial', 'NO MATCH', 4000);
+        toast('No matching Wikipedia articles found for "' + topic + '".', 'warn');
+        renderCurrentRoute();
+        return;
+      }
+
+      clearStudioAutoPlay();
+      studioUI.topic = topic;
+      studioUI.fcTopicInput = topic;
       studioUI.busy = true;
+      studioUI.verifyingIdx = -1;
       studioUI.error = '';
+      studioUI.fcError = '';
+      studioUI.fcAnswerDraft = '';
+      studioUI.fcAnswerCheck = null;
       setCoreSignal('scanning', 'EXTRACTING');
       renderCurrentRoute();
       try {
         let pages = [];
         try {
-          const queries = [wikiSearch(topic, 8)];
-          if (domainProfile.queryHint && !/\b(?:album|song|band|music|film|movie)\b/i.test(topic)) {
-            queries.push(wikiSearch(topic + ' ' + domainProfile.queryHint, 5));
+          const primaryHits = await wikiSearch(topic, 8).catch(function () { return []; });
+          if (myGenSeq !== studioGenerationSeq) return;
+          let domainHits = [];
+          // Only query with domain hint when the base topic itself returned real Wikipedia matches,
+          // so gibberish topics cannot match unrelated domain-hint articles.
+          if (primaryHits.length > 0 && domainProfile.queryHint && !/\b(?:album|song|band|music|film|movie)\b/i.test(topic)) {
+            domainHits = await wikiSearch(topic + ' ' + domainProfile.queryHint, 5).catch(function () { return []; });
+            if (myGenSeq !== studioGenerationSeq) return;
           }
-          const searchBatches = await Promise.all(queries.map(function (p) { return p.catch(function () { return []; }); }));
           const seenTitles = new Set();
           const mergedHits = [];
-          searchBatches.forEach(function (batch) {
+          [primaryHits, domainHits].forEach(function (batch) {
             (batch || []).forEach(function (h) {
               if (!h || !h.title) return;
               const key = h.title.toLowerCase();
@@ -9458,6 +9643,7 @@
             const candidateHits = mergedHits.slice(0, 10);
             const titles = candidateHits.map(function (h) { return h.title; });
             const intros = await wikiFetchIntros(titles);
+            if (myGenSeq !== studioGenerationSeq) return;
             const hydrated = candidateHits.map(function (h) {
               const p = { title: h.title, url: h.url, text: intros[h.title] || h.snippet || '' };
               p._domainScore = scoreWikiArticleForDomain(p, topic, activeDomain);
@@ -9471,7 +9657,20 @@
 
         if (!pages.length) {
           const kb = searchOfflineKB(parseSentence(topic));
-          pages = kb.length ? kb : CURATED_KB.slice(0, 4);
+          pages = kb.length ? kb : [];
+        }
+
+        if (myGenSeq !== studioGenerationSeq) return;
+
+        if (!pages.length) {
+          const noMatchMsg = 'No matching Wikipedia articles found for "' + topic + '". Try a clearer subject or keyword.';
+          studioUI.busy = false;
+          studioUI.error = noMatchMsg;
+          studioUI.fcError = noMatchMsg;
+          setCoreSignal('partial', 'NO MATCH', 4000);
+          toast('No matching Wikipedia articles found for "' + topic + '".', 'warn');
+          renderCurrentRoute();
+          return;
         }
 
         const pickedFacts = [];
@@ -9501,6 +9700,17 @@
           });
         });
 
+        if (!pickedFacts.length) {
+          const noMatchMsg = 'No matching Wikipedia articles found for "' + topic + '". Try a clearer subject or keyword.';
+          studioUI.busy = false;
+          studioUI.error = noMatchMsg;
+          studioUI.fcError = noMatchMsg;
+          setCoreSignal('partial', 'NO MATCH', 4000);
+          toast('No matching Wikipedia articles found for "' + topic + '".', 'warn');
+          renderCurrentRoute();
+          return;
+        }
+
         studioUI.topicTitle = topic + ' · Wikipedia Research Deck';
         studioUI.executiveBrief = 'Built directly from ' + pages.length + ' domain-aligned Wikipedia/curated source article(s) on "' + topic + '".';
         studioUI.facts = pickedFacts;
@@ -9521,26 +9731,31 @@
         studioUI.fcIdx = 0;
         studioUI.fcFlipped = false;
         studioUI.fcShowHint = false;
+        studioUI.fcAnswerDraft = '';
+        studioUI.fcAnswerCheck = null;
         studioUI.fcView = 'study';
         studioUI.fcError = '';
+        studioUI.error = '';
         studioUI.busy = false;
         resetFlashcardMasteryProgress();
         saveState();
         setVeritasRuntimeMode('local-fallback');
         setCoreSignal('verified', 'DECK READY', 5000);
         if (isFallback) {
-          toast('Using Live Wikipedia Research Deck', 'info');
+          toast('Using Live Wikipedia Research Deck (' + state.studioFlashcards.length + ' cards for ' + topic + ')', 'info');
         } else {
           toast('Built ' + pickedFacts.length + ' source-grounded facts & flashcards from Wikipedia!', 'good');
         }
         if (jumpRoute && currentRoute() !== jumpRoute) navigate(jumpRoute);
         else renderCurrentRoute();
         if (studioUI.autoVerify && pickedFacts.length) {
-          await autoVerifyStudioFacts(studioUI.facts);
+          await autoVerifyStudioFacts(studioUI.facts, myGenSeq);
         }
       } catch (err) {
+        if (myGenSeq !== studioGenerationSeq) return;
         studioUI.busy = false;
         studioUI.error = err && err.message ? err.message : 'Wikipedia deck extraction failed.';
+        studioUI.fcError = studioUI.error;
         setCoreSignal('partial', 'RETRY', 4500);
         renderCurrentRoute();
       }
@@ -9609,7 +9824,7 @@
               articles: payloadArticles,
               count: Math.max(4, Math.min(8, payloadArticles.length))
             })
-          }, { key: 'ai-extract-flashcards', cooldownMs: 1500 });
+          }, { key: 'ai-extract-flashcards:' + String(studioUI.topic || '').toLowerCase(), cooldownMs: 900 });
           const parsedResp = await safeParseJsonResponse(resp);
           if (parsedResp.ok && parsedResp.data && Array.isArray(parsedResp.data.cards) && parsedResp.data.cards.length) {
             cards = parsedResp.data.cards.map(function (c, idx) {
@@ -9703,6 +9918,18 @@
         });
       }
 
+      const isShortTopicQuery = text.length <= 80 && !/[.!?]\s+\S/.test(text) && text.indexOf('\n') === -1;
+      if (isShortTopicQuery && isLikelyGibberishTopic(text)) {
+        const noMatchMsg = 'No matching Wikipedia articles found for "' + text + '". Try a clearer subject or keyword.';
+        studioUI.fcCustomBusy = false;
+        verifyUI.flashcardsBusy = false;
+        studioUI.fcError = noMatchMsg;
+        setCoreSignal('partial', 'NO MATCH', 4000);
+        toast('No matching Wikipedia articles found for "' + text + '".', 'warn');
+        renderCurrentRoute();
+        return;
+      }
+
       try {
         let cards = [];
         let usedLocalFallback = false;
@@ -9716,7 +9943,7 @@
               topic: topicLabel || studioUI.topic || 'Study Deck',
               count: 6
             })
-          }, { key: 'ai-notes-flashcards', cooldownMs: 1500 });
+          }, { key: 'ai-notes-flashcards:' + text.slice(0, 48).toLowerCase(), cooldownMs: 900 });
           const parsedResp = await safeParseJsonResponse(resp);
           if (parsedResp.ok && parsedResp.data && Array.isArray(parsedResp.data.cards) && parsedResp.data.cards.length) {
             cards = parsedResp.data.cards.map(function (c, idx) {
@@ -9739,6 +9966,12 @@
           usedLocalFallback = true;
         }
 
+        if (!cards.length && isShortTopicQuery) {
+          studioUI.fcCustomBusy = false;
+          verifyUI.flashcardsBusy = false;
+          await generateStudioFactsFromWikipedia(text, null, { fallbackFromAi: true, strictTopic: true });
+          return;
+        }
         if (!cards.length) {
           cards = buildLocalFlashcardsFromNotesText(text, topicLabel || studioUI.topic || 'Study Deck');
           usedLocalFallback = true;
@@ -9933,7 +10166,9 @@
             (studioUI.fcError
               ? '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:10px 12px;margin-bottom:12px;border:1px solid var(--amber);border-radius:var(--radius-sm);color:var(--amber);font-size:0.84rem;font-weight:600;">' +
                   '<span>' + esc(studioUI.fcError) + '</span>' +
-                  '<button type="button" class="btn btn-sm" data-action="studio-fc-wiki-topic"' + (studioUI.busy ? ' disabled' : '') + '>Build from Wikipedia Instead</button>' +
+                  (!/No matching Wikipedia articles found/i.test(studioUI.fcError)
+                    ? '<button type="button" class="btn btn-sm" data-action="studio-fc-wiki-topic"' + (studioUI.busy ? ' disabled' : '') + '>Build from Wikipedia Instead</button>'
+                    : '') +
                 '</div>'
               : '') +
             createBodyHtml +
@@ -9941,8 +10176,25 @@
         '</div>';
       }
 
+      if (studioUI.busy || studioUI.fcCustomBusy) {
+        return '<div class="fc-workspace">' +
+          modeBarHtml +
+          '<div class="card">' +
+            '<div class="skeleton-box" style="width:42%;margin-bottom:12px;"></div>' +
+            '<div class="skeleton-box" style="width:88%;height:26px;margin-bottom:12px;"></div>' +
+            '<div class="skeleton-box" style="width:70%;margin-bottom:8px;"></div>' +
+            '<p class="mono subtle" style="margin:12px 0 0;font-size:0.78rem;">Building fresh Study Deck for "' + esc(studioUI.topic || studioUI.fcTopicInput || 'topic') + '"…</p>' +
+          '</div>' +
+        '</div>';
+      }
+
       return '<div class="fc-workspace">' +
         modeBarHtml +
+        (studioUI.fcError
+          ? '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:10px 12px;margin-bottom:12px;border:1px solid var(--amber);border-radius:var(--radius-sm);color:var(--amber);font-size:0.84rem;font-weight:600;">' +
+              '<span>' + esc(studioUI.fcError) + '</span>' +
+            '</div>'
+          : '') +
         '<div class="card">' +
           '<div class="fc-study-header">' +
             '<div class="meta-row mono" style="font-size:0.78rem;">' +
@@ -10792,10 +11044,24 @@
     }
 
     function buildEnhancedPrompt() {
-      const raw = (auditUI.enhancerRaw || '').trim() || ENHANCER_PRESETS.cyber;
+      const raw = (auditUI.enhancerRaw || '').trim();
       const strat = ENHANCER_STRATEGIES.find(function (x) { return x.id === auditUI.enhancerStrategy; }) || ENHANCER_STRATEGIES[0];
       const aud = ENHANCER_AUDIENCES.find(function (x) { return x.id === auditUI.enhancerAudience; }) || ENHANCER_AUDIENCES[0];
       const activeGuards = ENHANCER_GUARDS.filter(function (g) { return auditUI.enhancerGuards[g.id]; });
+
+      if (!raw) {
+        return {
+          isEmpty: true,
+          raw: '',
+          enhanced: '',
+          rawScore: 0,
+          enhancedScore: 0,
+          delta: 0,
+          activeCount: activeGuards.length,
+          stratLabel: strat.label,
+          audLabel: aud.label
+        };
+      }
 
       const blocks = [
         'Role & Strategy (' + strat.label + '): ' + strat.roleLine,
@@ -10817,6 +11083,7 @@
       const rawScore = scorePromptQuality(raw, false, 0);
       const enhancedScore = scorePromptQuality(enhanced, true, activeGuards.length);
       return {
+        isEmpty: false,
         raw: raw,
         enhanced: enhanced,
         rawScore: rawScore,
@@ -10836,10 +11103,16 @@
       const built = buildEnhancedPrompt();
       outEl.value = built.enhanced;
       if (scoreEl) {
-        scoreEl.textContent = 'Clarity & Safety: ' + built.rawScore + '/100 → ' + built.enhancedScore + '/100 (+' + built.delta + ')';
+        if (built.isEmpty) {
+          scoreEl.textContent = 'Enter a prompt to score clarity & safety';
+          scoreEl.style.color = 'var(--ink-subtle)';
+        } else {
+          scoreEl.textContent = 'Clarity & Safety: ' + built.rawScore + '/100 → ' + built.enhancedScore + '/100 (+' + built.delta + ')';
+          scoreEl.style.color = 'var(--green)';
+        }
       }
       if (barEl) {
-        barEl.style.transform = 'scaleX(' + (built.enhancedScore / 100) + ')';
+        barEl.style.transform = 'scaleX(' + (built.isEmpty ? 0 : (built.enhancedScore / 100)) + ')';
       }
     }
 
@@ -11318,10 +11591,10 @@
             '<div class="card">' +
               '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">' +
                 '<span class="kicker" style="margin:0;">Step 2 · Enhanced Anti-Hallucination Prompt</span>' +
-                '<span class="mono" id="enhancer-score-badge" style="font-size:0.8rem;font-weight:700;color:var(--green);">Clarity &amp; Safety: ' + built.rawScore + '/100 → ' + built.enhancedScore + '/100 (+' + built.delta + ')</span>' +
+                '<span class="mono" id="enhancer-score-badge" style="font-size:0.8rem;font-weight:700;color:' + (built.isEmpty ? 'var(--ink-subtle)' : 'var(--green)') + ';">' + (built.isEmpty ? 'Enter a prompt to score clarity &amp; safety' : ('Clarity &amp; Safety: ' + built.rawScore + '/100 → ' + built.enhancedScore + '/100 (+' + built.delta + ')')) + '</span>' +
               '</div>' +
-              '<div class="meter-track" style="margin-bottom:12px;"><div class="meter-fill supported" id="enhancer-score-bar" style="transform:scaleX(' + (built.enhancedScore / 100) + ');"></div></div>' +
-              '<textarea id="enhancer-output" readonly style="min-height:320px;font-family:var(--font-mono);font-size:0.82rem;">' + esc(built.enhanced) + '</textarea>' +
+              '<div class="meter-track" style="margin-bottom:12px;"><div class="meter-fill supported" id="enhancer-score-bar" style="transform:scaleX(' + (built.isEmpty ? 0 : (built.enhancedScore / 100)) + ');"></div></div>' +
+              '<textarea id="enhancer-output" readonly placeholder="Enter a rough prompt or topic on the left (or pick a preset) to generate your enhanced anti-hallucination prompt." style="min-height:320px;font-family:var(--font-mono);font-size:0.82rem;">' + esc(built.enhanced) + '</textarea>' +
               (auditUI.enhancerFromCatcher ? '<div class="card-flat" style="margin-top:10px;padding:9px 12px;font-size:0.82rem;"><strong>Linked Hallucination Fixes Included</strong> · <button type="button" class="btn btn-sm" style="min-height:26px;padding:2px 8px;font-size:0.74rem;" data-action="enhancer-clear-issues">Clear Linked Issues</button></div>' : '') +
               '<div class="btn-row" style="margin-top:12px;">' +
                 '<button type="button" class="btn btn-primary" data-action="copy-enhanced-prompt">Copy Enhanced Prompt</button>' +
@@ -17026,16 +17299,16 @@
                   '<strong class="mono" style="font-size:1.15rem;color:' + scoreCol + ';">' + score + '/100</strong>' +
                 '</div>' +
                 '<div class="mono" style="font-size:0.82rem;">' +
-                  '<span style="color:var(--green);">Corroborated ' + ((auditItem.counts && auditItem.counts.green) || 0) + '</span> · ' +
-                  '<span style="color:var(--amber);">Uncertain ' + ((auditItem.counts && auditItem.counts.amber) || 0) + '</span> · ' +
-                  '<span style="color:var(--red);">Disputed ' + ((auditItem.counts && auditItem.counts.red) || 0) + '</span>' +
+                  '<span style="color:var(--green);">Corroborated ' + ((auditItem.counts && auditItem.counts.green != null) ? auditItem.counts.green : (auditItem.supported || 0)) + '</span> · ' +
+                  '<span style="color:var(--amber);">Uncertain ' + ((auditItem.counts && auditItem.counts.amber != null) ? auditItem.counts.amber : ((auditItem.partial || 0) + (auditItem.unverified || 0))) + '</span> · ' +
+                  '<span style="color:var(--red);">Disputed ' + ((auditItem.counts && auditItem.counts.red != null) ? auditItem.counts.red : (auditItem.contradicted || 0)) + '</span>' +
                 '</div>' +
                 '<div class="mono subtle" style="font-size:0.74rem;">' + esc(dt) + '</div>' +
               '</div>' +
 
               '<div class="inspector-diff-pane is-claim">' +
                 '<div class="mono subtle" style="font-size:0.72rem;margin-bottom:6px;">AUDITED PASSAGE EXCERPT</div>' +
-                '<p style="margin:0;font-size:0.9rem;line-height:1.58;">' + esc(auditItem.text || auditItem.excerpt || 'Hallucination Audit Record') + '</p>' +
+                '<p style="margin:0;font-size:0.9rem;line-height:1.58;">' + esc(auditItem.text || auditItem.excerpt || auditItem.snippet || 'Hallucination Audit Record') + '</p>' +
               '</div>' +
 
               (sentences.length
@@ -17572,10 +17845,13 @@
                   const hasFull = !!(a.report || (a.reportA && a.reportB));
                   const dt = a.timestamp ? String(a.timestamp).slice(0, 16).replace('T', ' ') : '—';
                   const isSel = reportUI.inspector && reportUI.inspector.kind === 'audit' && reportUI.inspector.idx === idx;
+                  const okCnt = (a.counts && a.counts.green != null) ? a.counts.green : (a.supported || 0);
+                  const warnCnt = (a.counts && a.counts.amber != null) ? a.counts.amber : ((a.partial || 0) + (a.unverified || 0));
+                  const errCnt = (a.counts && a.counts.red != null) ? a.counts.red : (a.contradicted || 0);
                   return '<tr class="dossier-row-clickable' + (isSel ? ' is-selected' : '') + '" data-action="report-inspect-audit" data-idx="' + idx + '">' +
-                    '<td data-label="Audited Passage" data-stack="1" style="min-width:210px;max-width:380px;font-weight:500;">' + esc(a.excerpt || 'Hallucination Audit Record') + '</td>' +
+                    '<td data-label="Audited Passage" data-stack="1" style="min-width:210px;max-width:380px;font-weight:500;">' + esc(a.excerpt || a.snippet || 'Hallucination Audit Record') + '</td>' +
                     '<td data-label="Trust Score" class="mono" style="white-space:nowrap;"><strong style="color:' + scoreCol + ';">' + a.trustScore + '/100</strong></td>' +
-                    '<td data-label="Sentence Tally" class="mono" style="white-space:nowrap;font-size:0.78rem;">' + ((a.counts && a.counts.green) || 0) + ' ok · ' + ((a.counts && a.counts.amber) || 0) + ' warn · ' + ((a.counts && a.counts.red) || 0) + ' err</td>' +
+                    '<td data-label="Sentence Tally" class="mono" style="white-space:nowrap;font-size:0.78rem;">' + okCnt + ' ok · ' + warnCnt + ' warn · ' + errCnt + ' err</td>' +
                     '<td data-label="Timestamp" class="mono subtle" style="white-space:nowrap;font-size:0.76rem;">' + esc(dt) + '</td>' +
                     '<td data-label="Action" data-actions="1" class="no-print" style="white-space:nowrap;text-align:right;">' +
                       '<div style="display:inline-flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;">' +
@@ -18462,7 +18738,19 @@
         return;
       }
       if (action === 'studio-generate') { generateStudioFacts(); return; }
-      if (action === 'studio-wiki-fallback') { generateStudioFactsFromWikipedia(); return; }
+      if (action === 'studio-wiki-fallback') {
+        const inp = document.getElementById('studio-topic-input');
+        const t = (inp ? inp.value : studioUI.topic || '').trim();
+        studioUI.topic = t;
+        if (!t) {
+          SFX.click();
+          toast('Please enter a topic first to build facts from Wikipedia.', 'warn');
+          if (inp && typeof inp.focus === 'function') inp.focus();
+          return;
+        }
+        generateStudioFactsFromWikipedia(t, null, { strictTopic: true });
+        return;
+      }
       if (action === 'studio-surprise') {
         const pool = STUDIO_QUICK_TOPICS.filter(function (t) { return t.toLowerCase() !== (studioUI.topic || '').trim().toLowerCase(); });
         const picked = pool[Math.floor(Math.random() * pool.length)] || STUDIO_QUICK_TOPICS[0];
@@ -18717,9 +19005,15 @@
       }
       if (action === 'studio-fc-wiki-topic') {
         const inp = document.getElementById('fc-topic-input');
-        const t = (inp ? inp.value : studioUI.fcTopicInput || studioUI.topic || 'Space').trim();
+        const t = (inp ? inp.value : studioUI.fcTopicInput || '').trim();
         studioUI.fcTopicInput = t;
-        generateStudioFactsFromWikipedia(t);
+        if (!t) {
+          SFX.click();
+          toast('Please enter a topic first to build flashcards from Wikipedia.', 'warn');
+          if (inp && typeof inp.focus === 'function') inp.focus();
+          return;
+        }
+        generateStudioFactsFromWikipedia(t, null, { strictTopic: true });
         return;
       }
       if (action === 'studio-fc-add-manual') {
@@ -18943,7 +19237,17 @@
         return;
       }
       if (action === 'copy-enhanced-prompt') {
-        copyText(buildEnhancedPrompt().enhanced, 'Enhanced Anti-Hallucination Prompt');
+        const rawEl = document.getElementById('enhancer-raw-input');
+        const rawVal = (rawEl ? rawEl.value : (auditUI.enhancerRaw || '')).trim();
+        auditUI.enhancerRaw = rawEl ? rawEl.value : (auditUI.enhancerRaw || '');
+        if (!rawVal) {
+          SFX.click();
+          toast('Enter a rough prompt or topic first before copying an enhanced prompt.', 'warn');
+          if (rawEl && typeof rawEl.focus === 'function') rawEl.focus();
+          return;
+        }
+        const built = buildEnhancedPrompt();
+        copyText(built.enhanced, 'Enhanced Anti-Hallucination Prompt');
         addXP(10, 'Generated Enhanced Prompt');
         return;
       }

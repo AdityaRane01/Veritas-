@@ -2,8 +2,8 @@ import type { Express, Request, Response } from 'express';
 import express from 'express';
 import { GoogleGenAI, Type } from '@google/genai';
 
-export const PRIMARY_MODEL = 'gemini-3.1-flash-lite';
-export const FALLBACK_MODEL = 'gemini-4-hydrogen';
+export const PRIMARY_MODEL = 'gemini-4-hydrogen';
+export const FALLBACK_MODEL = 'gemini-3.5-flash-lite';
 const WIKI_HEADERS = { 'User-Agent': 'VeritasTruthLab/2.0 (https://en.wikipedia.org)' };
 const MODEL_CALL_TIMEOUT_MS = 22_000;
 const modelCooldownUntil = new Map<string, number>();
@@ -39,8 +39,75 @@ export function sanitizeUntrustedText(raw: unknown, maxLen = 2500): string {
     .slice(0, maxLen);
 }
 
+function isPrivateIpv4Octets(a: number, b: number): boolean {
+  if (a === 0 || a === 10 || a === 127) return true;
+  if (a === 169 && b === 254) return true;
+  if (a === 172 && b >= 16 && b <= 31) return true;
+  if (a === 192 && b === 168) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true;
+  if (a >= 224) return true;
+  return false;
+}
+
+export function isBlockedHostnameOrIp(rawHost: string): boolean {
+  const host = rawHost.trim().toLowerCase().replace(/^\[|\]$/g, '').replace(/\.+$/, '');
+  if (!host) return true;
+
+  if (
+    host === 'localhost' ||
+    host.endsWith('.localhost') ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal')
+  ) {
+    return true;
+  }
+
+  // Canonical dotted-quad IPv4
+  const ipv4Match = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (ipv4Match) {
+    const octets = ipv4Match.slice(1).map((n) => parseInt(n, 10));
+    if (octets.some((n) => Number.isNaN(n) || n < 0 || n > 255)) return true;
+    return isPrivateIpv4Octets(octets[0], octets[1]);
+  }
+
+  // IPv6 literals (loopback ::1, unspecified ::, ULA fc00::/7, link-local fe80::/10, multicast ff00::/8, IPv4-mapped ::ffff:...)
+  if (host.includes(':')) {
+    const noZone = host.split('%')[0];
+    if (
+      noZone === '::1' ||
+      noZone === '::' ||
+      /^(?:0+:){6,7}0*1$/.test(noZone) ||
+      /^(?:0+:){6,7}0+$/.test(noZone)
+    ) {
+      return true;
+    }
+    if (/^(?:fc|fd)[0-9a-f]{2}:/.test(noZone) || /^(?:fc|fd)[0-9a-f]{0,2}$/.test(noZone)) return true;
+    if (/^fe[89ab][0-9a-f]:/.test(noZone)) return true;
+    if (/^ff[0-9a-f]{2}:/.test(noZone)) return true;
+
+    // Dotted-quad IPv4-mapped IPv6 (e.g. ::ffff:127.0.0.1 or 0:0:0:0:0:ffff:127.0.0.1)
+    const v4MappedDotted = noZone.match(/(?:^::ffff:|^(?:0+:){5}ffff:)(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+    if (v4MappedDotted) {
+      const octets = v4MappedDotted.slice(1).map((n) => parseInt(n, 10));
+      if (octets.some((n) => Number.isNaN(n) || n < 0 || n > 255)) return true;
+      return isPrivateIpv4Octets(octets[0], octets[1]);
+    }
+
+    // Hex-pair IPv4-mapped IPv6 produced by WHATWG URL parser (e.g. ::ffff:7f00:1 -> 127.0.0.1)
+    const v4MappedHex = noZone.match(/(?:^::ffff:|^(?:0+:){5}ffff:)([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+    if (v4MappedHex) {
+      const hi = parseInt(v4MappedHex[1], 16);
+      const a = (hi >> 8) & 0xff;
+      const b = hi & 0xff;
+      return isPrivateIpv4Octets(a, b);
+    }
+  }
+
+  return false;
+}
+
 /**
- * Strictly validates HTTP/HTTPS URLs and blocks loopback / private network / metadata IPs.
+ * Strictly validates HTTP/HTTPS URLs and blocks loopback / private network / link-local metadata addresses.
  */
 export function validatePublicHttpUrl(rawUrl: unknown): string | null {
   if (typeof rawUrl !== 'string') return null;
@@ -49,22 +116,8 @@ export function validatePublicHttpUrl(rawUrl: unknown): string | null {
   try {
     const parsed = new URL(trimmed);
     if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
-    const host = parsed.hostname.toLowerCase();
-    if (
-      host === 'localhost' ||
-      host === '0.0.0.0' ||
-      host === '::1' ||
-      host === '[::1]' ||
-      host.endsWith('.local') ||
-      host.endsWith('.internal') ||
-      /^127\./.test(host) ||
-      /^10\./.test(host) ||
-      /^169\.254\./.test(host) ||
-      /^192\.168\./.test(host) ||
-      /^172\.(1[6-9]|2\d|3[0-1])\./.test(host)
-    ) {
-      return null;
-    }
+    if (parsed.username || parsed.password) return null;
+    if (isBlockedHostnameOrIp(parsed.hostname)) return null;
     return parsed.toString();
   } catch {
     return null;
@@ -131,14 +184,14 @@ function isTimeoutErr(err: unknown): boolean {
 
 /**
  * Calls Gemini with per-attempt timeout, cooldown tracking, and automatic cascade
- * from gemini-3.1-flash-lite to gemini-4-hydrogen if a model hits transient 5xx/429/timeout.
+ * from gemini-4-hydrogen to gemini-3.5-flash-lite if a model hits transient 5xx/429/timeout.
  */
 export async function generateWithModelCascade(
   ai: GoogleGenAI,
   buildRequest: (model: string) => Parameters<GoogleGenAI['models']['generateContent']>[0]
 ) {
   const now = Date.now();
-  const baseOrder = [PRIMARY_MODEL, FALLBACK_MODEL, 'gemini-4-neon'];
+  const baseOrder = [PRIMARY_MODEL, FALLBACK_MODEL];
   const ready = baseOrder.filter((m) => (modelCooldownUntil.get(m) ?? 0) <= now);
   const models = ready.length ? [...ready, ...baseOrder.filter((m) => !ready.includes(m))] : baseOrder;
   let lastError: unknown;
