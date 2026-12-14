@@ -12,6 +12,7 @@ export type SpatialModule =
   | 'report';
 
 export type CoreStatus = 'idle' | 'scanning' | 'verified' | 'partial' | 'refuted';
+export type RuntimeMode = 'checking' | 'live-ai' | 'local-fallback';
 
 export interface SpatialTelemetry {
   xp: number;
@@ -23,6 +24,7 @@ export interface SpatialTelemetry {
   wikiMode: 'checking' | 'live' | 'offline';
   wikiText: string;
   historyCount: number;
+  runtimeMode: RuntimeMode;
 }
 
 export interface SpatialState {
@@ -211,7 +213,7 @@ function detectPrefersReducedMotion(): boolean {
 
 function readInitialModule(): SpatialModule {
   if (typeof window === 'undefined') return 'home';
-  const raw = (window.location.hash || '#home').replace('#', '').toLowerCase();
+  const raw = (window.location.hash || '#home').replace('#', '').split('?')[0].toLowerCase();
   if (raw in MODULE_META) return raw as SpatialModule;
   return 'home';
 }
@@ -237,6 +239,7 @@ class SpatialStore {
       wikiMode: 'checking',
       wikiText: 'Checking Wikipedia…',
       historyCount: 0,
+      runtimeMode: 'checking',
     },
   };
 
@@ -320,6 +323,18 @@ class SpatialStore {
   setForeground3DActive(val: boolean) {
     if (this.state.foreground3DActive === val) return;
     this.state = { ...this.state, foreground3DActive: val };
+    this.emit();
+  }
+
+  setRuntimeMode(mode: RuntimeMode) {
+    if (this.state.telemetry.runtimeMode === mode) return;
+    this.state = {
+      ...this.state,
+      telemetry: {
+        ...this.state.telemetry,
+        runtimeMode: mode,
+      },
+    };
     this.emit();
   }
 

@@ -289,9 +289,11 @@ export async function fetchWikipediaContextBundle(queryText: string, limit = 4):
         const searchUrl = `https://en.wikipedia.org/w/api.php?action=query&list=search&format=json&srlimit=${limit}&srsearch=${encodeURIComponent(q)}`;
         const sResp = await fetch(searchUrl, { headers: WIKI_HEADERS });
         if (!sResp.ok) return [] as string[];
-        const sJson = (await sResp.json()) as {
+        const sCt = (sResp.headers.get('content-type') || '').toLowerCase();
+        if (!sCt.includes('application/json') && !sCt.includes('+json')) return [] as string[];
+        const sJson = (await sResp.json().catch(() => null)) as {
           query?: { search?: Array<{ title?: string }> };
-        };
+        } | null;
         return (sJson?.query?.search ?? [])
           .map((h) => (typeof h.title === 'string' ? h.title.trim() : ''))
           .filter((t) => t && !/\(disambiguation\)/i.test(t));
@@ -323,7 +325,9 @@ export async function fetchWikipediaContextBundle(queryText: string, limit = 4):
           fetch(oldestUrl, { headers: WIKI_HEADERS }).catch(() => null),
         ]);
         if (!dResp.ok) return null;
-        const dJson = (await dResp.json()) as {
+        const dCt = (dResp.headers.get('content-type') || '').toLowerCase();
+        if (!dCt.includes('application/json') && !dCt.includes('+json')) return null;
+        const dJson = (await dResp.json().catch(() => null)) as {
           query?: {
             pages?: Record<
               string,
@@ -335,19 +339,22 @@ export async function fetchWikipediaContextBundle(queryText: string, limit = 4):
               }
             >;
           };
-        };
+        } | null;
         const pages = dJson?.query?.pages ?? {};
         const page = pages[Object.keys(pages)[0]];
         if (!page?.extract) return null;
 
         let createdAt: string | undefined;
         if (oResp && oResp.ok) {
-          const oJson = (await oResp.json()) as {
-            query?: { pages?: Record<string, { revisions?: Array<{ timestamp?: string }> }> };
-          };
-          const oPages = oJson?.query?.pages ?? {};
-          const oPage = oPages[Object.keys(oPages)[0]];
-          createdAt = oPage?.revisions?.[0]?.timestamp?.slice(0, 10);
+          const oCt = (oResp.headers.get('content-type') || '').toLowerCase();
+          if (oCt.includes('application/json') || oCt.includes('+json')) {
+            const oJson = (await oResp.json().catch(() => null)) as {
+              query?: { pages?: Record<string, { revisions?: Array<{ timestamp?: string }> }> };
+            } | null;
+            const oPages = oJson?.query?.pages ?? {};
+            const oPage = oPages[Object.keys(oPages)[0]];
+            createdAt = oPage?.revisions?.[0]?.timestamp?.slice(0, 10);
+          }
         }
 
         const extLinks: string[] = [];

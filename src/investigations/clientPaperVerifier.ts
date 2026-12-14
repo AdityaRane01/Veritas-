@@ -184,7 +184,51 @@ function stripXmlTags(input: string): string {
     .trim();
 }
 
+let referenceProxyAvailable: boolean | null = null;
+
+async function fetchViaBackendProxy(
+  url: string,
+  accept: 'json' | 'text',
+  timeoutMs: number
+): Promise<{ handled: boolean; data?: any; text?: string }> {
+  if (referenceProxyAvailable === false) return { handled: false };
+  if (typeof window === 'undefined' || window.location.protocol === 'file:') {
+    referenceProxyAvailable = false;
+    return { handled: false };
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const resp = await fetch('/api/paper/proxy-fetch', {
+      method: 'POST',
+      signal: controller.signal,
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ url, accept }),
+    });
+    const ct = (resp.headers.get('content-type') || '').toLowerCase();
+    if (resp.status === 404 || (!ct.includes('application/json') && !ct.includes('+json'))) {
+      referenceProxyAvailable = false;
+      return { handled: false };
+    }
+    referenceProxyAvailable = true;
+    const payload = await resp.json().catch(() => null);
+    if (!resp.ok || !payload || !payload.ok) {
+      // Upstream returned 404/error through a healthy proxy; no need to retry CORS-blocked direct fetch
+      return { handled: true, data: null, text: '' };
+    }
+    return { handled: true, data: payload.data ?? null, text: typeof payload.text === 'string' ? payload.text : '' };
+  } catch {
+    return { handled: false };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function fetchJsonWithTimeout(url: string, timeoutMs = 7000): Promise<any | null> {
+  const proxied = await fetchViaBackendProxy(url, 'json', timeoutMs);
+  if (proxied.handled) {
+    return proxied.data ?? null;
+  }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -193,7 +237,9 @@ async function fetchJsonWithTimeout(url: string, timeoutMs = 7000): Promise<any 
       headers: { Accept: 'application/json' },
     });
     if (!resp.ok) return null;
-    return await resp.json();
+    const ct = (resp.headers.get('content-type') || '').toLowerCase();
+    if (!ct.includes('application/json') && !ct.includes('+json')) return null;
+    return await resp.json().catch(() => null);
   } catch {
     return null;
   } finally {
@@ -202,6 +248,10 @@ async function fetchJsonWithTimeout(url: string, timeoutMs = 7000): Promise<any 
 }
 
 async function fetchTextWithTimeout(url: string, timeoutMs = 5500): Promise<string | null> {
+  const proxied = await fetchViaBackendProxy(url, 'text', timeoutMs);
+  if (proxied.handled) {
+    return proxied.text ? proxied.text : null;
+  }
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -737,12 +787,9 @@ async function resolveInputDocument(payload: Record<string, unknown>): Promise<{
         extractText = String(firstPage?.extract || '');
       }
       const title = String(summary?.title || slug.replace(/_/g, ' '));
-      const combined = [
-        summary?.extract ? String(summary.extract) : '',
-        extractText,
-      ]
-        .filter((s) => s && s.trim().length > 20)
-        .join('\n\n');
+      const cleanExtract = extractText.trim();
+      const cleanSummary = summary?.extract ? String(summary.extract).trim() : '';
+      const combined = cleanExtract.length > 40 ? cleanExtract : cleanSummary;
       if (!combined) {
         throw new Error(`Could not retrieve readable Wikipedia content for "${title}". Please verify the link or paste the text directly.`);
       }
@@ -1737,7 +1784,34 @@ export async function runClientPaperVerification(
     parsedCitations.map((c) => verifySingleCitation(c))
   );
 
-  const claimCandidates = bodySentences.slice(0, 6);
+  const deduplicateSentences = (sentences: string[]): string[] => {
+    const out: string[] = [];
+    const normList: string[] = [];
+    const normForDedup = (s: string) =>
+      s
+        .toLowerCase()
+        .replace(/\[[^\]]*\]/g, ' ')
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    for (const rawSent of sentences) {
+      const n = normForDedup(rawSent);
+      if (n.length < 18) continue;
+      const isDup = normList.some((prev) => {
+        if (prev === n) return true;
+        if (prev.includes(n) || n.includes(prev)) return true;
+        return jaccardOverlap(prev, n) >= 0.72;
+      });
+      if (!isDup) {
+        normList.push(n);
+        out.push(rawSent);
+      }
+      if (out.length >= 6) break;
+    }
+    return out;
+  };
+
+  const claimCandidates = deduplicateSentences(bodySentences);
   const verifiedClaims = await Promise.all(
     claimCandidates.map((s, i) => verifyClaimViaWikipedia(s, i, verifiedCitations))
   );

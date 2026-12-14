@@ -16,6 +16,7 @@ import {
   spatialStore,
   verdictToCoreStatus,
   type CoreStatus,
+  type RuntimeMode,
   type SpatialModule,
   type SpatialTelemetry,
 } from './spatial/spatialStore.ts';
@@ -49,11 +50,13 @@ declare global {
       setModule: (mod: SpatialModule) => void;
       setCoreStatus: (status: CoreStatus, label?: string, autoResetMs?: number) => void;
       setVerdictStatus: (verdict?: string, autoResetMs?: number) => void;
+      setRuntimeMode: (mode: RuntimeMode) => void;
       updateTelemetry: (partial: Partial<SpatialTelemetry>) => void;
       toggleReducedMotion: () => void;
       getState: () => ReturnType<typeof spatialStore.getSnapshot>;
     };
     __VERITAS_SYNC_SPATIAL__?: () => void;
+    __VERITAS_SET_RUNTIME_MODE__?: (mode: RuntimeMode) => void;
     __VERITAS_EXTRACT_PDF_BASE64__?: (base64: string) => Promise<string>;
     __VERITAS_GENERATE_PROJECT_PPT__?: () => Promise<Blob>;
   }
@@ -66,10 +69,34 @@ window.__VERITAS_SPATIAL__ = {
     spatialStore.setCoreStatus(status, label, autoResetMs),
   setVerdictStatus: (verdict, autoResetMs = 8500) =>
     spatialStore.setCoreStatus(verdictToCoreStatus(verdict), undefined, autoResetMs),
+  setRuntimeMode: (mode) => spatialStore.setRuntimeMode(mode),
   updateTelemetry: (partial) => spatialStore.updateTelemetry(partial),
   toggleReducedMotion: () => spatialStore.toggleReducedMotion(),
   getState: () => spatialStore.getSnapshot(),
 };
+
+window.__VERITAS_SET_RUNTIME_MODE__ = (mode: RuntimeMode) => spatialStore.setRuntimeMode(mode);
+
+// Probe /api/health cleanly on boot (checking resp.ok + JSON content-type) to initialize Live AI vs Local Fallback
+(async () => {
+  try {
+    const resp = await fetch('/api/health');
+    const ct = (resp.headers.get('content-type') || '').toLowerCase();
+    if (resp.ok && ct.includes('application/json')) {
+      const data = (await resp.json().catch(() => null)) as {
+        runtimeMode?: string;
+        aiStudioConfigured?: boolean;
+      } | null;
+      if (data && (data.runtimeMode === 'live-ai' || data.aiStudioConfigured)) {
+        spatialStore.setRuntimeMode('live-ai');
+        return;
+      }
+    }
+  } catch {
+    // Static host or offline
+  }
+  spatialStore.setRuntimeMode('local-fallback');
+})();
 
 // Mount persistent 3D WebGL Holographic Intelligence Core ONCE behind the app
 const spatialBgHost = document.getElementById('veritas-spatial-bg');

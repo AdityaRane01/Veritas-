@@ -478,9 +478,12 @@ async function queryCrossRef(cit: ExtractedCitationInput): Promise<RegistryMatch
         signal: AbortSignal.timeout(6500),
       });
       if (resp.ok) {
-        const json = (await resp.json()) as { message?: Record<string, unknown> };
-        const m = json.message;
-        if (m) return parseCrossRefWork(m, cit, true);
+        const ct = (resp.headers.get('content-type') || '').toLowerCase();
+        if (ct.includes('application/json') || ct.includes('+json')) {
+          const json = (await resp.json().catch(() => null)) as { message?: Record<string, unknown> } | null;
+          const m = json?.message;
+          if (m) return parseCrossRefWork(m, cit, true);
+        }
       }
     }
 
@@ -494,8 +497,10 @@ async function queryCrossRef(cit: ExtractedCitationInput): Promise<RegistryMatch
       }
     );
     if (!resp.ok) return null;
-    const json = (await resp.json()) as { message?: { items?: Array<Record<string, unknown>> } };
-    const items = json.message?.items ?? [];
+    const ct = (resp.headers.get('content-type') || '').toLowerCase();
+    if (!ct.includes('application/json') && !ct.includes('+json')) return null;
+    const json = (await resp.json().catch(() => null)) as { message?: { items?: Array<Record<string, unknown>> } } | null;
+    const items = json?.message?.items ?? [];
     let best: RegistryMatchRecord | null = null;
     for (const item of items) {
       const rec = parseCrossRefWork(item, cit, false);
@@ -568,7 +573,10 @@ async function queryOpenAlex(cit: ExtractedCitationInput): Promise<RegistryMatch
       signal: AbortSignal.timeout(6500),
     });
     if (!resp.ok) return null;
-    const json = (await resp.json()) as Record<string, unknown>;
+    const ct = (resp.headers.get('content-type') || '').toLowerCase();
+    if (!ct.includes('application/json') && !ct.includes('+json')) return null;
+    const json = (await resp.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!json) return null;
     const works = Array.isArray(json.results)
       ? (json.results as Array<Record<string, unknown>>)
       : json.id
@@ -1045,9 +1053,8 @@ function extractDocumentFallback(
     }
   }
 
-  const claims = bodySentences
+  const candidateClaims = bodySentences
     .filter((s) => !/^title:/i.test(s) && /\b(19\d{2}|20\d{2}|\d+%|\d{2,}|introduced|proved|reported|discovered|founded|invented|proposed|requires|achieved|is|was|are|were)\b/i.test(s))
-    .slice(0, 6)
     .map((claimText, idx) => {
       const low = claimText.toLowerCase();
       const linkedCitationIds = citations
@@ -1057,11 +1064,13 @@ function extractDocumentFallback(
         })
         .map((c) => c.id);
       return {
-        id: `CLM-${idx + 1}`,
+        id: `F${idx + 1}`,
         claimText,
         linkedCitationIds,
       };
     });
+
+  const claims = deduplicatePaperClaims(candidateClaims, 6);
 
   return {
     documentTitle,
@@ -1069,6 +1078,50 @@ function extractDocumentFallback(
     claims,
     citations,
   };
+}
+
+function deduplicatePaperClaims(
+  items: Array<{ id: string; claimText: string; linkedCitationIds: string[] }>,
+  maxCount = 7
+): Array<{ id: string; claimText: string; linkedCitationIds: string[] }> {
+  const out: Array<{ id: string; claimText: string; linkedCitationIds: string[] }> = [];
+  const normSeen: string[] = [];
+  const normText = (s: string) =>
+    s
+      .toLowerCase()
+      .replace(/\[[^\]]*\]/g, ' ')
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+  for (const item of items) {
+    const clean = String(item.claimText || '').trim();
+    const n = normText(clean);
+    if (n.length < 12) continue;
+    const isDup = normSeen.some((prev) => {
+      if (prev === n) return true;
+      if (prev.includes(n) || n.includes(prev)) return true;
+      const a = new Set(prev.split(' ').filter((w) => w.length >= 3));
+      const b = new Set(n.split(' ').filter((w) => w.length >= 3));
+      if (!a.size || !b.size) return false;
+      let shared = 0;
+      a.forEach((w) => {
+        if (b.has(w)) shared += 1;
+      });
+      const union = a.size + b.size - shared;
+      return union > 0 && shared / union >= 0.72;
+    });
+    if (!isDup) {
+      normSeen.push(n);
+      out.push({
+        id: `F${out.length + 1}`,
+        claimText: clean,
+        linkedCitationIds: Array.isArray(item.linkedCitationIds) ? item.linkedCitationIds : [],
+      });
+    }
+    if (out.length >= maxCount) break;
+  }
+  return out;
 }
 
 function evaluateEvidenceFallback(
@@ -1184,11 +1237,172 @@ function evaluateEvidenceFallback(
   };
 }
 
+const ALLOWED_REFERENCE_PROXY_HOSTS = new Set([
+  'api.crossref.org',
+  'api.openalex.org',
+  'export.arxiv.org',
+  'arxiv.org',
+  'en.wikipedia.org',
+  'api.semanticscholar.org',
+  'doi.org',
+  'dx.doi.org',
+  'pubmed.ncbi.nlm.nih.gov',
+  'eutils.ncbi.nlm.nih.gov',
+]);
+
+function isAllowedReferenceProxyHost(hostname: string): boolean {
+  const low = hostname.toLowerCase().trim();
+  if (ALLOWED_REFERENCE_PROXY_HOSTS.has(low)) return true;
+  if (low.endsWith('.wikipedia.org') || low.endsWith('.crossref.org') || low.endsWith('.openalex.org') || low.endsWith('.arxiv.org')) {
+    return true;
+  }
+  return false;
+}
+
+async function fetchAllowlistedReferenceUrl(
+  rawUrl: string,
+  acceptMode: 'json' | 'text'
+): Promise<{ finalUrl: string; status: number; contentType: string; body: string }> {
+  let currentUrl = await assertPublicDestination(rawUrl);
+  const initialHost = new URL(currentUrl).hostname;
+  if (!isAllowedReferenceProxyHost(initialHost)) {
+    throw new Error(`Host "${initialHost}" is not in the scholarly reference proxy allowlist.`);
+  }
+
+  for (let hop = 0; hop < 4; hop++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
+    try {
+      const resp = await fetch(currentUrl, {
+        method: 'GET',
+        redirect: 'manual',
+        signal: controller.signal,
+        headers: {
+          'User-Agent': USER_AGENT,
+          Accept:
+            acceptMode === 'json'
+              ? 'application/json, application/vnd.citationstyles.csl+json;q=0.9, */*;q=0.1'
+              : 'application/atom+xml, application/xml, text/xml, text/plain, text/html;q=0.8, */*;q=0.2',
+        },
+      });
+      clearTimeout(timer);
+
+      if (resp.status >= 300 && resp.status < 400) {
+        const loc = resp.headers.get('location');
+        if (!loc) {
+          return {
+            finalUrl: currentUrl,
+            status: resp.status,
+            contentType: (resp.headers.get('content-type') || '').toLowerCase(),
+            body: '',
+          };
+        }
+        const nextUrl = new URL(loc, currentUrl).toString();
+        const safeNext = await assertPublicDestination(nextUrl);
+        const nextHost = new URL(safeNext).hostname;
+        if (!isAllowedReferenceProxyHost(nextHost)) {
+          throw new Error(`Redirect to non-allowlisted host "${nextHost}" was blocked.`);
+        }
+        currentUrl = safeNext;
+        continue;
+      }
+
+      const contentType = (resp.headers.get('content-type') || '').toLowerCase();
+      const body = resp.ok ? await readResponseWithByteCap(resp, 1_500_000) : '';
+      return {
+        finalUrl: currentUrl,
+        status: resp.status,
+        contentType,
+        body,
+      };
+    } catch (err) {
+      clearTimeout(timer);
+      throw err;
+    }
+  }
+  throw new Error('Too many redirects while fetching scholarly reference.');
+}
+
 export function registerPaperVerifierRoutes(
   app: Express,
   createGeminiClient: () => GoogleGenAI | null,
   sendGeminiError: (res: Response, err: unknown, fallbackLabel: string) => void
 ): void {
+  // Backend CORS proxy for external scholarly reference lookups (CrossRef, OpenAlex, arXiv, Wikipedia, DOI)
+  app.post(
+    '/api/paper/proxy-fetch',
+    express.json({ limit: '64kb' }),
+    async (req: Request, res: Response) => {
+      const rawUrl = typeof req.body?.url === 'string' ? req.body.url.trim() : '';
+      const acceptMode: 'json' | 'text' = req.body?.accept === 'text' ? 'text' : 'json';
+      if (!rawUrl || rawUrl.length > 2048) {
+        res.status(400).json({ error: 'Provide a valid scholarly reference URL to proxy.' });
+        return;
+      }
+      try {
+        const fetched = await fetchAllowlistedReferenceUrl(rawUrl, acceptMode);
+        if (fetched.status >= 400) {
+          res.status(fetched.status).json({
+            ok: false,
+            status: fetched.status,
+            finalUrl: fetched.finalUrl,
+            contentType: fetched.contentType,
+            error: `Upstream reference API returned HTTP ${fetched.status}.`,
+          });
+          return;
+        }
+        if (acceptMode === 'json') {
+          const looksJson =
+            fetched.contentType.includes('application/json') ||
+            fetched.contentType.includes('+json');
+          if (!looksJson) {
+            res.status(502).json({
+              ok: false,
+              status: fetched.status,
+              finalUrl: fetched.finalUrl,
+              contentType: fetched.contentType,
+              error: 'Upstream reference API returned non-JSON content.',
+            });
+            return;
+          }
+          try {
+            const parsed = JSON.parse(fetched.body);
+            res.json({
+              ok: true,
+              status: fetched.status,
+              finalUrl: fetched.finalUrl,
+              contentType: fetched.contentType,
+              data: parsed,
+            });
+            return;
+          } catch {
+            res.status(502).json({
+              ok: false,
+              status: fetched.status,
+              finalUrl: fetched.finalUrl,
+              contentType: fetched.contentType,
+              error: 'Upstream reference API returned malformed JSON.',
+            });
+            return;
+          }
+        }
+        res.json({
+          ok: true,
+          status: fetched.status,
+          finalUrl: fetched.finalUrl,
+          contentType: fetched.contentType,
+          text: fetched.body,
+        });
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : 'Reference proxy request failed.';
+        const status = /not in the scholarly|Only public|Private or loopback|non-allowlisted/i.test(msg)
+          ? 400
+          : 502;
+        res.status(status).json({ ok: false, error: msg });
+      }
+    }
+  );
+
   app.post(
     '/api/verify/paper',
     express.json({ limit: '12mb' }),
@@ -1425,14 +1639,16 @@ export function registerPaperVerifierRoutes(
           }))
           .filter((c) => c.rawCitation || c.title || c.doi || c.url);
 
-        const rawClaims = (Array.isArray(extracted.claims) ? extracted.claims : [])
-          .slice(0, 7)
-          .map((cl, idx) => ({
-            id: cl.id || `CLM-${idx + 1}`,
-            claimText: String(cl.claimText || '').trim(),
-            linkedCitationIds: Array.isArray(cl.linkedCitationIds) ? cl.linkedCitationIds : [],
-          }))
-          .filter((cl) => cl.claimText.length >= 12);
+        const rawClaims = deduplicatePaperClaims(
+          (Array.isArray(extracted.claims) ? extracted.claims : [])
+            .map((cl, idx) => ({
+              id: cl.id || `F${idx + 1}`,
+              claimText: String(cl.claimText || '').trim(),
+              linkedCitationIds: Array.isArray(cl.linkedCitationIds) ? cl.linkedCitationIds : [],
+            }))
+            .filter((cl) => cl.claimText.length >= 12),
+          7
+        );
 
         // 3. VERIFY EVERY CITATION AGAINST LIVE CROSSREF, OPENALEX, ARXIV & WEB + FETCH WIKIPEDIA FOR CLAIMS
         const [citationChecks, wikiDocs] = await Promise.all([
@@ -1679,6 +1895,7 @@ export function registerPaperVerifierRoutes(
           citations: finalCitations,
           claims: finalClaims,
           model,
+          runtimeMode: ai ? 'live-ai' : 'local-fallback',
           analyzedAt: new Date().toISOString(),
         });
       } catch (err: unknown) {

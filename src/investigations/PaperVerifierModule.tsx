@@ -97,7 +97,76 @@ interface PaperVerifyResponse {
   citations: VerifiedCitationItem[];
   claims: VerifiedClaimItem[];
   model: string;
+  runtimeMode?: 'live-ai' | 'local-fallback';
+  inputHash?: string;
   analyzedAt: string;
+}
+
+function fnv1aHash(input: string): string {
+  let h = 2166136261;
+  for (let i = 0; i < input.length; i++) {
+    h ^= input.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(16).padStart(8, '0');
+}
+
+function computePaperInputHash(payload: Record<string, unknown>): string {
+  const mode = String(payload.mode || 'text');
+  if (mode === 'url') {
+    const raw = String(payload.url || '').trim();
+    try {
+      const u = new URL(raw);
+      const norm = `${u.protocol}//${u.host.toLowerCase()}${u.pathname.replace(/\/+$/, '')}${u.search}`;
+      return `url:${fnv1aHash(norm)}`;
+    } catch {
+      return `url:${fnv1aHash(raw.toLowerCase())}`;
+    }
+  }
+  if (mode === 'file') {
+    const name = String(payload.fileName || '').trim().toLowerCase();
+    const b64 = String(payload.fileBase64 || '');
+    return `file:${fnv1aHash(`${name}|${b64.length}|${b64.slice(0, 2048)}|${b64.slice(-1024)}`)}`;
+  }
+  const normText = String(payload.text || '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+  return `text:${fnv1aHash(normText)}`;
+}
+
+function deduplicateVerifiedClaims(claims: VerifiedClaimItem[]): VerifiedClaimItem[] {
+  const out: VerifiedClaimItem[] = [];
+  const normSeen: string[] = [];
+  const normText = (s: string) =>
+    s
+      .toLowerCase()
+      .replace(/\[[^\]]*\]/g, ' ')
+      .replace(/[^a-z0-9\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+
+  for (const cl of claims || []) {
+    const n = normText(cl.claimText || '');
+    if (!n) continue;
+    const isDup = normSeen.some((prev) => {
+      if (prev === n || prev.includes(n) || n.includes(prev)) return true;
+      const a = new Set(prev.split(' ').filter((w) => w.length >= 3));
+      const b = new Set(n.split(' ').filter((w) => w.length >= 3));
+      if (!a.size || !b.size) return false;
+      let shared = 0;
+      a.forEach((w) => {
+        if (b.has(w)) shared += 1;
+      });
+      const union = a.size + b.size - shared;
+      return union > 0 && shared / union >= 0.72;
+    });
+    if (!isDup) {
+      normSeen.push(n);
+      out.push({ ...cl, id: `F${out.length + 1}` });
+    }
+  }
+  return out;
 }
 
 const MAX_CLIENT_UPLOAD_BYTES = 8 * 1024 * 1024;
@@ -340,10 +409,33 @@ export function PaperVerifierModule({ initialText = '' }: { initialText?: string
 
       if (!typed) {
         setProgressStep(2);
-        typed = await runClientPaperVerification(payload);
+        typed = {
+          ...(await runClientPaperVerification(payload)),
+          runtimeMode: 'local-fallback',
+        };
         setProgressStep(3);
+      } else if (!typed.runtimeMode) {
+        typed = {
+          ...typed,
+          runtimeMode: /local|fallback/i.test(typed.model || '') ? 'local-fallback' : 'live-ai',
+        };
       }
 
+      const dedupedClaims = deduplicateVerifiedClaims(typed.claims || []);
+      const inputHash = computePaperInputHash(payload);
+      typed = {
+        ...typed,
+        inputHash,
+        claims: dedupedClaims,
+        metrics: {
+          ...typed.metrics,
+          totalClaims: dedupedClaims.length,
+          supportedClaims: dedupedClaims.filter((c) => /support|verif/i.test(c.verdict) && !/partial/i.test(c.verdict)).length,
+          contradictedClaims: dedupedClaims.filter((c) => /contradict|refut/i.test(c.verdict)).length,
+        },
+      };
+
+      spatialStore.setRuntimeMode(typed.runtimeMode === 'live-ai' ? 'live-ai' : 'local-fallback');
       setResult(typed);
       setCitationFilter('all');
       setActiveTab(typed.citations.length > 0 ? 'citations' : 'claims');
@@ -537,7 +629,7 @@ export function PaperVerifierModule({ initialText = '' }: { initialText?: string
               <input
                 ref={fileInputRef}
                 type="file"
-                accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown"
+                accept=".pdf,.docx"
                 className="sr-only"
                 onChange={handleFileChange}
               />
@@ -665,6 +757,17 @@ export function PaperVerifierModule({ initialText = '' }: { initialText?: string
               <div>
                 <div className="pv-source-meta">
                   <span className="pv-kind-tag">{result.sourceKind.toUpperCase()}</span>
+                  <span
+                    className={`veritas-mode-badge ${result.runtimeMode === 'live-ai' ? 'is-live' : 'is-fallback'}`}
+                    title={
+                      result.runtimeMode === 'live-ai'
+                        ? 'Audited via Live AI backend + CrossRef, OpenAlex & arXiv'
+                        : 'Audited via Local Fallback engine (direct/proxied scholarly registries)'
+                    }
+                  >
+                    <span className="veritas-mode-dot" aria-hidden="true" />
+                    {result.runtimeMode === 'live-ai' ? 'Live AI' : 'Local Fallback'}
+                  </span>
                   {safeResultSourceUrl && (
                     <a
                       href={safeResultSourceUrl}

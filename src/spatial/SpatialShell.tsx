@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   BookOpenCheck,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ChevronUp,
   Command,
   Cpu,
@@ -103,15 +105,76 @@ export function SpatialShell() {
         setSettingsOpen(false);
       }
     };
+    const onCloseSettings = () => {
+      setSettingsOpen(false);
+    };
     document.addEventListener('mousedown', onDocClick);
     document.addEventListener('keydown', onKeyDown);
+    window.addEventListener('veritas:close-settings', onCloseSettings);
     return () => {
       document.removeEventListener('mousedown', onDocClick);
       document.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('veritas:close-settings', onCloseSettings);
     };
   }, [settingsOpen]);
 
+  useEffect(() => {
+    if (settingsOpen) {
+      const win = window as unknown as { __VERITAS_CLOSE_MODALS__?: (except?: string) => void };
+      if (typeof win.__VERITAS_CLOSE_MODALS__ === 'function') {
+        win.__VERITAS_CLOSE_MODALS__('settings');
+      }
+    }
+  }, [settingsOpen]);
+
   const dockRef = useRef<HTMLElement | null>(null);
+  const [dockScroll, setDockScroll] = useState<{ left: boolean; right: boolean }>({
+    left: false,
+    right: false,
+  });
+
+  const syncDockScrollHints = useCallback(() => {
+    const dock = dockRef.current;
+    if (!dock) return;
+    const maxScroll = dock.scrollWidth - dock.clientWidth;
+    if (maxScroll <= 4) {
+      setDockScroll((prev) => (prev.left || prev.right ? { left: false, right: false } : prev));
+      return;
+    }
+    const left = dock.scrollLeft > 4;
+    const right = dock.scrollLeft < maxScroll - 4;
+    setDockScroll((prev) => (prev.left === left && prev.right === right ? prev : { left, right }));
+  }, []);
+
+  const scrollDockBy = useCallback(
+    (delta: number) => {
+      const dock = dockRef.current;
+      if (!dock) return;
+      dock.scrollBy({
+        left: delta,
+        behavior: spatial.reducedMotion ? 'auto' : 'smooth',
+      });
+    },
+    [spatial.reducedMotion],
+  );
+
+  useEffect(() => {
+    const dock = dockRef.current;
+    if (!dock) return;
+    syncDockScrollHints();
+    dock.addEventListener('scroll', syncDockScrollHints, { passive: true });
+    window.addEventListener('resize', syncDockScrollHints);
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined') {
+      ro = new ResizeObserver(syncDockScrollHints);
+      ro.observe(dock);
+    }
+    return () => {
+      dock.removeEventListener('scroll', syncDockScrollHints);
+      window.removeEventListener('resize', syncDockScrollHints);
+      if (ro) ro.disconnect();
+    };
+  }, [syncDockScrollHints]);
 
   useEffect(() => {
     const dock = dockRef.current;
@@ -124,7 +187,9 @@ export function SpatialShell() {
         block: 'nearest',
       });
     }
-  }, [spatial.activeModule, spatial.reducedMotion]);
+    const t = window.setTimeout(syncDockScrollHints, 120);
+    return () => window.clearTimeout(t);
+  }, [spatial.activeModule, spatial.reducedMotion, syncDockScrollHints]);
 
   return (
     <>
@@ -172,6 +237,19 @@ export function SpatialShell() {
             <span className="spatial-core-signal" style={{ color: sig.primaryHex }}>
               {spatial.statusLabel}
             </span>
+            {tel.runtimeMode !== 'checking' && (
+              <span
+                className={`veritas-mode-badge ${tel.runtimeMode === 'live-ai' ? 'is-live' : 'is-fallback'}`}
+                title={
+                  tel.runtimeMode === 'live-ai'
+                    ? 'Connected to Live AI backend & grounded scholarly APIs'
+                    : 'Running in Local Fallback mode (client-side Wikipedia & deterministic analyzers)'
+                }
+              >
+                <span className="veritas-mode-dot" aria-hidden="true" />
+                {tel.runtimeMode === 'live-ai' ? 'Live AI' : 'Local Fallback'}
+              </span>
+            )}
           </div>
 
           {/* Zone 3: Command Palette (⌘K), Dark/Light Theme Toggle & Settings */}
@@ -223,11 +301,12 @@ export function SpatialShell() {
                 <Settings2 size={15} aria-hidden="true" />
               </button>
 
-              {/* Always mounted in DOM so legacy index.html IDs stay live & synced */}
+              {/* Always mounted in DOM so legacy index.html IDs stay live & synced; role="dialog" only while open */}
               <div
                 className={`spatial-settings-popover${settingsOpen ? ' is-open' : ''}`}
-                role="dialog"
-                aria-label="Veritas OS Telemetry Settings"
+                role={settingsOpen ? 'dialog' : undefined}
+                aria-modal={settingsOpen ? 'false' : undefined}
+                aria-label={settingsOpen ? 'Veritas OS Telemetry Settings' : undefined}
                 aria-hidden={!settingsOpen}
               >
                 <button
@@ -330,17 +409,24 @@ export function SpatialShell() {
                 </div>
 
                 <div className="spatial-setting-row" style={{ paddingTop: '6px', borderTop: '1px solid rgba(255,255,255,0.08)' }}>
-                  <span className="spatial-setting-label">
-                    Age: <strong id="hdr-age-label">{tel.ageLabel}</strong>
-                  </span>
+                  <span className="spatial-setting-label">Age Mode</span>
+                  <strong id="hdr-age-label" style={{ fontSize: '0.78rem' }}>{tel.ageLabel}</strong>
+                </div>
+
+                <div className="spatial-danger-zone" role="region" aria-label="Danger Zone">
+                  <div className="spatial-danger-head">
+                    <span className="spatial-danger-title">Danger Zone</span>
+                  </div>
+                  <p className="spatial-danger-desc">
+                    Permanently clears local XP, history, audits, flashcards, and arcade saves.
+                  </p>
                   <button
                     type="button"
-                    className="btn btn-sm"
-                    style={{ minHeight: '28px', padding: '3px 9px', fontSize: '0.73rem' }}
+                    className="btn btn-sm btn-danger spatial-danger-btn"
                     data-action="confirm-reset"
                     onClick={() => setSettingsOpen(false)}
                   >
-                    Reset
+                    Reset All Progress
                   </button>
                 </div>
 
@@ -370,43 +456,69 @@ export function SpatialShell() {
           {spatial.dockCollapsed ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
         </button>
 
-        <nav ref={dockRef} className="orbital-dock" aria-label="Primary modules">
-          {DOCK_ITEMS.map((item) => {
-            const isActive = item.matches.includes(spatial.activeModule);
-            const Icon = item.Icon;
-            return (
-              <a
-                key={item.id}
-                href={`#${item.id}`}
-                data-nav={item.id}
-                className={`orbital-dock-item${isActive ? ' is-active' : ''}`}
-                aria-current={isActive ? 'page' : undefined}
-                onClick={(e) => {
-                  e.preventDefault();
-                  navigateHash(item.id);
-                }}
-              >
-                {isActive && (
-                  <motion.span
-                    layoutId="orbital-dock-active-pill"
-                    className="orbital-dock-active-bg"
-                    transition={
-                      spatial.reducedMotion
-                        ? { duration: 0.01 }
-                        : { type: 'spring', stiffness: 420, damping: 34 }
-                    }
-                    aria-hidden="true"
-                  />
-                )}
-                <span className="orbital-dock-content">
-                  <Icon size={15} strokeWidth={1.9} aria-hidden="true" />
-                  <span className="orbital-dock-label">{item.label}</span>
-                  <span className="orbital-dock-label-short">{item.shortLabel}</span>
-                </span>
-              </a>
-            );
-          })}
-        </nav>
+        <div
+          className="orbital-dock-track"
+          data-scroll-left={dockScroll.left ? '1' : '0'}
+          data-scroll-right={dockScroll.right ? '1' : '0'}
+        >
+          <button
+            type="button"
+            className="orbital-dock-scroll-btn is-left"
+            onClick={() => scrollDockBy(-148)}
+            aria-label="Scroll navigation dock left"
+            tabIndex={dockScroll.left ? 0 : -1}
+          >
+            <ChevronLeft size={13} aria-hidden="true" />
+          </button>
+
+          <nav ref={dockRef} className="orbital-dock" aria-label="Primary modules">
+            {DOCK_ITEMS.map((item) => {
+              const isActive = item.matches.includes(spatial.activeModule);
+              const Icon = item.Icon;
+              return (
+                <a
+                  key={item.id}
+                  href={`#${item.id}`}
+                  data-nav={item.id}
+                  className={`orbital-dock-item${isActive ? ' is-active' : ''}`}
+                  aria-current={isActive ? 'page' : undefined}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigateHash(item.id);
+                  }}
+                >
+                  {isActive && (
+                    <motion.span
+                      layoutId="orbital-dock-active-pill"
+                      className="orbital-dock-active-bg"
+                      transition={
+                        spatial.reducedMotion
+                          ? { duration: 0.01 }
+                          : { type: 'spring', stiffness: 420, damping: 34 }
+                      }
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className="orbital-dock-content">
+                    <Icon size={15} strokeWidth={1.9} aria-hidden="true" />
+                    <span className="orbital-dock-label">{item.label}</span>
+                    <span className="orbital-dock-label-short">{item.shortLabel}</span>
+                  </span>
+                </a>
+              );
+            })}
+          </nav>
+
+          <button
+            type="button"
+            className="orbital-dock-scroll-btn is-right"
+            onClick={() => scrollDockBy(148)}
+            aria-label="Scroll navigation dock right"
+            tabIndex={dockScroll.right ? 0 : -1}
+          >
+            <ChevronRight size={13} aria-hidden="true" />
+          </button>
+        </div>
       </div>
     </>
   );
