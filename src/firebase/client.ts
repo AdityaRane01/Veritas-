@@ -9,12 +9,14 @@ import {
 } from 'firebase/auth';
 import {
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocFromServer,
   getDocs,
   getFirestore,
   limit,
+  orderBy,
   query,
   serverTimestamp,
   setDoc,
@@ -598,3 +600,213 @@ export async function getSharedReport(shareId: string): Promise<SharedReportPayl
     handleFirestoreError(error, OperationType.GET, `sharedReports/${cleanId}`);
   }
 }
+
+export type SharedReportSummary = {
+  shareId: string;
+  title: string;
+  claimCount: number;
+  supportedCount: number;
+  contradictedCount: number;
+  createdAtIso: string;
+};
+
+export async function listMySharedReports(): Promise<SharedReportSummary[]> {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Sign in with Google first to manage your shared links.');
+  try {
+    const q = query(
+      collection(db, 'sharedReports'),
+      where('ownerId', '==', user.uid),
+      limit(50),
+    );
+    const snap = await getDocs(q);
+    const rows: SharedReportSummary[] = [];
+    snap.forEach((docSnap) => {
+      const d = docSnap.data() as Record<string, unknown>;
+      const ts = d.createdAt as { toDate?: () => Date } | undefined;
+      rows.push({
+        shareId: docSnap.id,
+        title: clampStr(d.title, 120, 'Shared Verification Report'),
+        claimCount: Array.isArray(d.claims) ? d.claims.length : 0,
+        supportedCount: clampInt(d.supportedCount, 0, 1000),
+        contradictedCount: clampInt(d.contradictedCount, 0, 1000),
+        createdAtIso: ts && typeof ts.toDate === 'function' ? ts.toDate().toISOString() : '',
+      });
+    });
+    rows.sort((a, b) => (b.createdAtIso || '').localeCompare(a.createdAtIso || ''));
+    return rows;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'sharedReports');
+  }
+}
+
+export async function deleteSharedReport(shareId: string): Promise<void> {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Sign in with Google first.');
+  const cleanId = String(shareId || '').trim();
+  if (!/^[a-zA-Z0-9_-]{12,128}$/.test(cleanId)) throw new Error('Invalid share ID.');
+  try {
+    await deleteDoc(doc(db, 'sharedReports', cleanId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `sharedReports/${cleanId}`);
+  }
+}
+
+export async function exportAllCloudData(): Promise<Record<string, unknown>> {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Sign in with Google first to export your cloud archive.');
+  const [snapshot, sharedReports] = await Promise.all([
+    restoreSnapshotFromCloud(),
+    listMySharedReports().catch(() => []),
+  ]);
+  return {
+    exportedAt: new Date().toISOString(),
+    app: 'Veritas Truth Lab',
+    uid: user.uid,
+    profile: snapshot.profile,
+    history: snapshot.history,
+    audits: snapshot.audits,
+    decks: snapshot.decks,
+    pins: snapshot.pins,
+    quizBests: snapshot.quizBests,
+    sharedReports,
+  };
+}
+
+export async function deleteAllCloudData(): Promise<{ deletedDocs: number }> {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Sign in with Google first to delete your cloud data.');
+  const uid = user.uid;
+  let deletedDocs = 0;
+
+  const subcollections = ['history', 'audits', 'decks', 'pins', 'quizBests'];
+  for (const sub of subcollections) {
+    try {
+      const q = query(collection(db, 'users', uid, sub), where('ownerId', '==', uid), limit(100));
+      const snap = await getDocs(q);
+      if (!snap.empty) {
+        const batch = writeBatch(db);
+        snap.forEach((docSnap) => {
+          batch.delete(docSnap.ref);
+          deletedDocs++;
+        });
+        await batch.commit();
+      }
+    } catch {
+      // Continue best-effort deletion of remaining subcollections
+    }
+  }
+
+  try {
+    const qShares = query(collection(db, 'sharedReports'), where('ownerId', '==', uid), limit(50));
+    const shareSnap = await getDocs(qShares);
+    if (!shareSnap.empty) {
+      const batch = writeBatch(db);
+      shareSnap.forEach((docSnap) => {
+        batch.delete(docSnap.ref);
+        deletedDocs++;
+      });
+      await batch.commit();
+    }
+  } catch {
+    // Ignore if none
+  }
+
+  try {
+    await deleteDoc(doc(db, 'leaderboard', uid));
+    deletedDocs++;
+  } catch {
+    // Ignore if not opted in
+  }
+
+  try {
+    await deleteDoc(doc(db, 'users', uid));
+    deletedDocs++;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `users/${uid}`);
+  }
+
+  return { deletedDocs };
+}
+
+export type LeaderboardRow = {
+  ownerId: string;
+  displayName: string;
+  xp: number;
+  streak: number;
+  weekKey: string;
+};
+
+export function getCurrentIsoWeekKey(): string {
+  const d = new Date();
+  const utc = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  const dayNum = utc.getUTCDay() || 7;
+  utc.setUTCDate(utc.getUTCDate() + 4 - dayNum);
+  const yearStart = new Date(Date.UTC(utc.getUTCFullYear(), 0, 1));
+  const weekNo = Math.ceil((((utc.getTime() - yearStart.getTime()) / 86400000) + 1) / 7);
+  return `${utc.getUTCFullYear()}-W${String(weekNo).padStart(2, '0')}`;
+}
+
+export async function upsertLeaderboardEntry(input: {
+  displayName?: string;
+  xp: number;
+  streak: number;
+}): Promise<LeaderboardRow> {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Sign in with Google first to join the weekly leaderboard.');
+  if (!user.emailVerified) throw new Error('Verify your Google email to appear on the leaderboard.');
+  const safeName = clampStr(
+    input.displayName || user.displayName || 'Scholar',
+    40,
+    'Scholar',
+  ).replace(/@.*$/, '');
+  const row = {
+    ownerId: user.uid,
+    displayName: safeName || 'Scholar',
+    xp: clampInt(input.xp, 0, 10000000),
+    streak: clampInt(input.streak, 0, 100000),
+    weekKey: getCurrentIsoWeekKey(),
+  };
+  try {
+    await setDoc(doc(db, 'leaderboard', user.uid), {
+      ...row,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `leaderboard/${user.uid}`);
+  }
+  return row;
+}
+
+export async function removeLeaderboardEntry(): Promise<void> {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Sign in with Google first.');
+  try {
+    await deleteDoc(doc(db, 'leaderboard', user.uid));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `leaderboard/${user.uid}`);
+  }
+}
+
+export async function fetchWeeklyLeaderboard(maxRows = 25): Promise<LeaderboardRow[]> {
+  const cap = Math.max(1, Math.min(50, Math.round(maxRows)));
+  try {
+    const q = query(collection(db, 'leaderboard'), orderBy('xp', 'desc'), limit(cap));
+    const snap = await getDocs(q);
+    const out: LeaderboardRow[] = [];
+    snap.forEach((docSnap) => {
+      const d = docSnap.data() as Record<string, unknown>;
+      out.push({
+        ownerId: docSnap.id,
+        displayName: clampStr(d.displayName, 40, 'Scholar'),
+        xp: clampInt(d.xp, 0, 10000000),
+        streak: clampInt(d.streak, 0, 100000),
+        weekKey: clampStr(d.weekKey, 12, getCurrentIsoWeekKey()),
+      });
+    });
+    return out;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, 'leaderboard');
+  }
+}
+

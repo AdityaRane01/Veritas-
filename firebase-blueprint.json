@@ -107,6 +107,20 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerId", "title", "summary", "supportedCount", "partialCount", "contradictedCount", "unverifiedCount", "claims", "createdAt"]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Opt-in public leaderboard row containing only non-PII display name, XP, streak, and ISO week key.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "xp": { "type": "integer" },
+        "streak": { "type": "integer" },
+        "weekKey": { "type": "string", "minLength": 7, "maxLength": 12 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "displayName", "xp", "streak", "weekKey", "updatedAt"]
     }
   },
   "firestore": {
@@ -136,7 +150,11 @@
     },
     "/sharedReports/{shareId}": {
       "schema": { "$ref": "#/entities/SharedReport" },
-      "description": "Unlisted read-only shared verification reports accessible only by exact shareId (no listing)."
+      "description": "Unlisted read-only shared verification reports accessible by exact shareId; owners may list and delete their own reports."
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Opt-in weekly public leaderboard (display name only, no email or PII)."
     }
   }
 }

@@ -284,6 +284,7 @@ export function createApiApp(): VeritasApiAppBundle {
   app.use((req: Request, res: Response, next) => {
     if (
       req.path === '/api/verify/paper' ||
+      req.path === '/api/verify/extract-image' ||
       req.path === '/api/quiz/from-file' ||
       req.path === '/api/paper/proxy-fetch'
     ) {
@@ -358,6 +359,11 @@ export function createApiApp(): VeritasApiAppBundle {
     maxRequests: 15,
     label: 'AI endpoint',
   });
+  const imageOcrRateLimiter = createRateLimiter({
+    windowMs: 60_000,
+    maxRequests: 8,
+    label: 'Screenshot OCR endpoint',
+  });
   const searchRateLimiter = createRateLimiter({
     windowMs: 60_000,
     maxRequests: 24,
@@ -369,12 +375,38 @@ export function createApiApp(): VeritasApiAppBundle {
     label: 'API endpoint',
   });
 
-  app.use('/api/ai', aiRateLimiter);
-  app.use('/api/quiz/from-file', aiRateLimiter);
+  // Global daily AI quota circuit breaker to protect Gemini API spend under traffic spikes
+  const DAILY_AI_LIMIT = Math.max(50, Number(process.env.DAILY_AI_MAX_REQUESTS || 500) || 500);
+  let aiQuotaDayKey = new Date().toISOString().slice(0, 10);
+  let aiQuotaCount = 0;
+  function aiDailyQuotaGuard(_req: Request, res: Response, next: () => void): void {
+    const today = new Date().toISOString().slice(0, 10);
+    if (today !== aiQuotaDayKey) {
+      aiQuotaDayKey = today;
+      aiQuotaCount = 0;
+    }
+    if (aiQuotaCount >= DAILY_AI_LIMIT) {
+      res.setHeader('Retry-After', '3600');
+      res.status(429).json({
+        error: 'Daily AI usage safety cap reached. Local Wikipedia verification remains fully available.',
+        rateLimited: true,
+        dailyCapReached: true,
+      });
+      return;
+    }
+    aiQuotaCount++;
+    res.setHeader('X-AI-Daily-Remaining', String(Math.max(0, DAILY_AI_LIMIT - aiQuotaCount)));
+    next();
+  }
+
+  app.use('/api/ai', aiRateLimiter, aiDailyQuotaGuard);
+  app.use('/api/quiz/from-file', aiRateLimiter, aiDailyQuotaGuard);
+  app.use('/api/verify/extract-image', imageOcrRateLimiter, aiDailyQuotaGuard);
   app.use('/api/search-wikipedia', searchRateLimiter);
   app.use('/api/wiki-verify-lookup', searchRateLimiter);
   app.use('/api/investigate', searchRateLimiter);
   app.use('/api/verify/paper', searchRateLimiter);
+  app.use('/api/verify/consensus', searchRateLimiter);
   app.use('/api/paper/proxy-fetch', searchRateLimiter);
   app.use('/api/health', generalApiRateLimiter);
   app.use('/api/project-ppt', generalApiRateLimiter);
@@ -387,6 +419,7 @@ export function createApiApp(): VeritasApiAppBundle {
       runtimeMode: aiConfigured ? 'live-ai' : 'local-fallback',
       searchGroundingConfigured: aiConfigured,
       aiStudioConfigured: aiConfigured,
+      dailyAiLimit: DAILY_AI_LIMIT,
       timestamp: new Date().toISOString(),
       endpoints: [
         'GET /api/health',
@@ -394,6 +427,8 @@ export function createApiApp(): VeritasApiAppBundle {
         'POST /api/ai/generate-facts',
         'POST /api/ai/automate',
         'POST /api/verify/paper',
+        'POST /api/verify/extract-image',
+        'POST /api/verify/consensus',
         'POST /api/paper/proxy-fetch',
         'POST /api/wiki-verify-lookup',
         'POST /api/quiz/from-file',
@@ -1925,6 +1960,296 @@ async function fetchWikiIntrosBatch(titles: string[]): Promise<Record<string, st
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Failed to serve PowerPoint presentation.';
       res.status(500).json({ error: msg });
+    }
+  });
+
+  // Screenshot & Meme Fact-Checker OCR endpoint (strict MIME + size cap, server-side Gemini Vision)
+  app.post(
+    '/api/verify/extract-image',
+    express.json({ limit: '8mb' }),
+    async (req: Request, res: Response) => {
+      try {
+        const rawData = typeof req.body?.imageBase64 === 'string' ? req.body.imageBase64.trim() : '';
+        const rawMime = typeof req.body?.mimeType === 'string' ? req.body.mimeType.trim().toLowerCase() : '';
+        const allowedMimes = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
+        if (!rawData) {
+          res.status(400).json({ error: 'Please upload a PNG, JPEG, WebP, or GIF image.' });
+          return;
+        }
+        let mimeType = rawMime;
+        let base64Body = rawData;
+        const dataUrlMatch = rawData.match(/^data:(image\/(?:png|jpeg|webp|gif));base64,([A-Za-z0-9+/=\s]+)$/i);
+        if (dataUrlMatch) {
+          mimeType = dataUrlMatch[1].toLowerCase();
+          base64Body = dataUrlMatch[2].replace(/\s+/g, '');
+        } else {
+          base64Body = rawData.replace(/\s+/g, '');
+        }
+        if (!allowedMimes.has(mimeType)) {
+          res.status(400).json({ error: 'Unsupported image format. Use PNG, JPEG, WebP, or GIF.' });
+          return;
+        }
+        if (!/^[A-Za-z0-9+/=]+$/.test(base64Body) || base64Body.length < 32) {
+          res.status(400).json({ error: 'Invalid or empty image data.' });
+          return;
+        }
+        const approxBytes = Math.floor((base64Body.length * 3) / 4);
+        if (approxBytes > 5 * 1024 * 1024) {
+          res.status(413).json({ error: 'Image exceeds the 5 MB upload limit.' });
+          return;
+        }
+
+        const ai = createGeminiClient();
+        if (!ai) {
+          res.status(503).json({
+            error: 'AI Vision OCR is not configured on this server. You can still paste the text directly into Claim Verifier.',
+          });
+          return;
+        }
+
+        const prompt = [
+          'Read all visible text inside this screenshot, tweet, slide, or infographic.',
+          'Extract the full transcribed text and up to 10 standalone, checkable factual claims.',
+          'Ignore navigation buttons, ads, usernames, or opinions unless they contain a factual assertion.',
+          'Return strict JSON with fields: "extractedText" (string) and "claims" (array of concise factual sentence strings).',
+        ].join('\n');
+
+        const { response } = await generateWithModelCascade(ai, (model) => ({
+          model,
+          contents: [
+            {
+              role: 'user',
+              parts: [
+                { text: prompt },
+                { inlineData: { mimeType, data: base64Body } },
+              ],
+            },
+          ],
+          config: {
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                extractedText: { type: Type.STRING },
+                claims: { type: Type.ARRAY, items: { type: Type.STRING } },
+              },
+              required: ['extractedText', 'claims'],
+            },
+          },
+        }));
+
+        const parsed = JSON.parse(response.text || '{}') as { extractedText?: string; claims?: string[] };
+        const extractedText = sanitizeUntrustedText(String(parsed.extractedText || ''), 4000);
+        const claims = Array.isArray(parsed.claims)
+          ? parsed.claims
+              .map((c) => sanitizeUntrustedText(String(c || ''), 320))
+              .filter((c) => c.length >= 6)
+              .slice(0, 10)
+          : [];
+        res.json({ ok: true, extractedText, claims });
+      } catch (err: unknown) {
+        sendGeminiError(res, err, 'Could not extract claims from this image.');
+      }
+    },
+  );
+
+  // Multi-Source Cross-Check Consensus (Wikipedia + Wikidata + CrossRef + OpenAlex)
+  app.post('/api/verify/consensus', async (req: Request, res: Response) => {
+    try {
+      const rawClaim = typeof req.body?.claim === 'string' ? req.body.claim.trim() : '';
+      const rawLang = typeof req.body?.lang === 'string' ? req.body.lang.trim().toLowerCase() : 'en';
+      const lang = new Set(['en', 'es', 'fr', 'de', 'hi', 'pt', 'ja']).has(rawLang) ? rawLang : 'en';
+      if (!rawClaim || rawClaim.length < 4) {
+        res.status(400).json({ error: 'Please provide a factual claim to cross-check.' });
+        return;
+      }
+      const claim: string = rawClaim.slice(0, 500);
+      const stop = new Set(['the','and','for','that','with','from','this','are','was','were','has','have','had','not','but','about','into','than','more','most','also','very','can','will','its','their','been','make','makes','made']);
+      const claimWords: string[] = claim
+        .toLowerCase()
+        .replace(/[^a-z0-9\s]/g, ' ')
+        .split(/\s+/)
+        .filter((w: string) => w.length >= 3 && !stop.has(w));
+      const claimNums: string[] = claim.match(/\b\d+(?:\.\d+)?\b/g) || [];
+      const claimHasNeg = /\b(?:not|never|no|false|cannot|isn't|aren't|wasn't|weren't|doesn't|don't|didn't)\b/i.test(claim);
+
+      const assessSnippet = (text: string): { status: 'agree' | 'mixed' | 'conflict' | 'context'; score: number } => {
+        const lower = (text || '').toLowerCase();
+        if (!lower || !claimWords.length) return { status: 'context', score: 0 };
+        const hits = claimWords.filter((w: string) => lower.includes(w));
+        const ratio = hits.length / claimWords.length;
+        const snippetHasNeg = /\b(?:not|never|no longer|false|myth|debunked|incorrect|disproven)\b/i.test(lower);
+        let numConflict = false;
+        if (claimNums.length > 0 && ratio >= 0.4) {
+          const snipNums: string[] = lower.match(/\b\d+(?:\.\d+)?\b/g) || [];
+          if (snipNums.length > 0 && !claimNums.some((n: string) => snipNums.includes(n))) {
+            numConflict = true;
+          }
+        }
+        if (ratio >= 0.65 && numConflict) return { status: 'conflict', score: Math.round(ratio * 100) };
+        if (ratio >= 0.65 && claimHasNeg !== snippetHasNeg) return { status: 'conflict', score: Math.round(ratio * 100) };
+        if (ratio >= 0.6) return { status: 'agree', score: Math.round(ratio * 100) };
+        if (ratio >= 0.35) return { status: 'mixed', score: Math.round(ratio * 100) };
+        return { status: 'context', score: Math.round(ratio * 100) };
+      };
+
+      const fetchJsonTimeout = async (url: string, ms = 5000): Promise<unknown> => {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), ms);
+        try {
+          const r = await fetch(url, {
+            signal: ctrl.signal,
+            headers: { 'User-Agent': 'VeritasTruthLab/1.0 (https://veritas-truth-lab.local)' },
+          });
+          if (!r.ok) return null;
+          return await r.json();
+        } catch {
+          return null;
+        } finally {
+          clearTimeout(timer);
+        }
+      };
+
+      const q = encodeURIComponent(claim.slice(0, 180));
+      const [wikiRes, wdRes, crRes, oaRes] = await Promise.all([
+        fetchJsonTimeout(`https://${lang}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${q}&srlimit=1&format=json`),
+        fetchJsonTimeout(`https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${q}&language=${lang}&limit=2&format=json`),
+        fetchJsonTimeout(`https://api.crossref.org/works?query=${q}&rows=1`),
+        fetchJsonTimeout(`https://api.openalex.org/works?search=${q}&per-page=1`),
+      ]);
+
+      const sources: Array<{
+        provider: string;
+        title: string;
+        snippet: string;
+        url: string;
+        year?: string;
+        authors?: string;
+        doi?: string;
+        status: 'agree' | 'mixed' | 'conflict' | 'context';
+        matchScore: number;
+      }> = [];
+
+      // Wikipedia
+      const wHit = (wikiRes as { query?: { search?: Array<{ title?: string; snippet?: string }> } })?.query?.search?.[0];
+      if (wHit?.title) {
+        const snip = String(wHit.snippet || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+        const a = assessSnippet(wHit.title + ' ' + snip);
+        sources.push({
+          provider: `Wikipedia (${lang.toUpperCase()})`,
+          title: wHit.title,
+          snippet: snip.slice(0, 320),
+          url: `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(wHit.title.replace(/ /g, '_'))}`,
+          authors: 'Wikipedia contributors',
+          year: String(new Date().getFullYear()),
+          status: a.status,
+          matchScore: a.score,
+        });
+      }
+
+      // Wikidata
+      const wdHit = (wdRes as { search?: Array<{ id?: string; label?: string; description?: string; concepturi?: string }> })?.search?.[0];
+      if (wdHit?.id && wdHit?.label) {
+        const snip = String(wdHit.description || '').trim();
+        const a = assessSnippet(wdHit.label + ' ' + snip);
+        sources.push({
+          provider: 'Wikidata',
+          title: `${wdHit.label} (${wdHit.id})`,
+          snippet: snip || 'Structured knowledge graph entity match.',
+          url: wdHit.concepturi || `https://www.wikidata.org/wiki/${encodeURIComponent(wdHit.id)}`,
+          authors: 'Wikidata contributors',
+          year: String(new Date().getFullYear()),
+          status: a.status,
+          matchScore: a.score,
+        });
+      }
+
+      // CrossRef
+      const crHit = (crRes as { message?: { items?: Array<{ title?: string[]; abstract?: string; URL?: string; DOI?: string; author?: Array<{ family?: string; given?: string }>; published?: { 'date-parts'?: number[][] } }> } })?.message?.items?.[0];
+      if (crHit?.title?.[0]) {
+        const title = crHit.title[0];
+        const abs = String(crHit.abstract || '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+        const authors = Array.isArray(crHit.author)
+          ? crHit.author.slice(0, 3).map((au) => [au.given, au.family].filter(Boolean).join(' ')).filter(Boolean).join(', ')
+          : '';
+        const year = String(crHit.published?.['date-parts']?.[0]?.[0] || '');
+        const a = assessSnippet(title + ' ' + abs);
+        sources.push({
+          provider: 'CrossRef',
+          title,
+          snippet: (abs || title).slice(0, 320),
+          url: crHit.URL || (crHit.DOI ? `https://doi.org/${crHit.DOI}` : 'https://search.crossref.org/'),
+          authors,
+          year,
+          doi: crHit.DOI || '',
+          status: a.status,
+          matchScore: a.score,
+        });
+      }
+
+      // OpenAlex
+      const oaHit = (oaRes as { results?: Array<{ title?: string; doi?: string; id?: string; publication_year?: number; authorships?: Array<{ author?: { display_name?: string } }>; abstract_inverted_index?: Record<string, number[]> }> })?.results?.[0];
+      if (oaHit?.title) {
+        let abs = '';
+        if (oaHit.abstract_inverted_index && typeof oaHit.abstract_inverted_index === 'object') {
+          const words: Array<[number, string]> = [];
+          for (const [word, positions] of Object.entries(oaHit.abstract_inverted_index)) {
+            if (Array.isArray(positions)) {
+              for (const pos of positions) if (pos < 80) words.push([pos, word]);
+            }
+          }
+          words.sort((x, y) => x[0] - y[0]);
+          abs = words.map((p) => p[1]).join(' ');
+        }
+        const authors = Array.isArray(oaHit.authorships)
+          ? oaHit.authorships.slice(0, 3).map((au) => au.author?.display_name).filter(Boolean).join(', ')
+          : '';
+        const year = oaHit.publication_year ? String(oaHit.publication_year) : '';
+        const a = assessSnippet(oaHit.title + ' ' + abs);
+        sources.push({
+          provider: 'OpenAlex',
+          title: oaHit.title,
+          snippet: (abs || oaHit.title).slice(0, 320),
+          url: oaHit.doi || oaHit.id || 'https://openalex.org/',
+          authors,
+          year,
+          doi: oaHit.doi ? oaHit.doi.replace(/^https?:\/\/doi\.org\//i, '') : '',
+          status: a.status,
+          matchScore: a.score,
+        });
+      }
+
+      const agreeCount = sources.filter((s) => s.status === 'agree').length;
+      const conflictCount = sources.filter((s) => s.status === 'conflict').length;
+      const mixedCount = sources.filter((s) => s.status === 'mixed').length;
+      const consensusLabel =
+        conflictCount > 0 && agreeCount === 0
+          ? 'Sources conflict with claim'
+          : conflictCount > 0
+            ? 'Mixed — conflicting signals found'
+            : agreeCount >= 2
+              ? `${agreeCount}/${sources.length} sources strongly match`
+              : agreeCount === 1
+                ? `1/${sources.length} source matches (${mixedCount} partial)`
+                : sources.length > 0
+                  ? `${sources.length} related records found`
+                  : 'No external records found';
+
+      res.json({
+        ok: true,
+        claim,
+        lang,
+        sources,
+        agreeCount,
+        conflictCount,
+        mixedCount,
+        consensusLabel,
+      });
+    } catch (err: unknown) {
+      res.status(502).json({
+        error: err instanceof Error ? err.message : 'Multi-source consensus lookup failed.',
+        sources: [],
+      });
     }
   });
 

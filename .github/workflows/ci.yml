@@ -30,3 +30,20 @@ jobs:
 
       - name: Build production bundle
         run: npm run build
+
+      - name: Lint Firestore security rules
+        run: npx eslint firestore.rules
+
+      - name: Run Playwright E2E smoke tests
+        continue-on-error: true
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+          npx tsx server.ts &
+          SERVER_PID=$!
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:3000/api/health > /dev/null; then break; fi
+            sleep 1
+          done
+          BASE_URL=http://127.0.0.1:3000 node tests/e2e-smoke.mjs
+          kill $SERVER_PID || true

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Veritas Truth Lab</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #070910; color: #f8fafc; padding: 14px; }
+    h1 { font-size: 16px; margin: 0 0 6px; color: #22d3ee; }
+    p { font-size: 12px; color: #94a3b8; margin: 0 0 12px; line-height: 1.45; }
+    textarea { width: 100%; box-sizing: border-box; min-height: 92px; padding: 10px; border-radius: 8px; border: 1px solid #334155; background: #0f172a; color: #f8fafc; font-size: 13px; resize: vertical; }
+    .row { display: flex; gap: 8px; margin-top: 10px; }
+    button { flex: 1; padding: 9px 12px; border-radius: 8px; border: 1px solid #334155; background: #1e293b; color: #f8fafc; font-weight: 600; cursor: pointer; font-size: 12px; }
+    button.primary { background: #22d3ee; color: #070910; border-color: #22d3ee; }
+    .result { margin-top: 12px; padding: 10px; border-radius: 8px; border: 1px solid #1e293b; background: #0f172a; font-size: 12px; line-height: 1.5; }
+    a { color: #22d3ee; }
+  </style>
+</head>
+<body>
+  <h1>Veritas Truth Lab</h1>
+  <p>Right-click any highlighted sentence on a webpage and choose <strong>Verify with Veritas Truth Lab</strong>, or paste a claim below.</p>
+  <textarea id="claim" placeholder="Paste a factual claim to check against Wikipedia…"></textarea>
+  <div class="row">
+    <button id="check" class="primary">Quick Wikipedia Check</button>
+    <button id="open-full">Open Full Lab ↗</button>
+  </div>
+  <div id="out" class="result" hidden></div>
+  <script src="sidepanel.js"></script>
+</body>
+</html>

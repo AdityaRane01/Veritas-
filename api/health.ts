@@ -6,6 +6,8 @@ const HEALTH_ENDPOINTS = [
   'POST /api/ai/generate-facts',
   'POST /api/ai/automate',
   'POST /api/verify/paper',
+  'POST /api/verify/extract-image',
+  'POST /api/verify/consensus',
   'POST /api/paper/proxy-fetch',
   'POST /api/wiki-verify-lookup',
   'POST /api/quiz/from-file',

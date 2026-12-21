@@ -262,10 +262,24 @@ service cloud.firestore {
       }
     }
 
-    // Unlisted read-only shared verification reports (accessible strictly by unguessable shareId, never enumerable)
+    function isValidLeaderboardEntry(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.displayName is string
+        && data.displayName.size() >= 1 && data.displayName.size() <= 40
+        && data.xp is int && data.xp >= 0 && data.xp <= 10000000
+        && data.streak is int && data.streak >= 0 && data.streak <= 100000
+        && data.weekKey is string && data.weekKey.size() >= 7 && data.weekKey.size() <= 12
+        && data.updatedAt is timestamp;
+    }
+
+    // Unlisted read-only shared verification reports (accessible strictly by unguessable shareId; owners can list their own links to manage/delete)
     match /sharedReports/{shareId} {
       allow get: if isValidId(shareId);
-      allow list: if false;
+      allow list: if isVerifiedUser() && resource.data.ownerId == request.auth.uid;
 
       allow create: if isVerifiedUser()
         && isValidId(shareId)
@@ -277,6 +291,28 @@ service cloud.firestore {
 
       allow update: if false;
       allow delete: if isVerifiedUser() && isValidId(shareId) && resource.data.ownerId == request.auth.uid;
+    }
+
+    // Opt-in weekly leaderboard (strictly non-PII display names, XP, and streak)
+    match /leaderboard/{userId} {
+      allow get: if isValidId(userId);
+      allow list: if request.query.limit <= 50;
+
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidLeaderboardEntry(incoming(), userId)
+        && incoming().keys().hasAll(['ownerId', 'displayName', 'xp', 'streak', 'weekKey', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'displayName', 'xp', 'streak', 'weekKey', 'updatedAt'])
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidLeaderboardEntry(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'xp', 'streak', 'weekKey', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
     }
   }
 }

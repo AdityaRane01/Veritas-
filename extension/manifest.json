@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "Veritas Truth Lab — Claim Checker",
+  "version": "1.0.0",
+  "description": "Highlight any claim on a webpage or AI chat and verify it instantly in the Veritas Truth Lab side panel.",
+  "permissions": ["contextMenus", "sidePanel", "activeTab", "storage"],
+  "host_permissions": ["https://en.wikipedia.org/*"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Open Veritas Truth Lab"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  }
+}

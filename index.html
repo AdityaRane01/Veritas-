@@ -4299,6 +4299,8 @@
         },
         cloudAutoSync: false,
         cloudLastSyncedAt: '',
+        citations: [],
+        leaderboardOptIn: false,
         games: {
           chronicles: {
             caseIdx: 0,
@@ -9282,10 +9284,13 @@
           '<button type="button" class="btn btn-sm" data-action="verify-flip-neg" data-claim="' + esc(rec.claim) + '" title="Toggle negation to see how Veritas flips the verdict">What-If: Flip Negation</button>' +
           '<button type="button" class="btn btn-sm" data-action="verify-load-edit" data-claim="' + esc(rec.claim) + '">Edit &amp; Re-test</button>' +
           '<button type="button" class="btn btn-sm" data-action="toggle-pin-claim" data-id="' + esc(rec.id) + '">' + (isPinned ? '★ Pinned' : '☆ Pin Fact') + '</button>' +
+          '<button type="button" class="btn btn-sm" data-action="verify-consensus" data-id="' + esc(rec.id) + '" data-claim="' + esc(rec.claim) + '" title="Cross-check across Wikipedia, Wikidata, CrossRef, and OpenAlex">Cross-Check 4 Sources</button>' +
+          '<button type="button" class="btn btn-sm" data-action="save-citation" data-id="' + esc(rec.id) + '">Save Citation</button>' +
           '<button type="button" class="btn btn-sm" data-action="copy-citation" data-id="' + esc(rec.id) + '">Copy citation</button>' +
           '<button type="button" class="btn btn-sm" data-action="export-png" data-id="' + esc(rec.id) + '">Share PNG</button>' +
           '<button type="button" class="btn btn-sm" data-action="recheck-claim" data-claim="' + esc(rec.claim) + '">Re-check</button>' +
         '</div>' +
+        '<div id="consensus-box-' + esc(rec.id) + '" style="margin-top:8px;"></div>' +
         challengeHtml +
         timelineHtml +
         relatedHtml +
@@ -9432,6 +9437,8 @@
                   '<button type="button" class="btn" id="btn-search-wikipedia" data-action="search-wikipedia-grounded"' + (searchBtnDisabled ? ' disabled' : '') + ' title="Find specific Wikipedia articles for complex claims">' + searchBtnText + '</button>' +
                   '<input type="file" id="verify-batch-file" accept=".csv,.txt,.md" hidden />' +
                   '<button type="button" class="btn btn-sm" data-action="verify-batch-trigger"' + (verifyUI.busy ? ' disabled' : '') + ' title="Upload CSV, TXT, or MD with up to 25 claims">Batch CSV/TXT</button>' +
+                  '<input type="file" id="verify-image-file" accept="image/png,image/jpeg,image/webp,image/gif" hidden />' +
+                  '<button type="button" class="btn btn-sm" data-action="verify-image-trigger"' + (verifyUI.busy ? ' disabled' : '') + ' title="Upload a screenshot, tweet, or slide to OCR and fact-check">Scan Screenshot</button>' +
                   '<label class="mono subtle" for="verify-wiki-lang" style="display:inline-flex;align-items:center;gap:5px;font-size:0.74rem;">Wiki:' +
                     '<select id="verify-wiki-lang" aria-label="Wikipedia language edition" style="padding:4px 6px;border-radius:6px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font-size:0.78rem;">' +
                       [['en','EN'],['es','ES'],['fr','FR'],['de','DE'],['hi','HI'],['pt','PT'],['ja','JA']].map(function (pair) {
@@ -9445,6 +9452,8 @@
               '<div class="btn-row" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border-soft);align-items:center;">' +
                 '<span class="mono subtle" style="font-size:0.75rem;">Verification Tools:</span>' +
                 '<a href="#paper-verifier" class="btn btn-sm" style="text-decoration:none;border-color:rgba(34,211,238,0.45);">URL &amp; PDF Paper Verifier →</a>' +
+                '<button type="button" class="btn btn-sm" data-action="open-citation-library">Citations (' + ((state.citations || []).length) + ')</button>' +
+                '<button type="button" class="btn btn-sm" data-action="open-leaderboard">Leaderboard</button>' +
                 '<a href="#studio" class="btn btn-sm" style="text-decoration:none;">Fact Studio →</a>' +
                 '<a href="#flashcards" class="btn btn-sm" style="text-decoration:none;">AI Flashcards →</a>' +
                 '<a class="btn btn-sm" href="javascript:(function(){var t=encodeURIComponent(String(window.getSelection?window.getSelection():\'\').trim()||document.title);window.location.href=\'' + esc(window.location.origin) + '/?claim=\'+t+\'#verify\';})();" title="Drag to your bookmarks bar to verify highlighted text from any webpage" style="text-decoration:none;">🔖 Verify Bookmarklet</a>' +
@@ -19378,6 +19387,17 @@
               '<button type="button" class="btn btn-sm btn-primary" data-action="cloud-signin">Sign in with Google</button>' +
             '</div>' +
           '</div>' +
+          '<div class="btn-row" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border-soft);flex-wrap:wrap;">' +
+            '<button type="button" class="btn btn-sm" data-action="open-leaderboard">Weekly Leaderboard</button>' +
+            '<button type="button" class="btn btn-sm" data-action="copy-challenge-link">Challenge a Friend</button>' +
+            '<button type="button" class="btn btn-sm" data-action="open-citation-library">Citations (' + ((state.citations || []).length) + ')</button>' +
+            '<button type="button" class="btn btn-sm" data-action="manage-shares">Manage Shared Links</button>' +
+            '<button type="button" class="btn btn-sm" data-action="backup-encrypt-export">Encrypted Backup</button>' +
+            '<input type="file" id="encrypted-backup-file" accept=".json" hidden />' +
+            '<button type="button" class="btn btn-sm" data-action="backup-encrypt-import">Restore Encrypted</button>' +
+            '<button type="button" class="btn btn-sm" data-action="cloud-export-all">Export Cloud Archive</button>' +
+            '<button type="button" class="btn btn-sm btn-danger" data-action="cloud-delete-all">Delete Cloud Data</button>' +
+          '</div>' +
         '</div>' +
         '<h4 style="margin-bottom:8px;">Achievements (' + state.achievements.length + '/' + ACHIEVEMENTS.length + ')</h4>' +
         '<div class="grid-2" style="gap:8px;">' + achHtml + '</div>',
@@ -21766,6 +21786,357 @@
         if (fi) { fi.value = ''; fi.click(); }
         return;
       }
+      if (action === 'verify-image-trigger') {
+        const fi = document.getElementById('verify-image-file');
+        if (fi) { fi.value = ''; fi.click(); }
+        return;
+      }
+      if (action === 'verify-consensus') {
+        const id = btn.getAttribute('data-id') || '';
+        const claim = btn.getAttribute('data-claim') || '';
+        const box = document.getElementById('consensus-box-' + id);
+        if (!box || !claim) return;
+        btn.disabled = true;
+        box.innerHTML = '<div class="card-flat" style="padding:10px;font-size:0.8rem;">Cross-checking Wikipedia, Wikidata, CrossRef &amp; OpenAlex…</div>';
+        fetch('/api/verify/consensus', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ claim: claim, lang: getActiveWikiLang() })
+        })
+          .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+          .then(function (res) {
+            btn.disabled = false;
+            if (!res.ok || !res.d || !Array.isArray(res.d.sources)) {
+              box.innerHTML = '<div class="card-flat" style="padding:10px;font-size:0.8rem;color:var(--amber);">Multi-source lookup temporarily unavailable.</div>';
+              return;
+            }
+            const sources = res.d.sources;
+            const statusColor = function (st) {
+              return st === 'agree' ? 'var(--green)' : (st === 'conflict' ? 'var(--red)' : (st === 'mixed' ? 'var(--amber)' : 'var(--ink-subtle)'));
+            };
+            const statusLabel = function (st) {
+              return st === 'agree' ? 'MATCHES' : (st === 'conflict' ? 'CONFLICT' : (st === 'mixed' ? 'PARTIAL' : 'CONTEXT'));
+            };
+            box.innerHTML =
+              '<div class="card-flat" style="padding:12px;">' +
+                '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">' +
+                  '<strong style="font-size:0.82rem;">Multi-Source Consensus: ' + esc(res.d.consensusLabel || '') + '</strong>' +
+                  '<span class="mono subtle" style="font-size:0.72rem;">' + sources.length + ' independent sources</span>' +
+                '</div>' +
+                (sources.length
+                  ? '<div style="display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));">' +
+                      sources.map(function (s) {
+                        return '<div style="padding:8px 10px;border:1px solid var(--border-soft);border-radius:8px;background:var(--surface);">' +
+                          '<div style="display:flex;justify-content:space-between;gap:6px;font-size:0.7rem;" class="mono">' +
+                            '<strong>' + esc(s.provider) + '</strong>' +
+                            '<span style="color:' + statusColor(s.status) + ';font-weight:700;">' + statusLabel(s.status) + '</span>' +
+                          '</div>' +
+                          '<a href="' + esc(s.url) + '" target="_blank" rel="noopener noreferrer" style="display:block;font-weight:600;font-size:0.8rem;margin:4px 0 3px;">' + esc(s.title) + ' ↗</a>' +
+                          '<p class="muted" style="font-size:0.75rem;margin:0;line-height:1.4;">' + esc(String(s.snippet || '').slice(0, 150)) + '</p>' +
+                          '<button type="button" class="btn btn-sm" style="margin-top:6px;padding:3px 8px;font-size:0.72rem;" data-action="save-custom-citation" data-title="' + esc(s.title) + '" data-url="' + esc(s.url) + '" data-authors="' + esc(s.authors || s.provider) + '" data-year="' + esc(s.year || new Date().getFullYear()) + '" data-doi="' + esc(s.doi || '') + '" data-source="' + esc(s.provider) + '">Save Citation</button>' +
+                        '</div>';
+                      }).join('') +
+                    '</div>'
+                  : '<p class="muted" style="font-size:0.8rem;margin:0;">No additional records matched across external indexes.</p>') +
+              '</div>';
+          })
+          .catch(function () {
+            btn.disabled = false;
+            box.innerHTML = '<div class="card-flat" style="padding:10px;font-size:0.8rem;color:var(--amber);">Offline or unreachable — try again when connected.</div>';
+          });
+        return;
+      }
+      if (action === 'save-citation' || action === 'save-custom-citation') {
+        if (!Array.isArray(state.citations)) state.citations = [];
+        let entry = null;
+        if (action === 'save-custom-citation') {
+          entry = {
+            id: 'cit-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+            title: btn.getAttribute('data-title') || 'Untitled Source',
+            authors: btn.getAttribute('data-authors') || 'Unknown',
+            year: btn.getAttribute('data-year') || String(new Date().getFullYear()),
+            url: btn.getAttribute('data-url') || '',
+            doi: btn.getAttribute('data-doi') || '',
+            source: btn.getAttribute('data-source') || 'Scholarly Index',
+            savedAt: todayKey()
+          };
+        } else {
+          const id = btn.getAttribute('data-id');
+          const rec = (verifyUI.results || []).find(function (r) { return r.id === id; }) || (state.history || []).find(function (r) { return r.id === id; });
+          if (rec) {
+            entry = {
+              id: 'cit-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+              title: rec.evidenceTitle || String(rec.claim || '').slice(0, 80),
+              authors: rec.evidenceUrl && rec.evidenceUrl.indexOf('wikipedia.org') !== -1 ? 'Wikipedia contributors' : 'Veritas Source',
+              year: String(new Date().getFullYear()),
+              url: rec.evidenceUrl || '',
+              doi: '',
+              source: rec.evidenceTitle || 'Web Source',
+              savedAt: todayKey()
+            };
+          }
+        }
+        if (entry) {
+          const dup = state.citations.some(function (c) { return c.title === entry.title && c.url === entry.url; });
+          if (dup) { toast('Source is already in your Citation Library.', 'info'); return; }
+          state.citations.unshift(entry);
+          if (state.citations.length > 100) state.citations.pop();
+          saveState();
+          toast('Saved to Citation Library (' + state.citations.length + ' total).', 'good');
+        }
+        return;
+      }
+      if (action === 'open-citation-library') {
+        const list = Array.isArray(state.citations) ? state.citations : [];
+        const fmtApa = function (c) { return (c.authors || 'Unknown') + ' (' + (c.year || 'n.d.') + '). ' + c.title + '. ' + (c.source || '') + (c.url ? '. ' + c.url : ''); };
+        const fmtMla = function (c) { return (c.authors || 'Unknown') + '. "' + c.title + '." ' + (c.source || '') + ', ' + (c.year || 'n.d.') + (c.url ? ', ' + c.url : '') + '.'; };
+        const fmtChicago = function (c) { return (c.authors || 'Unknown') + '. ' + (c.year || 'n.d.') + '. "' + c.title + '." ' + (c.source || '') + (c.url ? '. ' + c.url : '') + '.'; };
+        const fmtBib = function (c, idx) {
+          const key = String(c.title || 'ref').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12) + (c.year || idx);
+          return '@misc{' + key + ',\n  author = {' + (c.authors || 'Unknown') + '},\n  title = {' + c.title + '},\n  year = {' + (c.year || '') + '},\n' + (c.doi ? '  doi = {' + c.doi + '},\n' : '') + (c.url ? '  url = {' + c.url + '}\n' : '') + '}';
+        };
+        const body = list.length
+          ? '<div class="btn-row" style="margin-bottom:10px;flex-wrap:wrap;">' +
+              '<button type="button" class="btn btn-sm btn-primary" data-action="export-citations" data-fmt="apa">Copy APA</button>' +
+              '<button type="button" class="btn btn-sm" data-action="export-citations" data-fmt="mla">Copy MLA</button>' +
+              '<button type="button" class="btn btn-sm" data-action="export-citations" data-fmt="chicago">Copy Chicago</button>' +
+              '<button type="button" class="btn btn-sm" data-action="export-citations" data-fmt="bibtex">Download .bib</button>' +
+            '</div>' +
+            '<div style="display:flex;flex-direction:column;gap:8px;max-height:320px;overflow:auto;">' +
+              list.map(function (c, i) {
+                return '<div class="card-flat" style="padding:10px;display:flex;justify-content:space-between;gap:8px;align-items:flex-start;">' +
+                  '<div style="min-width:0;flex:1;"><strong style="font-size:0.84rem;">' + esc(c.title) + '</strong><div class="muted" style="font-size:0.76rem;">' + esc(fmtApa(c)) + '</div><div class="mono subtle" style="font-size:0.68rem;margin-top:3px;">BibTeX: ' + esc(fmtBib(c, i).split('\n')[0]) + '… · MLA: ' + esc(fmtMla(c).slice(0, 60)) + '… · Chicago: ' + esc(fmtChicago(c).slice(0, 60)) + '…</div></div>' +
+                  '<button type="button" class="btn btn-sm" data-action="delete-citation" data-id="' + esc(c.id) + '">Remove</button>' +
+                '</div>';
+              }).join('') +
+            '</div>'
+          : '<p class="muted">No citations saved yet. Click <strong>Save Citation</strong> on any verified claim or multi-source result to build your bibliography.</p>';
+        openModal('Citation Library (' + list.length + ')', body, [{ label: 'Close', cls: 'btn-primary', onClick: closeModal }]);
+        return;
+      }
+      if (action === 'export-citations') {
+        const fmt = btn.getAttribute('data-fmt') || 'apa';
+        const list = Array.isArray(state.citations) ? state.citations : [];
+        if (!list.length) return;
+        const lines = list.map(function (c, i) {
+          if (fmt === 'mla') return (c.authors || 'Unknown') + '. "' + c.title + '." ' + (c.source || '') + ', ' + (c.year || 'n.d.') + (c.url ? ', ' + c.url : '') + '.';
+          if (fmt === 'chicago') return (c.authors || 'Unknown') + '. ' + (c.year || 'n.d.') + '. "' + c.title + '." ' + (c.source || '') + (c.url ? '. ' + c.url : '') + '.';
+          if (fmt === 'bibtex') {
+            const key = String(c.title || 'ref').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 12) + (c.year || i);
+            return '@misc{' + key + ',\n  author = {' + (c.authors || 'Unknown') + '},\n  title = {' + c.title + '},\n  year = {' + (c.year || '') + '},\n' + (c.doi ? '  doi = {' + c.doi + '},\n' : '') + (c.url ? '  url = {' + c.url + '}\n' : '') + '}';
+          }
+          return (c.authors || 'Unknown') + ' (' + (c.year || 'n.d.') + '). ' + c.title + '. ' + (c.source || '') + (c.url ? '. ' + c.url : '');
+        });
+        const out = lines.join(fmt === 'bibtex' ? '\n\n' : '\n');
+        if (fmt === 'bibtex') {
+          const blob = new Blob([out], { type: 'application/x-bibtex;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a'); a.href = url; a.download = 'veritas-citations-' + todayKey() + '.bib';
+          document.body.appendChild(a); a.click(); a.remove();
+          window.setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+          toast('Downloaded BibTeX bibliography.', 'good');
+        } else {
+          copyText(out, fmt.toUpperCase() + ' Bibliography');
+        }
+        return;
+      }
+      if (action === 'delete-citation') {
+        const cid = btn.getAttribute('data-id');
+        state.citations = (state.citations || []).filter(function (c) { return c.id !== cid; });
+        saveState();
+        toast('Citation removed.', 'info');
+        const btnOpen = document.querySelector('[data-action="open-citation-library"]');
+        if (btnOpen) btnOpen.click();
+        return;
+      }
+      if (action === 'manage-shares') {
+        if (!window.__VERITAS_CLOUD__ || typeof window.__VERITAS_CLOUD__.listShares !== 'function') return;
+        openModal('Manage Shared Report Links', '<div id="manage-shares-body"><p class="muted">Loading your published shared links…</p></div>', [{ label: 'Close', cls: 'btn-primary', onClick: closeModal }]);
+        window.__VERITAS_CLOUD__.listShares()
+          .then(function (rows) {
+            const box = document.getElementById('manage-shares-body');
+            if (!box) return;
+            if (!rows || !rows.length) {
+              box.innerHTML = '<p class="muted">You have no published cloud share links yet. Open <strong>Report → Share &amp; QR</strong> to publish one.</p>';
+              return;
+            }
+            box.innerHTML = '<div style="display:flex;flex-direction:column;gap:8px;max-height:320px;overflow:auto;">' +
+              rows.map(function (r) {
+                const url = window.location.origin + window.location.pathname + '#share/' + r.shareId;
+                return '<div class="card-flat" style="padding:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">' +
+                  '<div style="min-width:0;flex:1;"><strong style="font-size:0.86rem;">' + esc(r.title) + '</strong><div class="mono subtle" style="font-size:0.72rem;">' + r.claimCount + ' claims · ' + r.supportedCount + ' ok · ' + r.contradictedCount + ' disputed</div></div>' +
+                  '<div class="btn-row" style="margin:0;">' +
+                    '<button type="button" class="btn btn-sm" data-action="copy-share-row" data-url="' + esc(url) + '">Copy</button>' +
+                    '<button type="button" class="btn btn-sm btn-danger" data-action="delete-share-row" data-id="' + esc(r.shareId) + '">Delete</button>' +
+                  '</div>' +
+                '</div>';
+              }).join('') +
+            '</div>';
+          })
+          .catch(function (err) {
+            const box = document.getElementById('manage-shares-body');
+            if (box) box.innerHTML = '<p class="muted">' + esc((err && err.message) ? err.message : 'Sign in with Google first to manage your shared links.') + '</p>';
+          });
+        return;
+      }
+      if (action === 'copy-share-row') {
+        copyText(btn.getAttribute('data-url') || '', 'Shared Report Link');
+        return;
+      }
+      if (action === 'delete-share-row') {
+        const sid = btn.getAttribute('data-id');
+        if (!sid || !window.__VERITAS_CLOUD__) return;
+        btn.disabled = true;
+        window.__VERITAS_CLOUD__.deleteShare(sid)
+          .then(function () {
+            toast('Shared report link permanently deleted.', 'good');
+            const row = btn.closest('.card-flat');
+            if (row) row.remove();
+          })
+          .catch(function () { btn.disabled = false; toast('Could not delete shared link.', 'warn'); });
+        return;
+      }
+      if (action === 'backup-encrypt-export') {
+        openModal('Export Encrypted Offline Backup',
+          '<p class="muted" style="font-size:0.86rem;">Encrypts your local workspace (XP, streaks, claims, audits, decks, pins, quizzes, citations) using AES-256-GCM inside your browser. Your passphrase never leaves this device.</p>' +
+          '<label class="field-label" for="enc-backup-pass">Choose Passphrase (min 6 chars)</label>' +
+          '<input type="password" id="enc-backup-pass" placeholder="Enter a strong passphrase…" style="width:100%;" />',
+          [
+            { label: 'Cancel', cls: '', onClick: closeModal },
+            { label: 'Encrypt & Download', cls: 'btn-primary', onClick: function () {
+              const p = (document.getElementById('enc-backup-pass') || {}).value || '';
+              if (!window.__VERITAS_BACKUP__) { toast('Encryption module unavailable.', 'warn'); return; }
+              window.__VERITAS_BACKUP__.encrypt(state, p)
+                .then(function (env) {
+                  const blob = new Blob([JSON.stringify(env, null, 2)], { type: 'application/json' });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement('a'); a.href = url; a.download = 'veritas-backup-' + todayKey() + '.veritas.enc.json';
+                  document.body.appendChild(a); a.click(); a.remove();
+                  window.setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+                  closeModal();
+                  toast('Encrypted backup downloaded!', 'good');
+                })
+                .catch(function (err) { toast((err && err.message) ? err.message : 'Encryption failed.', 'warn'); });
+            } }
+          ]
+        );
+        return;
+      }
+      if (action === 'backup-encrypt-import') {
+        const fi = document.getElementById('encrypted-backup-file');
+        if (fi) { fi.value = ''; fi.click(); }
+        return;
+      }
+      if (action === 'cloud-export-all') {
+        if (!window.__VERITAS_CLOUD__ || typeof window.__VERITAS_CLOUD__.exportAll !== 'function') return;
+        btn.disabled = true;
+        window.__VERITAS_CLOUD__.exportAll()
+          .then(function (archive) {
+            btn.disabled = false;
+            const blob = new Blob([JSON.stringify(archive, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a'); a.href = url; a.download = 'veritas-cloud-archive-' + todayKey() + '.json';
+            document.body.appendChild(a); a.click(); a.remove();
+            window.setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+            toast('Full cloud archive exported!', 'good');
+          })
+          .catch(function (err) { btn.disabled = false; toast((err && err.message) ? err.message : 'Sign in with Google first.', 'warn'); });
+        return;
+      }
+      if (action === 'cloud-delete-all') {
+        openModal('Delete All Cloud Data?',
+          '<p class="muted" style="font-size:0.88rem;">This permanently deletes your synced profile, claims, audits, flashcards, pins, quiz high scores, leaderboard entry, and published shared links from the cloud. Your local device data will stay untouched.</p>',
+          [
+            { label: 'Cancel', cls: '', onClick: closeModal },
+            { label: 'Yes, Delete Cloud Data', cls: 'btn-danger', onClick: function () {
+              if (!window.__VERITAS_CLOUD__) return;
+              window.__VERITAS_CLOUD__.deleteAll()
+                .then(function (res) {
+                  state.cloudAutoSync = false;
+                  state.cloudLastSyncedAt = '';
+                  state.leaderboardOptIn = false;
+                  saveState(true);
+                  closeModal();
+                  toast('Deleted ' + (res && res.deletedDocs ? res.deletedDocs : 0) + ' cloud records.', 'good');
+                })
+                .catch(function (err) { toast((err && err.message) ? err.message : 'Sign in with Google first.', 'warn'); });
+            } }
+          ]
+        );
+        return;
+      }
+      if (action === 'open-leaderboard') {
+        const dailyInfo = getDailyStreakState();
+        openModal('Weekly Truth Leaderboard',
+          '<p class="muted" style="font-size:0.82rem;margin:0 0 10px;">Opt-in only. Displays chosen scholar name, XP, and streak—never email addresses.</p>' +
+          '<div class="btn-row" style="margin-bottom:10px;flex-wrap:wrap;">' +
+            '<button type="button" class="btn btn-sm btn-primary" data-action="leaderboard-join">Opt In / Update My Score</button>' +
+            '<button type="button" class="btn btn-sm" data-action="leaderboard-leave">Opt Out</button>' +
+            '<button type="button" class="btn btn-sm" data-action="copy-challenge-link">Challenge a Friend</button>' +
+          '</div>' +
+          '<div id="leaderboard-body"><p class="muted">Loading top scholars…</p></div>' +
+          '<p class="mono subtle" style="font-size:0.72rem;margin-top:10px;">Your stats: ' + state.xp + ' XP · ' + dailyInfo.currentStreak + 'd streak</p>',
+          [{ label: 'Close', cls: 'btn-primary', onClick: closeModal }]
+        );
+        if (window.__VERITAS_CLOUD__ && typeof window.__VERITAS_CLOUD__.getLeaderboard === 'function') {
+          window.__VERITAS_CLOUD__.getLeaderboard(25)
+            .then(function (rows) {
+              const box = document.getElementById('leaderboard-body');
+              if (!box) return;
+              if (!rows || !rows.length) {
+                box.innerHTML = '<div class="card-flat" style="padding:12px;"><p class="muted" style="margin:0;font-size:0.84rem;">No entries yet this week—be the first to opt in!</p></div>';
+                return;
+              }
+              box.innerHTML = '<div style="display:flex;flex-direction:column;gap:6px;max-height:280px;overflow:auto;">' +
+                rows.map(function (r, idx) {
+                  return '<div class="card-flat" style="padding:8px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px;">' +
+                    '<span><strong class="mono" style="margin-right:8px;">#' + (idx + 1) + '</strong>' + esc(r.displayName) + '</span>' +
+                    '<span class="mono" style="font-size:0.8rem;color:var(--teal);"><strong>' + r.xp + ' XP</strong> · ' + r.streak + 'd</span>' +
+                  '</div>';
+                }).join('') +
+              '</div>';
+            })
+            .catch(function () {
+              const box = document.getElementById('leaderboard-body');
+              if (box) box.innerHTML = '<p class="muted">Leaderboard is temporarily unavailable.</p>';
+            });
+        }
+        return;
+      }
+      if (action === 'leaderboard-join') {
+        if (!window.__VERITAS_CLOUD__) return;
+        const dailyInfo = getDailyStreakState();
+        window.__VERITAS_CLOUD__.joinLeaderboard({
+          xp: Number(state.xp || 0),
+          streak: Number(dailyInfo.currentStreak || 0)
+        })
+          .then(function () {
+            state.leaderboardOptIn = true;
+            saveState(true);
+            toast('You are now on the Weekly Leaderboard!', 'good');
+            const reopen = document.querySelector('[data-action="open-leaderboard"]');
+            if (reopen) reopen.click();
+          })
+          .catch(function (err) { toast((err && err.message) ? err.message : 'Sign in with Google first to join.', 'warn'); });
+        return;
+      }
+      if (action === 'leaderboard-leave') {
+        if (!window.__VERITAS_CLOUD__) return;
+        window.__VERITAS_CLOUD__.leaveLeaderboard()
+          .then(function () {
+            state.leaderboardOptIn = false;
+            saveState(true);
+            toast('Removed from the Weekly Leaderboard.', 'info');
+          })
+          .catch(function (err) { toast((err && err.message) ? err.message : 'Sign in with Google first.', 'warn'); });
+        return;
+      }
+      if (action === 'copy-challenge-link') {
+        const who = (lastKnownCloudUser && lastKnownCloudUser.displayName) ? lastKnownCloudUser.displayName : 'A friend';
+        const url = window.location.origin + window.location.pathname + '?challenge=1&from=' + encodeURIComponent(who) + '&xp=' + encodeURIComponent(String(state.xp || 0)) + '#quiz';
+        copyText(url, 'Friend Challenge Link');
+        return;
+      }
       if (action === 'verify-export-csv') {
         if (!verifyUI.results || !verifyUI.results.length) {
           toast('Verify at least one claim before exporting CSV.', 'warn');
@@ -22071,6 +22442,78 @@
         const chosen = String(el.value || 'en').toLowerCase();
         verifyUI.wikiLang = WIKI_LANGS.has(chosen) ? chosen : 'en';
         toast('Wikipedia language set to ' + verifyUI.wikiLang.toUpperCase() + '.', 'info');
+        return;
+      }
+      if (el.id === 'verify-image-file') {
+        const file = el.files && el.files[0];
+        if (!file) return;
+        if (file.size === 0) { toast('That image file is empty (0 bytes).', 'warn'); el.value = ''; return; }
+        if (file.size > 5 * 1024 * 1024) { toast('Image exceeds the 5 MB upload limit.', 'warn'); el.value = ''; return; }
+        toast('Scanning screenshot for factual claims…', 'info');
+        const reader = new FileReader();
+        reader.onload = function () {
+          const dataUrl = String(reader.result || '');
+          fetch('/api/verify/extract-image', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ imageBase64: dataUrl, mimeType: file.type || 'image/png' })
+          })
+            .then(function (r) { return r.json().then(function (d) { return { ok: r.ok, d: d }; }); })
+            .then(function (res) {
+              if (!res.ok || !res.d) {
+                toast((res.d && res.d.error) ? res.d.error : 'Could not extract text from that screenshot.', 'warn');
+                return;
+              }
+              const claims = Array.isArray(res.d.claims) && res.d.claims.length
+                ? res.d.claims
+                : (res.d.extractedText ? [res.d.extractedText] : []);
+              if (!claims.length) {
+                toast('No checkable factual claims detected in that image.', 'warn');
+                return;
+              }
+              verifyUI.input = claims.join('\n');
+              toast('Extracted ' + claims.length + ' claim(s) from screenshot — verifying now!', 'good');
+              runVerificationFromInput(verifyUI.input);
+            })
+            .catch(function () { toast('Could not reach screenshot OCR endpoint right now.', 'warn'); });
+        };
+        reader.onerror = function () { toast('Could not read the selected image.', 'warn'); };
+        reader.readAsDataURL(file);
+        return;
+      }
+      if (el.id === 'encrypted-backup-file') {
+        const file = el.files && el.files[0];
+        if (!file) return;
+        if (file.size === 0) { toast('Backup file is empty (0 bytes).', 'warn'); el.value = ''; return; }
+        const reader = new FileReader();
+        reader.onload = function () {
+          let env = null;
+          try { env = JSON.parse(String(reader.result || '')); } catch (_e) { toast('Invalid backup JSON file.', 'warn'); return; }
+          openModal('Decrypt & Restore Offline Backup',
+            '<p class="muted" style="font-size:0.86rem;">Enter the passphrase you used when exporting this encrypted backup.</p>' +
+            '<input type="password" id="dec-backup-pass" placeholder="Backup passphrase…" style="width:100%;" />',
+            [
+              { label: 'Cancel', cls: '', onClick: closeModal },
+              { label: 'Decrypt & Restore', cls: 'btn-primary', onClick: function () {
+                const p = (document.getElementById('dec-backup-pass') || {}).value || '';
+                if (!window.__VERITAS_BACKUP__) return;
+                window.__VERITAS_BACKUP__.decrypt(env, p)
+                  .then(function (restored) {
+                    if (!restored || typeof restored !== 'object') throw new Error('Backup contents invalid.');
+                    state = Object.assign(defaultState(), restored);
+                    saveState(true);
+                    applyTheme();
+                    syncHeaderUI();
+                    renderCurrentRoute();
+                    closeModal();
+                    toast('Encrypted offline backup restored!', 'good');
+                  })
+                  .catch(function (err) { toast((err && err.message) ? err.message : 'Decryption failed.', 'warn'); });
+              } }
+            ]
+          );
+        };
+        reader.readAsText(file);
         return;
       }
       if (el.id === 'verify-batch-file') {
@@ -22574,6 +23017,13 @@
           if (!window.location.hash || window.location.hash === '#' || window.location.hash === '#home') {
             window.location.hash = '#verify';
           }
+        }
+        if (sp.get('challenge') === '1') {
+          const from = (sp.get('from') || 'A friend').slice(0, 40);
+          const xp = Math.max(0, Math.round(Number(sp.get('xp') || 0)));
+          window.setTimeout(function () {
+            toast(from + ' challenged you to beat ' + xp + ' XP! Good luck!', 'good');
+          }, 600);
         }
       } catch (_e) {}
     })();

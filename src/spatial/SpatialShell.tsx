@@ -194,6 +194,9 @@ export function SpatialShell() {
 
   return (
     <>
+      <a href="#app-main" className="veritas-skip-link">
+        Skip to main content
+      </a>
       {/* =====================================================================
           TOP TELEMETRY BAR (Minimal Transparent Frosted Bar)
          ===================================================================== */}

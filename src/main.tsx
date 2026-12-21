@@ -299,6 +299,53 @@ function loadCloudModule(): Promise<CloudModule> {
     const mod = await loadCloudModule();
     return mod.getSharedReport(shareId);
   },
+  listShares: async () => {
+    const mod = await loadCloudModule();
+    return mod.listMySharedReports();
+  },
+  deleteShare: async (shareId: string) => {
+    const mod = await loadCloudModule();
+    return mod.deleteSharedReport(shareId);
+  },
+  exportAll: async () => {
+    const mod = await loadCloudModule();
+    return mod.exportAllCloudData();
+  },
+  deleteAll: async () => {
+    const mod = await loadCloudModule();
+    return mod.deleteAllCloudData();
+  },
+  joinLeaderboard: async (input: { displayName?: string; xp: number; streak: number }) => {
+    const mod = await loadCloudModule();
+    return mod.upsertLeaderboardEntry(input);
+  },
+  leaveLeaderboard: async () => {
+    const mod = await loadCloudModule();
+    return mod.removeLeaderboardEntry();
+  },
+  getLeaderboard: async (maxRows?: number) => {
+    const mod = await loadCloudModule();
+    return mod.fetchWeeklyLeaderboard(maxRows);
+  },
+};
+
+(window as Window & {
+  __VERITAS_BACKUP__?: {
+    encrypt: (data: unknown, passphrase: string) => Promise<unknown>;
+    decrypt: (envelope: unknown, passphrase: string) => Promise<unknown>;
+  };
+}).__VERITAS_BACKUP__ = {
+  encrypt: async (data: unknown, passphrase: string) => {
+    const mod = await import('./utils/encryptedBackup.ts');
+    return mod.encryptWorkspaceBackup(data, passphrase);
+  },
+  decrypt: async (envelope: unknown, passphrase: string) => {
+    const mod = await import('./utils/encryptedBackup.ts');
+    return mod.decryptWorkspaceBackup(
+      envelope as Parameters<typeof mod.decryptWorkspaceBackup>[0],
+      passphrase,
+    );
+  },
 };
 
 (window as Window & { __VERITAS_QR__?: (text: string) => Promise<string> }).__VERITAS_QR__ = async (text: string) => {

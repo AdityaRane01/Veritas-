@@ -45,6 +45,9 @@ function getMaxBodyBytesForPath(pathname: string): number {
   if (pathname === '/api/verify/paper' || pathname === '/api/quiz/from-file') {
     return 12 * 1024 * 1024;
   }
+  if (pathname === '/api/verify/extract-image') {
+    return 8 * 1024 * 1024;
+  }
   if (pathname === '/api/paper/proxy-fetch') {
     return 64 * 1024;
   }

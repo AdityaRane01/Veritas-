@@ -42,6 +42,13 @@ for (const rel of [
   '.github/workflows/ci.yml',
   'tests/e2e-smoke.mjs',
   'firestore.rules',
+  'src/utils/encryptedBackup.ts',
+  'api/verify/extract-image.ts',
+  'api/verify/consensus.ts',
+  'extension/manifest.json',
+  'extension/background.js',
+  'extension/sidepanel.html',
+  'extension/sidepanel.js',
 ]) {
   const full = path.join(rootDir, rel);
   assert(fs.existsSync(full) && fs.statSync(full).size > 0, `Missing or empty asset: ${rel}`);
@@ -51,6 +58,18 @@ try {
   assert(Boolean(manifest.name && manifest.short_name && Array.isArray(manifest.icons) && manifest.icons.length >= 3), 'Invalid manifest.webmanifest structure');
 } catch (err) {
   assert(false, `manifest.webmanifest parse error: ${err.message}`);
+}
+try {
+  const extManifest = JSON.parse(fs.readFileSync(path.join(rootDir, 'extension/manifest.json'), 'utf8'));
+  assert(extManifest.manifest_version === 3 && Boolean(extManifest.name && extManifest.side_panel?.default_path), 'Invalid extension/manifest.json structure');
+} catch (err) {
+  assert(false, `extension/manifest.json parse error: ${err.message}`);
+}
+try {
+  const bp = JSON.parse(fs.readFileSync(path.join(rootDir, 'firebase-blueprint.json'), 'utf8'));
+  assert(Boolean(bp.entities?.LeaderboardEntry && bp.firestore?.['/leaderboard/{userId}']), 'Invalid firebase-blueprint.json structure');
+} catch (err) {
+  assert(false, `firebase-blueprint.json parse error: ${err.message}`);
 }
 
 // 2. Extract and syntax-check the main inline verification <script> (skip JSON-LD & module src tags)
