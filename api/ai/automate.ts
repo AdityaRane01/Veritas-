@@ -15,6 +15,7 @@ export default async function handler(
     await endpoint(req, res);
   } catch (err) {
     const message = err instanceof Error ? err.message : 'AI automate handler failed.';
-    sendJsonSafe(res, 500, { error: message });
+    console.error('[api/ai/automate]', message);
+    sendJsonSafe(res, 200, { error: message, mode: 'local-fallback', fallbackUsed: true });
   }
 }

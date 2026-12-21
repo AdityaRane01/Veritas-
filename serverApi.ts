@@ -4,7 +4,6 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GoogleGenAI, Type } from '@google/genai';
-import { buildProjectPresentationBuffer } from './pptGenerator.js';
 import {
   generateWithModelCascade,
   sanitizeUntrustedText,
@@ -456,8 +455,29 @@ export function createApiApp(): VeritasApiAppBundle {
     return raw || fallbackLabel;
   }
 
+  function safeBodyObject(req: Request): Record<string, unknown> {
+    const raw = req.body;
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+      return raw as Record<string, unknown>;
+    }
+    if (typeof raw === 'string') {
+      const trimmed = raw.trim();
+      if (!trimmed) return {};
+      try {
+        const parsed = JSON.parse(trimmed);
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+          ? (parsed as Record<string, unknown>)
+          : {};
+      } catch {
+        return {};
+      }
+    }
+    return {};
+  }
+
   function sendGeminiError(res: Response, err: unknown, fallbackLabel: string): void {
     const msg = extractCleanErrorMessage(err, fallbackLabel);
+    console.error('[api:gemini-error]', msg);
     const rateLimited = isRateLimitError(err);
     const status = rateLimited
       ? 429
@@ -468,6 +488,7 @@ export function createApiApp(): VeritasApiAppBundle {
     if (safeStatus === 403 || (safeStatus === 400 && /API_KEY_INVALID|PERMISSION_DENIED/i.test(msg))) {
       res.status(safeStatus).json({
         error: 'Gemini API key permission or validation error. Please check your key in server environment variables.',
+        mode: 'local-fallback',
       });
       return;
     }
@@ -477,16 +498,18 @@ export function createApiApp(): VeritasApiAppBundle {
       res.status(429).json({
         error: `AI quota rate limit reached. Please wait ${retryAfterSec}s or select a billing-enabled key in server environment variables.`,
         retryAfterSec,
+        mode: 'local-fallback',
       });
       return;
     }
     if (safeStatus === 503) {
       res.status(503).json({
         error: `AI service is temporarily busy (${msg}). You can retry or use "Build Verified Facts & Flashcards from Wikipedia Instead".`,
+        mode: 'local-fallback',
       });
       return;
     }
-    res.status(safeStatus).json({ error: msg || fallbackLabel });
+    res.status(safeStatus).json({ error: msg || fallbackLabel, mode: 'local-fallback' });
   }
 
   function safeParseJson<T>(raw: string | undefined, fallback: T): T {
@@ -905,35 +928,44 @@ export function createApiApp(): VeritasApiAppBundle {
   }
 
   app.post('/api/ai/automate', async (req: Request, res: Response) => {
-    const task = typeof req.body?.task === 'string' ? req.body.task.trim() : '';
-    const text = typeof req.body?.text === 'string' ? req.body.text.trim() : '';
-    const topic = typeof req.body?.topic === 'string' ? req.body.topic.trim() : '';
+    const body = safeBodyObject(req);
+    const task = typeof body.task === 'string' ? body.task.trim() : '';
+    const text = typeof body.text === 'string' ? body.text.trim() : '';
+    const topic = typeof body.topic === 'string' ? body.topic.trim() : '';
 
     if (!task) {
-      res.status(400).json({ error: 'Missing automation task name.' });
+      res.status(400).json({ error: 'Missing automation task name.', mode: 'local-fallback' });
       return;
     }
     if (text.length > 6000) {
-      res.status(400).json({ error: 'Input text exceeds 6,000 characters.' });
+      res.status(400).json({ error: 'Input text exceeds 6,000 characters.', mode: 'local-fallback' });
       return;
     }
 
     const ai = createGeminiClient();
     if (!ai) {
-      if (task === 'auto-extract-claims' && text) {
-        res.json({ claims: extractAtomicClaimsLocally(text), fallbackUsed: true });
+      if (task === 'auto-extract-claims') {
+        res.status(200).json({
+          claims: text ? extractAtomicClaimsLocally(text) : [],
+          fallbackUsed: true,
+          mode: 'local-fallback',
+        });
         return;
       }
-      if (task === 'auto-rewrite' && text) {
-        const issuesArr = Array.isArray(req.body?.issues) ? req.body.issues.map(String) : [];
-        const contradictionsArr = Array.isArray(req.body?.contradictions)
-          ? (req.body.contradictions as AuditContradictionInput[]).slice(0, 12)
+      if (task === 'auto-rewrite') {
+        const issuesArr = Array.isArray(body.issues) ? body.issues.map(String) : [];
+        const contradictionsArr = Array.isArray(body.contradictions)
+          ? (body.contradictions as AuditContradictionInput[]).slice(0, 12)
           : [];
-        res.json({ ...rewritePassageLocally(text, issuesArr, contradictionsArr), fallbackUsed: true });
+        res.status(200).json({
+          ...(text ? rewritePassageLocally(text, issuesArr, contradictionsArr) : { rewrittenText: '', changesSummary: [] }),
+          fallbackUsed: true,
+          mode: 'local-fallback',
+        });
         return;
       }
       if (task === 'auto-report-summary') {
-        const st = typeof req.body?.stats === 'object' && req.body?.stats ? (req.body.stats as Record<string, unknown>) : {};
+        const st = typeof body.stats === 'object' && body.stats ? (body.stats as Record<string, unknown>) : {};
         const countsObj = typeof st.counts === 'object' && st.counts ? (st.counts as Record<string, unknown>) : {};
         const total = Number(st.totalClaims ?? st.claimsVerified ?? 0);
         const sup = Number(st.supported ?? countsObj.Supported ?? 0);
@@ -942,7 +974,7 @@ export function createApiApp(): VeritasApiAppBundle {
         const unv = Number(st.unverified ?? countsObj.Unverified ?? 0);
         const avgC = Number(st.avgConfidence ?? st.avgConfidencePct ?? 0);
         const supportRate = total > 0 ? Math.round((sup / total) * 100) : 0;
-        res.json({
+        res.status(200).json({
           summary: total > 0
             ? `Out of ${total} claim(s) checked, ${sup} (${supportRate}%) matched trusted sources, ${con} contradicted the facts, and ${part + unv} need extra checking. Average confidence is ${avgC}%.`
             : 'No claims have been checked yet in the current session.',
@@ -951,18 +983,62 @@ export function createApiApp(): VeritasApiAppBundle {
             part + unv > 0 ? `Break the ${part + unv} partial or unverified claim(s) into shorter single-fact sentences and re-check.` : 'Download the summary as Markdown or PDF for easy sharing.',
           ],
           fallbackUsed: true,
+          mode: 'local-fallback',
         });
         return;
       }
-      res.status(503).json({
-        error: 'Gemini AI is not configured on this server. Add GEMINI_API_KEY in server environment variables.',
+      if (task === 'auto-flashcards') {
+        const rawArticles = Array.isArray(body.articles) ? body.articles.slice(0, 10) : [];
+        const localCards: Array<Record<string, string>> = [];
+        for (const art of rawArticles) {
+          if (!art || typeof art !== 'object') continue;
+          const a = art as Record<string, unknown>;
+          const headline = typeof a.headline === 'string' ? a.headline.trim() : '';
+          const claim = typeof a.claim === 'string' ? a.claim.trim() : '';
+          const explanation = typeof a.explanation === 'string' ? a.explanation.trim() : '';
+          if (claim) {
+            localCards.push({
+              front: headline ? `Verify the core fact from "${headline}"` : 'Is this claim accurate?',
+              back: claim,
+              explanation: explanation || 'Cross-check this fact against Wikipedia or primary scholarly sources.',
+              hint: headline || topic || 'Core fact',
+              tag: topic || 'Study',
+              difficulty: 'medium',
+            });
+          }
+        }
+        if (!localCards.length && text) {
+          extractAtomicClaimsLocally(text).slice(0, 6).forEach((cl, i) => {
+            localCards.push({
+              front: `Key Fact #${i + 1}${topic ? ` (${topic})` : ''}: What does your source state?`,
+              back: cl,
+              explanation: 'Extracted locally without server AI. Verify directly in the Claim Verifier.',
+              hint: cl.split(/\s+/).slice(0, 4).join(' ') + '…',
+              tag: topic || 'Notes',
+              difficulty: 'medium',
+            });
+          });
+        }
+        res.status(200).json({
+          deckTitle: topic || 'Local Study Deck',
+          cards: localCards,
+          model: 'local-fallback',
+          fallbackUsed: true,
+          mode: 'local-fallback',
+        });
+        return;
+      }
+      res.status(200).json({
+        error: 'Gemini AI is not configured on this server; returned local fallback response.',
+        mode: 'local-fallback',
+        fallbackUsed: true,
       });
       return;
     }
 
     try {
       if (task === 'auto-flashcards') {
-        const rawArticles = Array.isArray(req.body?.articles) ? req.body.articles.slice(0, 10) : [];
+        const rawArticles = Array.isArray(body.articles) ? body.articles.slice(0, 10) : [];
         const articlesBlock = rawArticles
           .map((art: unknown, i: number) => {
             if (!art || typeof art !== 'object') return '';
@@ -990,7 +1066,7 @@ export function createApiApp(): VeritasApiAppBundle {
           res.status(400).json({ error: 'Provide generated articles, claims, notes, or a topic to generate flashcards.' });
           return;
         }
-        const countRaw = Number(req.body?.count);
+        const countRaw = Number(body.count);
         const count = Number.isFinite(countRaw) ? Math.max(3, Math.min(10, Math.round(countRaw))) : 6;
         const safeMaterial = sanitizeUntrustedText(sourceMaterial, 5000);
         const promptText = articlesBlock
@@ -1084,9 +1160,9 @@ export function createApiApp(): VeritasApiAppBundle {
           res.status(400).json({ error: 'Provide the AI passage to auto-fix.' });
           return;
         }
-        const issuesArr = Array.isArray(req.body?.issues) ? req.body.issues.slice(0, 16).map(String) : [];
-        const contradictionsArr = Array.isArray(req.body?.contradictions)
-          ? (req.body.contradictions as AuditContradictionInput[]).slice(0, 12)
+        const issuesArr = Array.isArray(body.issues) ? body.issues.slice(0, 16).map(String) : [];
+        const contradictionsArr = Array.isArray(body.contradictions)
+          ? (body.contradictions as AuditContradictionInput[]).slice(0, 12)
           : [];
         const issues = issuesArr.join('\n');
         const mandatoryLines = contradictionsArr
@@ -1151,7 +1227,7 @@ export function createApiApp(): VeritasApiAppBundle {
       }
 
       if (task === 'auto-report-summary') {
-        const stats = typeof req.body?.stats === 'object' && req.body?.stats ? (req.body.stats as Record<string, unknown>) : {};
+        const stats = typeof body.stats === 'object' && body.stats ? (body.stats as Record<string, unknown>) : {};
         try {
           const { response } = await generateWithModelCascade(ai, (m) => ({
             model: m,
@@ -1233,9 +1309,15 @@ export function createApiApp(): VeritasApiAppBundle {
         return;
       }
 
-      res.status(400).json({ error: `Unsupported automation task: ${task}` });
+      res.status(400).json({ error: `Unsupported automation task: ${task}`, mode: 'local-fallback' });
     } catch (err: unknown) {
-      sendGeminiError(res, err, 'AI automation request failed.');
+      const msg = extractCleanErrorMessage(err, 'AI automation request failed.');
+      console.error('[api/ai/automate]', msg);
+      if (task === 'auto-extract-claims' && text) {
+        res.status(200).json({ claims: extractAtomicClaimsLocally(text), fallbackUsed: true, mode: 'local-fallback', error: msg });
+        return;
+      }
+      res.status(200).json({ error: msg, fallbackUsed: true, mode: 'local-fallback' });
     }
   });
 
@@ -1627,10 +1709,11 @@ async function fetchWikiIntrosBatch(titles: string[]): Promise<Record<string, st
 }
 
   app.post('/api/wiki-verify-lookup', async (req: Request, res: Response) => {
-    const rawClaim = typeof req.body?.claim === 'string' ? req.body.claim.trim() : '';
-    const forceTitle = typeof req.body?.forceTitle === 'string' ? req.body.forceTitle.trim() : '';
+    const body = safeBodyObject(req);
+    const rawClaim = typeof body.claim === 'string' ? body.claim.trim() : '';
+    const forceTitle = typeof body.forceTitle === 'string' ? body.forceTitle.trim() : '';
     if (!rawClaim && !forceTitle) {
-      res.status(400).json({ error: 'Provide a claim or article title to verify.' });
+      res.status(400).json({ error: 'Provide a claim or article title to verify.', mode: 'local-fallback' });
       return;
     }
 
@@ -1808,6 +1891,7 @@ async function fetchWikiIntrosBatch(titles: string[]): Promise<Record<string, st
         pages,
         related,
         reliability: 'Live Wikipedia Full Extract (Free Server Proxy)',
+        mode: pages.length ? 'live' : 'local-fallback',
       };
       if (wikiVerifyCache.size >= MAX_CACHE_ENTRIES) {
         const oldest = wikiVerifyCache.keys().next().value;
@@ -1818,8 +1902,11 @@ async function fetchWikiIntrosBatch(titles: string[]): Promise<Record<string, st
       }
       res.json(payload);
     } catch (err: unknown) {
-      res.status(502).json({
-        error: err instanceof Error ? err.message : 'Wikipedia lookup temporarily unavailable.',
+      const msg = err instanceof Error ? err.message : 'Wikipedia lookup temporarily unavailable.';
+      console.error('[api/wiki-verify-lookup]', msg);
+      res.status(200).json({
+        error: msg,
+        mode: 'local-fallback',
         pages: [],
         related: [],
       });
@@ -1924,6 +2011,7 @@ async function fetchWikiIntrosBatch(titles: string[]): Promise<Record<string, st
 
   async function ensurePptBuffer(): Promise<Buffer> {
     if (cachedPptBuffer) return cachedPptBuffer;
+    const { buildProjectPresentationBuffer } = await import('./pptGenerator.js');
     const buffer = await buildProjectPresentationBuffer();
     cachedPptBuffer = buffer;
     if (!process.env.VERCEL) {
@@ -2501,7 +2589,8 @@ async function fetchWikiIntrosBatch(titles: string[]): Promise<Record<string, st
         : 500;
     const safeStatus = status >= 400 && status < 600 ? status : 500;
     const message = err instanceof Error ? err.message : 'Internal API error.';
-    res.status(safeStatus).json({ error: message });
+    console.error(`[api:${req.path}]`, message);
+    res.status(safeStatus).json({ error: message, mode: 'local-fallback' });
   });
 
   return { app, ensurePptBuffer };

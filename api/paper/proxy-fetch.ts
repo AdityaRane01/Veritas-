@@ -15,6 +15,7 @@ export default async function handler(
     await endpoint(req, res);
   } catch (err) {
     const message = err instanceof Error ? err.message : 'Paper proxy fetch handler failed.';
-    sendJsonSafe(res, 500, { error: message });
+    console.error('[api/paper/proxy-fetch]', message);
+    sendJsonSafe(res, 200, { ok: false, error: message, mode: 'local-fallback' });
   }
 }

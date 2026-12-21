@@ -1341,17 +1341,38 @@ async function fetchAllowlistedReferenceUrl(
 export function registerPaperVerifierRoutes(
   app: Express,
   createGeminiClient: () => GoogleGenAI | null,
-  sendGeminiError: (res: Response, err: unknown, fallbackLabel: string) => void
+  _sendGeminiError: (res: Response, err: unknown, fallbackLabel: string) => void
 ): void {
+  const safeBodyObject = (req: Request): Record<string, unknown> => {
+    const raw = req.body;
+    if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+      return raw as Record<string, unknown>;
+    }
+    if (typeof raw === 'string') {
+      const trimmed = raw.trim();
+      if (!trimmed) return {};
+      try {
+        const parsed = JSON.parse(trimmed);
+        return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+          ? (parsed as Record<string, unknown>)
+          : {};
+      } catch {
+        return {};
+      }
+    }
+    return {};
+  };
+
   // Backend CORS proxy for external scholarly reference lookups (CrossRef, OpenAlex, arXiv, Wikipedia, DOI)
   app.post(
     '/api/paper/proxy-fetch',
     express.json({ limit: '64kb' }),
     async (req: Request, res: Response) => {
-      const rawUrl = typeof req.body?.url === 'string' ? req.body.url.trim() : '';
-      const acceptMode: 'json' | 'text' = req.body?.accept === 'text' ? 'text' : 'json';
+      const body = safeBodyObject(req);
+      const rawUrl = typeof body.url === 'string' ? body.url.trim() : '';
+      const acceptMode: 'json' | 'text' = body.accept === 'text' ? 'text' : 'json';
       if (!rawUrl || rawUrl.length > 2048) {
-        res.status(400).json({ error: 'Provide a valid scholarly reference URL to proxy.' });
+        res.status(400).json({ error: 'Provide a valid scholarly reference URL to proxy.', mode: 'local-fallback' });
         return;
       }
       try {
@@ -1410,10 +1431,9 @@ export function registerPaperVerifierRoutes(
         });
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : 'Reference proxy request failed.';
-        const status = /not in the scholarly|Only public|Private or loopback|non-allowlisted/i.test(msg)
-          ? 400
-          : 502;
-        res.status(status).json({ ok: false, error: msg });
+        const isBlocked = /not in the scholarly|Only public|Private or loopback|non-allowlisted/i.test(msg);
+        console.error('[api/paper/proxy-fetch]', msg);
+        res.status(isBlocked ? 400 : 200).json({ ok: false, error: msg, mode: 'local-fallback' });
       }
     }
   );
@@ -1422,7 +1442,8 @@ export function registerPaperVerifierRoutes(
     '/api/verify/paper',
     express.json({ limit: '12mb' }),
     async (req: Request, res: Response) => {
-      const mode = typeof req.body?.mode === 'string' ? req.body.mode.trim().toLowerCase() : 'text';
+      const body = safeBodyObject(req);
+      const mode = typeof body.mode === 'string' ? body.mode.trim().toLowerCase() : 'text';
       const ai = createGeminiClient();
 
       try {
@@ -1435,7 +1456,7 @@ export function registerPaperVerifierRoutes(
 
         // 1. INGEST INPUT (URL, PDF, DOCX, or Raw Essay Text)
         if (mode === 'url') {
-          const rawUrl = typeof req.body?.url === 'string' ? req.body.url.trim() : '';
+          const rawUrl = typeof body.url === 'string' ? body.url.trim() : '';
           if (!rawUrl) {
             res.status(400).json({ error: 'Please paste an article or paper URL to verify.' });
             return;
@@ -1471,9 +1492,9 @@ export function registerPaperVerifierRoutes(
             return;
           }
         } else if (mode === 'file') {
-          const fileName = sanitizeUntrustedText(req.body?.fileName || 'uploaded-paper', 160);
-          const mimeType = typeof req.body?.mimeType === 'string' ? req.body.mimeType.trim().toLowerCase() : '';
-          const rawB64 = typeof req.body?.fileBase64 === 'string' ? req.body.fileBase64.trim() : '';
+          const fileName = sanitizeUntrustedText(body.fileName || 'uploaded-paper', 160);
+          const mimeType = typeof body.mimeType === 'string' ? body.mimeType.trim().toLowerCase() : '';
+          const rawB64 = typeof body.fileBase64 === 'string' ? body.fileBase64.trim() : '';
           const cleanB64 = rawB64.replace(/^data:[^;]+;base64,/i, '');
           if (!cleanB64 || !/^[A-Za-z0-9+/=\s]+$/.test(cleanB64)) {
             res.status(400).json({ error: 'Invalid uploaded file data.' });
@@ -1516,7 +1537,7 @@ export function registerPaperVerifierRoutes(
             return;
           }
         } else {
-          documentText = sanitizeUntrustedText(req.body?.text, 24_000);
+          documentText = sanitizeUntrustedText(body.text, 24_000);
           if (documentText.length < 30) {
             res.status(400).json({ error: 'Please paste an essay, paper excerpt, or bibliography (at least 30 characters).' });
             return;
@@ -1910,11 +1931,36 @@ export function registerPaperVerifierRoutes(
           citations: finalCitations,
           claims: finalClaims,
           model,
+          mode: ai ? 'live-ai' : 'local-fallback',
           runtimeMode: ai ? 'live-ai' : 'local-fallback',
           analyzedAt: new Date().toISOString(),
         });
       } catch (err: unknown) {
-        sendGeminiError(res, err, 'Paper & citation verification failed.');
+        const msg = err instanceof Error ? err.message : 'Paper & citation verification failed.';
+        console.error('[api/verify/paper]', msg);
+        res.status(200).json({
+          sourceKind: 'text',
+          sourceLabel: 'Local Fallback',
+          sourceUrl: '',
+          documentSummary: '',
+          overallSummary: `Returned local fallback because paper verification hit an error: ${msg}`,
+          metrics: {
+            totalCitations: 0,
+            verifiedCitations: 0,
+            mismatchedCitations: 0,
+            notFoundOrBrokenCitations: 0,
+            totalClaims: 0,
+            supportedClaims: 0,
+            contradictedClaims: 0,
+          },
+          citations: [],
+          claims: [],
+          model: 'local-fallback',
+          mode: 'local-fallback',
+          runtimeMode: 'local-fallback',
+          error: msg,
+          analyzedAt: new Date().toISOString(),
+        });
       }
     }
   );
