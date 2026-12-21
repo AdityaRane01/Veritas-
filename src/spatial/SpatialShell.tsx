@@ -27,6 +27,7 @@ import {
   useSpatialState,
   type SpatialModule,
 } from './spatialStore.ts';
+import { OfflineIndicator, PWAInstallButton } from '../pwa/PWAControls.tsx';
 
 interface DockItem {
   id: SpatialModule;
@@ -252,8 +253,9 @@ export function SpatialShell() {
             )}
           </div>
 
-          {/* Zone 3: Command Palette (⌘K), Dark/Light Theme Toggle & Settings */}
+          {/* Zone 3: Install App, Command Palette (⌘K), Dark/Light Theme Toggle & Settings */}
           <div className="spatial-action-zone">
+            <PWAInstallButton />
             <button
               type="button"
               className="spatial-cmdk-btn"
@@ -520,6 +522,7 @@ export function SpatialShell() {
           </button>
         </div>
       </div>
+      <OfflineIndicator />
     </>
   );
 }

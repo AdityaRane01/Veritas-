@@ -291,7 +291,36 @@ function loadCloudModule(): Promise<CloudModule> {
     const mod = await loadCloudModule();
     return mod.restoreSnapshotFromCloud();
   },
+  createShare: async (payload: unknown) => {
+    const mod = await loadCloudModule();
+    return mod.createSharedReport(payload as Parameters<CloudModule['createSharedReport']>[0]);
+  },
+  getShare: async (shareId: string) => {
+    const mod = await loadCloudModule();
+    return mod.getSharedReport(shareId);
+  },
 };
+
+(window as Window & { __VERITAS_QR__?: (text: string) => Promise<string> }).__VERITAS_QR__ = async (text: string) => {
+  const QRCode = await import('qrcode');
+  const fn = (QRCode as { toString?: typeof QRCode.toString; default?: { toString?: typeof QRCode.toString } }).toString
+    || (QRCode as { default?: { toString?: typeof QRCode.toString } }).default?.toString;
+  if (!fn) throw new Error('QR renderer unavailable');
+  return fn(String(text || ''), {
+    type: 'svg',
+    margin: 2,
+    width: 200,
+    errorCorrectionLevel: 'M',
+    color: { dark: '#070910', light: '#f8fafc' },
+  });
+};
+
+// Register offline-ready PWA Service Worker
+if (typeof window !== 'undefined' && 'serviceWorker' in navigator && window.location.protocol !== 'file:') {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  });
+}
 
 // =========================================================================
 // RECHARTS ISLANDS (Arcade Streak Chart & Flashcard Sparkline, LAZY-LOADED)

@@ -28,10 +28,29 @@ function assert(cond, msg) {
   return true;
 }
 
-// 1. Static SEO / brand assets check
-for (const rel of ['public/favicon.svg', 'public/og-image.jpg', 'public/apple-touch-icon.jpg']) {
+// 1. Static SEO, PWA, CI & E2E assets check
+for (const rel of [
+  'public/favicon.svg',
+  'public/og-image.jpg',
+  'public/apple-touch-icon.jpg',
+  'public/apple-touch-icon.png',
+  'public/pwa-192x192.png',
+  'public/pwa-512x512.png',
+  'public/pwa-maskable-512x512.png',
+  'public/manifest.webmanifest',
+  'public/sw.js',
+  '.github/workflows/ci.yml',
+  'tests/e2e-smoke.mjs',
+  'firestore.rules',
+]) {
   const full = path.join(rootDir, rel);
   assert(fs.existsSync(full) && fs.statSync(full).size > 0, `Missing or empty asset: ${rel}`);
+}
+try {
+  const manifest = JSON.parse(fs.readFileSync(path.join(rootDir, 'public/manifest.webmanifest'), 'utf8'));
+  assert(Boolean(manifest.name && manifest.short_name && Array.isArray(manifest.icons) && manifest.icons.length >= 3), 'Invalid manifest.webmanifest structure');
+} catch (err) {
+  assert(false, `manifest.webmanifest parse error: ${err.message}`);
 }
 
 // 2. Extract and syntax-check the main inline verification <script> (skip JSON-LD & module src tags)

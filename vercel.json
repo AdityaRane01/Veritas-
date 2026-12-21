@@ -54,7 +54,7 @@
       "destination": "/api/project-ppt"
     },
     {
-      "source": "/((?!api(?:/|$)|assets/|favicon\\.svg$|og-image\\.jpg$|apple-touch-icon\\.jpg$|Veritas_Truth_Lab_Report\\.pptx$).*)",
+      "source": "/((?!api(?:/|$)|assets/|favicon\\.svg$|manifest\\.webmanifest$|sw\\.js$|og-image\\.jpg$|apple-touch-icon\\.(?:jpg|png)$|pwa-(?:maskable-)?(?:192|512)x(?:192|512)\\.png$|Veritas_Truth_Lab_Report\\.pptx$).*)",
       "destination": "/index.html"
     }
   ]

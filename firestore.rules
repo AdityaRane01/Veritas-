@@ -49,6 +49,7 @@ service cloud.firestore {
         && data.xp is int && data.xp >= 0 && data.xp <= 10000000
         && data.streak is int && data.streak >= 0 && data.streak <= 100000
         && data.bestStreak is int && data.bestStreak >= 0 && data.bestStreak <= 100000
+        && data.autoSync is bool
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -86,6 +87,64 @@ service cloud.firestore {
         && data.createdAt is timestamp;
     }
 
+    function isValidSavedFlashcard(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.front is string && data.front.size() >= 1 && data.front.size() <= 400
+        && data.back is string && data.back.size() >= 1 && data.back.size() <= 800
+        && data.explanation is string && data.explanation.size() <= 600
+        && data.topic is string && data.topic.size() <= 120
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSavedPin(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.claim is string && data.claim.size() >= 1 && data.claim.size() <= 1000
+        && data.verdict is string
+        && data.verdict in ['Supported', 'Partially supported', 'Contradicted', 'Unverified']
+        && data.confidence is int && data.confidence >= 0 && data.confidence <= 100
+        && data.evidenceTitle is string && data.evidenceTitle.size() <= 200
+        && data.evidenceUrl is string && data.evidenceUrl.size() <= 500
+        && (data.evidenceUrl.size() == 0 || data.evidenceUrl.matches('^https?://.*'))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSavedQuizBest(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.key is string && data.key.size() >= 1 && data.key.size() <= 120
+        && data.score is int && data.score >= 0 && data.score <= 500
+        && data.total is int && data.total >= 1 && data.total <= 500
+        && data.stars is int && data.stars >= 0 && data.stars <= 5
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSharedReport(data) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.summary is string && data.summary.size() <= 1200
+        && data.supportedCount is int && data.supportedCount >= 0 && data.supportedCount <= 1000
+        && data.partialCount is int && data.partialCount >= 0 && data.partialCount <= 1000
+        && data.contradictedCount is int && data.contradictedCount >= 0 && data.contradictedCount <= 1000
+        && data.unverifiedCount is int && data.unverifiedCount >= 0 && data.unverifiedCount <= 1000
+        && data.claims is list && data.claims.size() <= 30
+        && (data.claims.size() == 0 || data.claims[0] is map)
+        && data.createdAt is timestamp;
+    }
+
     // Owner-only synced progress profile (no PII)
     match /users/{userId} {
       allow get: if isOwner(userId) && isValidId(userId);
@@ -94,8 +153,8 @@ service cloud.firestore {
       allow create: if isOwner(userId)
         && isValidId(userId)
         && isValidUserProfile(incoming(), userId)
-        && incoming().keys().hasAll(['ownerId', 'displayName', 'reportTitle', 'xp', 'streak', 'bestStreak', 'createdAt', 'updatedAt'])
-        && incoming().keys().hasOnly(['ownerId', 'displayName', 'reportTitle', 'xp', 'streak', 'bestStreak', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasAll(['ownerId', 'displayName', 'reportTitle', 'xp', 'streak', 'bestStreak', 'autoSync', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'displayName', 'reportTitle', 'xp', 'streak', 'bestStreak', 'autoSync', 'createdAt', 'updatedAt'])
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
 
@@ -105,11 +164,10 @@ service cloud.firestore {
         && incoming().ownerId == existing().ownerId
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
-        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'reportTitle', 'xp', 'streak', 'bestStreak', 'updatedAt']);
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'reportTitle', 'xp', 'streak', 'bestStreak', 'autoSync', 'updatedAt']);
 
       allow delete: if isOwner(userId) && isValidId(userId);
 
-      // Owner-only synced verification ledger entries
       match /history/{entryId} {
         allow get: if isOwner(userId) && isValidId(userId) && isValidId(entryId);
         allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
@@ -127,7 +185,6 @@ service cloud.firestore {
         allow delete: if isOwner(userId) && isValidId(userId) && isValidId(entryId);
       }
 
-      // Owner-only synced hallucination audit summaries
       match /audits/{auditId} {
         allow get: if isOwner(userId) && isValidId(userId) && isValidId(auditId);
         allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
@@ -144,6 +201,82 @@ service cloud.firestore {
         allow update: if false;
         allow delete: if isOwner(userId) && isValidId(userId) && isValidId(auditId);
       }
+
+      match /decks/{cardId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(cardId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(cardId)
+          && isValidSavedFlashcard(incoming(), userId)
+          && incoming().keys().hasAll(['ownerId', 'front', 'back', 'explanation', 'topic', 'createdAt'])
+          && incoming().keys().hasOnly(['ownerId', 'front', 'back', 'explanation', 'topic', 'createdAt'])
+          && incoming().createdAt == request.time
+          && parentUserExistsAndOwned(userId);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(cardId);
+      }
+
+      match /pins/{pinId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(pinId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(pinId)
+          && isValidSavedPin(incoming(), userId)
+          && incoming().keys().hasAll(['ownerId', 'claim', 'verdict', 'confidence', 'evidenceTitle', 'evidenceUrl', 'createdAt'])
+          && incoming().keys().hasOnly(['ownerId', 'claim', 'verdict', 'confidence', 'evidenceTitle', 'evidenceUrl', 'createdAt'])
+          && incoming().createdAt == request.time
+          && parentUserExistsAndOwned(userId);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(pinId);
+      }
+
+      match /quizBests/{quizId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(quizId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(quizId)
+          && isValidSavedQuizBest(incoming(), userId)
+          && incoming().keys().hasAll(['ownerId', 'key', 'score', 'total', 'stars', 'updatedAt'])
+          && incoming().keys().hasOnly(['ownerId', 'key', 'score', 'total', 'stars', 'updatedAt'])
+          && incoming().updatedAt == request.time
+          && parentUserExistsAndOwned(userId);
+
+        allow update: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(quizId)
+          && isValidSavedQuizBest(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().key == existing().key
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['score', 'total', 'stars', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(quizId);
+      }
+    }
+
+    // Unlisted read-only shared verification reports (accessible strictly by unguessable shareId, never enumerable)
+    match /sharedReports/{shareId} {
+      allow get: if isValidId(shareId);
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(shareId)
+        && shareId.size() >= 12
+        && isValidSharedReport(incoming())
+        && incoming().keys().hasAll(['ownerId', 'title', 'summary', 'supportedCount', 'partialCount', 'contradictedCount', 'unverifiedCount', 'claims', 'createdAt'])
+        && incoming().keys().hasOnly(['ownerId', 'title', 'summary', 'supportedCount', 'partialCount', 'contradictedCount', 'unverifiedCount', 'claims', 'createdAt'])
+        && incoming().createdAt == request.time;
+
+      allow update: if false;
+      allow delete: if isVerifiedUser() && isValidId(shareId) && resource.data.ownerId == request.auth.uid;
     }
   }
 }

@@ -1,0 +1,33 @@
+{
+  "id": "/",
+  "name": "Veritas Truth Lab",
+  "short_name": "Veritas",
+  "description": "Verify factual claims against Wikipedia with transparent rules, audit AI hallucinations, check academic citations, generate quizzes, and export reports.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#030407",
+  "theme_color": "#030407",
+  "categories": ["education", "productivity", "utilities"],
+  "icons": [
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

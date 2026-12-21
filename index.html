@@ -5,8 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="color-scheme" content="dark light" />
   <meta name="theme-color" content="#030407" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Veritas" />
+  <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <link rel="apple-touch-icon" href="/apple-touch-icon.jpg" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <title>Veritas Truth Lab — AI Fact Verification Assistant</title>
   <meta name="description" content="Verify factual claims against Wikipedia with transparent rules, audit AI hallucinations, check academic citations, generate quizzes, and export reports." />
   <meta property="og:site_name" content="Veritas Truth Lab" />
@@ -4292,6 +4297,8 @@
           classification: 'Institutional Intelligence Brief',
           analystDesk: 'Veritas Research Desk'
         },
+        cloudAutoSync: false,
+        cloudLastSyncedAt: '',
         games: {
           chronicles: {
             caseIdx: 0,
@@ -4620,13 +4627,105 @@
 
     let state = loadState();
 
-    function saveState() {
+    let cloudAutoSyncTimer = null;
+    let lastKnownCloudUser = null;
+
+    function buildCloudSyncPayload() {
+      const dailyInfo = typeof getDailyStreakState === 'function' ? getDailyStreakState() : { currentStreak: 0, bestStreak: 0 };
+      const safeAudits = (state.audits || []).map(function (a, i) {
+        const ok = Number(a.okCount != null ? a.okCount : (a.tally && a.tally.ok) || 0) || 0;
+        const warn = Number(a.warnCount != null ? a.warnCount : (a.tally && a.tally.warn) || 0) || 0;
+        const err = Number(a.errCount != null ? a.errCount : (a.tally && a.tally.err) || 0) || 0;
+        return {
+          id: a.id || ('audit-' + i),
+          title: String(a.title || a.label || 'Hallucination Audit').slice(0, 120),
+          score: Math.max(0, Math.min(100, Math.round(Number(a.score != null ? a.score : a.trustScore) || 0))),
+          okCount: ok, warnCount: warn, errCount: err
+        };
+      });
+      const safeDecks = (state.studioFlashcards || []).slice(0, 30).map(function (c, i) {
+        return {
+          id: c.id || ('card-' + i),
+          front: String(c.front || c.q || c.question || '').slice(0, 400),
+          back: String(c.back || c.a || c.answer || '').slice(0, 800),
+          explanation: String(c.explanation || '').slice(0, 600),
+          topic: String(c.topic || c.tag || 'General').slice(0, 120)
+        };
+      }).filter(function (c) { return c.front && c.back; });
+      const safePins = (state.pinned || []).slice(0, 25).map(function (p, i) {
+        return {
+          id: p.id || ('pin-' + i),
+          claim: String(p.claim || '').slice(0, 1000),
+          verdict: p.verdict || 'Unverified',
+          confidence: Math.max(0, Math.min(100, Math.round(Number(p.confidence) || 0))),
+          evidenceTitle: String(p.evidenceTitle || '').slice(0, 200),
+          evidenceUrl: String(p.evidenceUrl || '').slice(0, 500)
+        };
+      }).filter(function (p) { return p.claim; });
+      const reportTitle = (state.reportMeta && (state.reportMeta.projectTitle || state.reportMeta.title))
+        ? String(state.reportMeta.projectTitle || state.reportMeta.title).slice(0, 120)
+        : 'Epistemic Verification Dossier';
+      return {
+        reportTitle: reportTitle,
+        xp: Number(state.xp || 0),
+        streak: Number(dailyInfo.currentStreak || 0),
+        bestStreak: Number(dailyInfo.bestStreak || 0),
+        autoSync: Boolean(state.cloudAutoSync),
+        history: (state.history || []).slice(0, 25).map(function (h, i) {
+          return {
+            id: h.id || ('claim-' + i),
+            claim: String(h.claim || '').slice(0, 1000),
+            verdict: h.verdict || 'Unverified',
+            confidence: Math.max(0, Math.min(100, Math.round(Number(h.confidence) || 0))),
+            evidenceTitle: String(h.evidenceTitle || '').slice(0, 200),
+            evidenceUrl: String(h.evidenceUrl || '').slice(0, 500),
+            mode: String(h.mode || 'local').slice(0, 40)
+          };
+        }),
+        audits: safeAudits.slice(0, 15),
+        decks: safeDecks,
+        pins: safePins,
+        quizBests: (state.quizBests && typeof state.quizBests === 'object') ? state.quizBests : {}
+      };
+    }
+
+    function scheduleCloudAutoSync() {
+      if (!state.cloudAutoSync || !lastKnownCloudUser || !lastKnownCloudUser.uid || !lastKnownCloudUser.emailVerified) return;
+      if (!window.__VERITAS_CLOUD__ || typeof window.__VERITAS_CLOUD__.sync !== 'function') return;
+      if (cloudAutoSyncTimer) window.clearTimeout(cloudAutoSyncTimer);
+      cloudAutoSyncTimer = window.setTimeout(function () {
+        cloudAutoSyncTimer = null;
+        if (!state.cloudAutoSync || !lastKnownCloudUser || !lastKnownCloudUser.uid || !lastKnownCloudUser.emailVerified) return;
+        window.__VERITAS_CLOUD__.sync(buildCloudSyncPayload())
+          .then(function (res) {
+            state.cloudLastSyncedAt = (res && res.syncedAt) ? res.syncedAt : new Date().toISOString();
+            saveState(true);
+            const el = document.getElementById('cloud-last-synced');
+            if (el) el.textContent = 'Last synced: ' + formatCloudTimestamp(state.cloudLastSyncedAt);
+          })
+          .catch(function () {});
+      }, 3000);
+    }
+
+    function formatCloudTimestamp(iso) {
+      if (!iso) return 'Not synced yet';
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return 'Not synced yet';
+      try {
+        return d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+      } catch (_e) {
+        return d.toISOString().slice(0, 16).replace('T', ' ');
+      }
+    }
+
+    function saveState(skipAutoSync) {
       try {
         window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       } catch (_err) {
         // Storage quota or private browsing fallback
       }
       syncHeaderUI();
+      if (!skipAutoSync) scheduleCloudAutoSync();
     }
 
     function resetState() {
@@ -6341,16 +6440,23 @@
       return String(html || '').replace(/<[^>]*>/g, ' ').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#039;/g, "'").replace(/\s+/g, ' ').trim();
     }
 
+    const WIKI_LANGS = new Set(['en', 'es', 'fr', 'de', 'hi', 'pt', 'ja']);
+    function getActiveWikiLang() {
+      const lang = (typeof verifyUI !== 'undefined' && verifyUI && verifyUI.wikiLang) ? String(verifyUI.wikiLang).toLowerCase() : 'en';
+      return WIKI_LANGS.has(lang) ? lang : 'en';
+    }
+
     function wikiSearch(query, limit) {
       limit = limit || 6;
-      const url = 'https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=' + encodeURIComponent(query) + '&srlimit=' + limit + '&format=json&origin=*';
+      const lang = getActiveWikiLang();
+      const url = 'https://' + lang + '.wikipedia.org/w/api.php?action=query&list=search&srsearch=' + encodeURIComponent(query) + '&srlimit=' + limit + '&format=json&origin=*';
       return wikiFetchJson(url, 6500).then(function (data) {
         const list = (data && data.query && data.query.search) || [];
         return list.map(function (item) {
           return {
             title: item.title,
             snippet: stripHtmlTags(item.snippet),
-            url: 'https://en.wikipedia.org/wiki/' + encodeURIComponent(item.title.replace(/ /g, '_'))
+            url: 'https://' + lang + '.wikipedia.org/wiki/' + encodeURIComponent(item.title.replace(/ /g, '_'))
           };
         });
       });
@@ -6358,8 +6464,9 @@
 
     function wikiFetchIntros(titles) {
       if (!titles || !titles.length) return Promise.resolve({});
+      const lang = getActiveWikiLang();
       const joined = titles.slice(0, 5).join('|');
-      const url = 'https://en.wikipedia.org/w/api.php?action=query&prop=extracts&exintro=1&explaintext=1&exlimit=max&titles=' + encodeURIComponent(joined) + '&format=json&origin=*';
+      const url = 'https://' + lang + '.wikipedia.org/w/api.php?action=query&prop=extracts&exintro=1&explaintext=1&exlimit=max&titles=' + encodeURIComponent(joined) + '&format=json&origin=*';
       return wikiFetchJson(url, 7000).then(function (data) {
         const pages = (data && data.query && data.query.pages) || {};
         const out = {};
@@ -6372,7 +6479,8 @@
     }
 
     function wikiFetchFullText(title) {
-      const url = 'https://en.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&titles=' + encodeURIComponent(title) + '&format=json&origin=*';
+      const lang = getActiveWikiLang();
+      const url = 'https://' + lang + '.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&titles=' + encodeURIComponent(title) + '&format=json&origin=*';
       return wikiFetchJson(url, 7500).then(function (data) {
         const pages = (data && data.query && data.query.pages) || {};
         const firstKey = Object.keys(pages)[0];
@@ -8764,7 +8872,8 @@
       forgeChecked: false,
       forgeStreak: 0,
       showVault: false,
-      expandedClaims: {}
+      expandedClaims: {},
+      wikiLang: 'en'
     };
 
     const groundingCache = new Map();
@@ -9044,6 +9153,28 @@
       const sym = rec.verdict === 'Supported' ? '✓' : rec.verdict === 'Contradicted' ? '✕' : rec.verdict === 'Partially supported' ? '!' : '?';
       const isPinned = state.pinned.some(function (p) { return p.claim === rec.claim; });
 
+      const diffTokensHtml = (function () {
+        if (!rec.evidence) return '';
+        const claimWords = String(rec.claim || '').toLowerCase().replace(/[^a-z0-9\s.-]/g, ' ').split(/\s+/).filter(function (w) { return w.length >= 3 && !STOP_WORDS.has(w); });
+        const matchedSet = new Set((rec.matchedTerms || []).map(function (t) { return String(t).toLowerCase(); }));
+        const conflictSet = new Set((rec.conflictTerms || []).map(function (t) { return String(t).toLowerCase(); }));
+        const evLower = String(rec.evidence || '').toLowerCase();
+        const uniqueClaimWords = [];
+        claimWords.forEach(function (w) { if (uniqueClaimWords.indexOf(w) === -1) uniqueClaimWords.push(w); });
+        const missing = uniqueClaimWords.filter(function (w) {
+          return !matchedSet.has(w) && !conflictSet.has(w) && evLower.indexOf(w) === -1;
+        }).slice(0, 6);
+        const matchedList = Array.from(matchedSet).slice(0, 6);
+        const conflictList = Array.from(conflictSet).slice(0, 6);
+        if (!matchedList.length && !conflictList.length && !missing.length) return '';
+        return '<div class="meta-row" style="gap:6px;flex-wrap:wrap;margin:-2px 0 10px;font-size:0.74rem;">' +
+          '<span class="mono subtle">TOKEN DIFF:</span>' +
+          matchedList.map(function (t) { return '<span style="padding:1px 6px;border-radius:4px;background:var(--green-soft);border:1px solid var(--green-border);color:var(--green);">✓ ' + esc(t) + '</span>'; }).join('') +
+          conflictList.map(function (t) { return '<span style="padding:1px 6px;border-radius:4px;background:var(--red-soft);border:1px solid var(--red-border);color:var(--red);">✕ ' + esc(t) + '</span>'; }).join('') +
+          missing.map(function (t) { return '<span style="padding:1px 6px;border-radius:4px;background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.4);color:var(--amber);">? ' + esc(t) + '</span>'; }).join('') +
+        '</div>';
+      })();
+
       const sideDiffHtml = rec.evidence
         ? '<div class="side-diff-grid">' +
             '<div class="side-diff-box">' +
@@ -9057,7 +9188,7 @@
               (rec.evidenceUrl ? '<span aria-hidden="true">·</span><a href="' + esc(rec.evidenceUrl) + '" target="_blank" rel="noopener noreferrer">Open Wikipedia ↗</a>' : '') +
               '</div>' +
             '</div>' +
-          '</div>'
+          '</div>' + diffTokensHtml
         : (rec.ruleFired === 'NON_FACTUAL_INPUT_GUARD'
             ? '<div class="evidence-quote muted">No Wikipedia lookup was run because this input was flagged as non-factual or gibberish by the input validation guard.</div>'
             : '<div class="evidence-quote muted">No matching source sentence cleared the minimum relevance threshold. Try clicking “Search Wikipedia” above to discover a more specific Wikipedia page.</div>');
@@ -9294,19 +9425,29 @@
               renderMicBannerHtml('verify-input') +
               '<div class="anatomy-strip" id="claim-anatomy-bar">' + renderClaimAnatomyHtml(verifyUI.input) + '</div>' +
               pipeHtml +
-              '<div class="btn-row" style="justify-content:space-between;">' +
+              '<div class="btn-row" style="justify-content:space-between;align-items:center;">' +
                 '<div class="btn-row">' +
                   '<button type="button" class="btn btn-primary" id="btn-run-verify" data-action="run-verify"' + (verifyUI.busy || verifyUI.autoExtractBusy ? ' disabled' : '') + '>' + (verifyUI.busy ? esc(verifyUI.progressText || 'Verifying…') : 'Verify Claims') + '</button>' +
                   '<button type="button" class="btn" id="btn-auto-extract-verify" data-action="verify-auto-extract"' + (verifyUI.busy || verifyUI.autoExtractBusy ? ' disabled' : '') + ' title="Use AI to extract atomic factual claims from messy notes or articles and verify them automatically">' + (verifyUI.autoExtractBusy ? 'AI Extracting…' : 'AI Extract &amp; Verify') + '</button>' +
                   '<button type="button" class="btn" id="btn-search-wikipedia" data-action="search-wikipedia-grounded"' + (searchBtnDisabled ? ' disabled' : '') + ' title="Find specific Wikipedia articles for complex claims">' + searchBtnText + '</button>' +
+                  '<input type="file" id="verify-batch-file" accept=".csv,.txt,.md" hidden />' +
+                  '<button type="button" class="btn btn-sm" data-action="verify-batch-trigger"' + (verifyUI.busy ? ' disabled' : '') + ' title="Upload CSV, TXT, or MD with up to 25 claims">Batch CSV/TXT</button>' +
+                  '<label class="mono subtle" for="verify-wiki-lang" style="display:inline-flex;align-items:center;gap:5px;font-size:0.74rem;">Wiki:' +
+                    '<select id="verify-wiki-lang" aria-label="Wikipedia language edition" style="padding:4px 6px;border-radius:6px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font-size:0.78rem;">' +
+                      [['en','EN'],['es','ES'],['fr','FR'],['de','DE'],['hi','HI'],['pt','PT'],['ja','JA']].map(function (pair) {
+                        return '<option value="' + pair[0] + '"' + (getActiveWikiLang() === pair[0] ? ' selected' : '') + '>' + pair[1] + '</option>';
+                      }).join('') +
+                    '</select>' +
+                  '</label>' +
                 '</div>' +
                 '<button type="button" class="btn btn-sm" data-action="clear-verify">Clear</button>' +
               '</div>' +
-              '<div class="btn-row" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border-soft);">' +
+              '<div class="btn-row" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border-soft);align-items:center;">' +
                 '<span class="mono subtle" style="font-size:0.75rem;">Verification Tools:</span>' +
                 '<a href="#paper-verifier" class="btn btn-sm" style="text-decoration:none;border-color:rgba(34,211,238,0.45);">URL &amp; PDF Paper Verifier →</a>' +
                 '<a href="#studio" class="btn btn-sm" style="text-decoration:none;">Fact Studio →</a>' +
                 '<a href="#flashcards" class="btn btn-sm" style="text-decoration:none;">AI Flashcards →</a>' +
+                '<a class="btn btn-sm" href="javascript:(function(){var t=encodeURIComponent(String(window.getSelection?window.getSelection():\'\').trim()||document.title);window.location.href=\'' + esc(window.location.origin) + '/?claim=\'+t+\'#verify\';})();" title="Drag to your bookmarks bar to verify highlighted text from any webpage" style="text-decoration:none;">🔖 Verify Bookmarklet</a>' +
               '</div>' +
               renderGroundingPanel() +
             '</div>' +
@@ -9338,6 +9479,7 @@
             '<div class="btn-row">' +
               (verifyUI.results.length
                 ? '<button type="button" class="btn btn-sm btn-primary" data-action="verify-build-flashcards"' + (verifyUI.flashcardsBusy ? ' disabled' : '') + '>' + (verifyUI.flashcardsBusy ? 'Creating Deck…' : 'Create AI Flashcards') + '</button>' +
+                  '<button type="button" class="btn btn-sm" data-action="verify-export-csv">Export CSV</button>' +
                   '<button type="button" class="btn btn-sm" data-action="handoff-paper-verifier">Audit Citations in Paper Verifier →</button>'
                 : '') +
             '</div>' +
@@ -17845,9 +17987,58 @@
       return base + '#report?share=' + encoded;
     }
 
+    let activeCloudShareIdLoading = '';
     function hydrateSharedReportFromUrl() {
       let token = '';
       const rawHash = window.location.hash || '';
+      const cloudShareMatch = rawHash.match(/^#share\/([a-zA-Z0-9_-]{12,128})$/);
+      if (cloudShareMatch) {
+        const shareId = cloudShareMatch[1];
+        if (activeCloudShareIdLoading === shareId) return true;
+        activeCloudShareIdLoading = shareId;
+        const tryFetchCloudShare = function (retries) {
+          if (window.__VERITAS_CLOUD__ && typeof window.__VERITAS_CLOUD__.getShare === 'function') {
+            window.__VERITAS_CLOUD__.getShare(shareId)
+              .then(function (docData) {
+                activeCloudShareIdLoading = '';
+                if (!docData) {
+                  reportUI.sharedSnapshot = null;
+                  toast('Shared report link was not found or has been removed.', 'warn');
+                  renderCurrentRoute();
+                  return;
+                }
+                reportUI.sharedSnapshot = {
+                  meta: { projectTitle: docData.title || 'Shared Verification Report', classification: 'Read-Only Cloud Snapshot', analystDesk: 'Veritas Shared Link' },
+                  rigor: reportUI.rigor || 70,
+                  history: (docData.claims || []).map(function (c, i) {
+                    return {
+                      id: 'share-' + shareId + '-' + i,
+                      claim: c.claim,
+                      verdict: c.verdict,
+                      confidence: c.confidence,
+                      evidenceTitle: c.evidenceTitle,
+                      evidenceUrl: c.evidenceUrl,
+                      mode: 'cloud'
+                    };
+                  }),
+                  audits: [],
+                  paperAudits: [],
+                  pinned: []
+                };
+                reportUI.inspector = null;
+                renderCurrentRoute();
+              })
+              .catch(function () {
+                activeCloudShareIdLoading = '';
+                toast('Could not load shared cloud report right now.', 'warn');
+              });
+          } else if (retries > 0) {
+            window.setTimeout(function () { tryFetchCloudShare(retries - 1); }, 150);
+          }
+        };
+        tryFetchCloudShare(15);
+        return true;
+      }
       const qIdx = rawHash.indexOf('?');
       if (qIdx !== -1) {
         const params = new URLSearchParams(rawHash.slice(qIdx + 1));
@@ -18520,6 +18711,27 @@
             '</div>' +
           '</div>' +
           '<div class="trend-chart-wrap">' + SVG.confidenceTrendChart(recent20, selIdx, rigor.threshold) + '</div>' +
+          (function () {
+            const bars = recent20.map(function (it, idx) {
+              const v = it.verdict || 'Unverified';
+              const col = v === 'Supported' ? '#10b981' : (v === 'Partially supported' ? '#f59e0b' : (v === 'Contradicted' ? '#ef4444' : '#64748b'));
+              const hPct = Math.max(20, Math.min(100, Math.round(Number(it.confidence) || 25)));
+              const x = idx * 24 + 4;
+              const barH = Math.round((hPct / 100) * 44);
+              const y = 50 - barH;
+              return '<rect x="' + x + '" y="' + y + '" width="18" height="' + barH + '" rx="3" fill="' + col + '" opacity="' + (idx === selIdx ? '1' : '0.8') + '"><title>#' + (idx + 1) + ' ' + esc(v) + ' (' + hPct + '%)</title></rect>';
+            }).join('');
+            const vw = Math.max(240, recent20.length * 24 + 8);
+            return '<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border-soft);">' +
+              '<div class="mono subtle" style="font-size:0.71rem;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:6px;">' +
+                '<span>VERDICT ACCURACY TREND (RECENT ' + recent20.length + ')</span>' +
+                '<span><span style="color:#10b981;">■</span> Supported · <span style="color:#f59e0b;">■</span> Partial · <span style="color:#ef4444;">■</span> Contradicted · <span style="color:#64748b;">■</span> Unverified</span>' +
+              '</div>' +
+              '<svg viewBox="0 0 ' + vw + ' 54" width="100%" height="54" role="img" aria-label="Verdict trend bar chart" style="display:block;max-height:64px;">' +
+                '<line x1="0" y1="50" x2="' + vw + '" y2="50" stroke="var(--border)" stroke-width="1"/>' + bars +
+              '</svg>' +
+            '</div>';
+          })() +
           '<div class="trend-stat-strip">' +
             '<div style="flex:1;min-width:240px;">' +
               '<span class="mono subtle" style="font-size:0.74rem;">Point #' + (selIdx + 1) + ' · </span>' +
@@ -18564,7 +18776,7 @@
               '<p class="muted" style="max-width:64ch;margin:4px 0 0;font-size:0.9rem;">Institutional synthesis of verified claims, hallucination audits, and paper citations with calibrated epistemic scoring.</p>' +
             '</div>' +
             '<div class="btn-row no-print" style="align-items:center;">' +
-              '<button type="button" class="btn btn-sm" data-action="report-share-link">Share Link</button>' +
+              '<button type="button" class="btn btn-sm" data-action="report-share-link">Share &amp; QR</button>' +
               '<button type="button" class="btn btn-sm" data-action="report-copy-summary">Copy Brief</button>' +
               '<div class="dossier-export-wrap">' +
                 '<button type="button" class="btn btn-primary btn-sm" data-action="report-export-toggle" aria-haspopup="menu" aria-expanded="' + (reportUI.exportMenuOpen ? 'true' : 'false') + '"' + (reportUI.pptBusy ? ' disabled' : '') + '>' + (reportUI.pptBusy ? 'Building PPT…' : 'Export ▾') + '</button>' +
@@ -18749,6 +18961,7 @@
     function currentRoute() {
       const raw = (window.location.hash || '').replace('#', '').split('?')[0].toLowerCase();
       if (!raw) return 'home';
+      if (raw.indexOf('share/') === 0) return 'report';
       return ROUTES.indexOf(raw) !== -1 ? raw : 'home';
     }
 
@@ -19158,7 +19371,8 @@
           '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">' +
             '<div>' +
               '<strong>Optional Cloud Sync</strong>' +
-              '<p class="muted" id="cloud-sync-status" style="font-size:0.8rem;margin-top:2px;">Sign in with Google to back up &amp; restore XP, streaks, claims, and audits across devices.</p>' +
+              '<p class="muted" id="cloud-sync-status" style="font-size:0.8rem;margin-top:2px;">Sign in with Google to back up &amp; restore XP, streaks, claims, audits, decks, pins, and quiz scores across devices.</p>' +
+              '<p class="mono subtle" id="cloud-last-synced" style="font-size:0.72rem;margin-top:4px;">Last synced: ' + esc(formatCloudTimestamp(state.cloudLastSyncedAt)) + '</p>' +
             '</div>' +
             '<div class="btn-row" id="cloud-sync-actions" style="margin:0;">' +
               '<button type="button" class="btn btn-sm btn-primary" data-action="cloud-signin">Sign in with Google</button>' +
@@ -19171,17 +19385,19 @@
       );
       if (window.__VERITAS_CLOUD__ && typeof window.__VERITAS_CLOUD__.subscribe === 'function') {
         window.__VERITAS_CLOUD__.subscribe(function (cs) {
+          lastKnownCloudUser = cs && cs.uid ? cs : null;
           const stEl = document.getElementById('cloud-sync-status');
           const actEl = document.getElementById('cloud-sync-actions');
           if (!stEl || !actEl) return;
           if (cs && cs.uid) {
-            stEl.textContent = 'Signed in as ' + (cs.displayName || 'Scholar') + ' · Cloud sync ready.';
+            stEl.textContent = 'Signed in as ' + (cs.displayName || 'Scholar') + ' · Cloud sync ready (claims, audits, flashcards, pins & quizzes).';
             actEl.innerHTML =
+              '<button type="button" class="btn btn-sm' + (state.cloudAutoSync ? ' btn-primary' : '') + '" data-action="toggle-cloud-autosync">' + (state.cloudAutoSync ? 'Auto-Sync: ON' : 'Auto-Sync: OFF') + '</button>' +
               '<button type="button" class="btn btn-sm btn-primary" data-action="cloud-sync">Save to Cloud</button>' +
               '<button type="button" class="btn btn-sm" data-action="cloud-restore">Restore</button>' +
               '<button type="button" class="btn btn-sm" data-action="cloud-signout">Sign Out</button>';
           } else {
-            stEl.textContent = 'Sign in with Google to back up & restore XP, streaks, claims, and audits across devices.';
+            stEl.textContent = 'Sign in with Google to back up & restore XP, streaks, claims, audits, decks, pins, and quiz scores across devices.';
             actEl.innerHTML = '<button type="button" class="btn btn-sm btn-primary" data-action="cloud-signin">Sign in with Google</button>';
           }
         }).catch(function () {});
@@ -19424,42 +19640,26 @@
           .catch(function () { toast('Could not sign out right now.', 'warn'); });
         return;
       }
+      if (action === 'toggle-cloud-autosync') {
+        state.cloudAutoSync = !state.cloudAutoSync;
+        saveState(true);
+        btn.textContent = state.cloudAutoSync ? 'Auto-Sync: ON' : 'Auto-Sync: OFF';
+        btn.classList.toggle('btn-primary', state.cloudAutoSync);
+        toast(state.cloudAutoSync ? 'Cloud Auto-Sync enabled (syncs 3s after changes).' : 'Cloud Auto-Sync paused.', 'info');
+        if (state.cloudAutoSync) scheduleCloudAutoSync();
+        return;
+      }
       if (action === 'cloud-sync') {
         if (!window.__VERITAS_CLOUD__) return;
         btn.disabled = true;
-        const dailyInfo = getDailyStreakState();
-        const safeAudits = (state.audits || []).map(function (a, i) {
-          const ok = Number(a.okCount != null ? a.okCount : (a.tally && a.tally.ok) || 0) || 0;
-          const warn = Number(a.warnCount != null ? a.warnCount : (a.tally && a.tally.warn) || 0) || 0;
-          const err = Number(a.errCount != null ? a.errCount : (a.tally && a.tally.err) || 0) || 0;
-          return {
-            id: a.id || ('audit-' + i),
-            title: String(a.title || a.label || 'Hallucination Audit').slice(0, 120),
-            score: Math.max(0, Math.min(100, Math.round(Number(a.score != null ? a.score : a.trustScore) || 0))),
-            okCount: ok, warnCount: warn, errCount: err
-          };
-        });
-        window.__VERITAS_CLOUD__.sync({
-          reportTitle: (state.reportMeta && state.reportMeta.title) ? String(state.reportMeta.title).slice(0, 120) : 'Veritas Verification Dossier',
-          xp: Number(state.xp || 0),
-          streak: Number(dailyInfo.currentStreak || 0),
-          bestStreak: Number(dailyInfo.bestStreak || 0),
-          history: (state.history || []).slice(0, 25).map(function (h, i) {
-            return {
-              id: h.id || ('claim-' + i),
-              claim: String(h.claim || '').slice(0, 1000),
-              verdict: h.verdict || 'Unverified',
-              confidence: Math.max(0, Math.min(100, Math.round(Number(h.confidence) || 0))),
-              evidenceTitle: String(h.evidenceTitle || '').slice(0, 200),
-              evidenceUrl: String(h.evidenceUrl || '').slice(0, 500),
-              mode: String(h.mode || 'local').slice(0, 40)
-            };
-          }),
-          audits: safeAudits.slice(0, 15)
-        })
+        window.__VERITAS_CLOUD__.sync(buildCloudSyncPayload())
           .then(function (res) {
             btn.disabled = false;
-            toast('Synced to cloud (' + res.savedClaims + ' claims, ' + res.savedAudits + ' audits).', 'good');
+            state.cloudLastSyncedAt = (res && res.syncedAt) ? res.syncedAt : new Date().toISOString();
+            saveState(true);
+            const el = document.getElementById('cloud-last-synced');
+            if (el) el.textContent = 'Last synced: ' + formatCloudTimestamp(state.cloudLastSyncedAt);
+            toast('Synced to cloud (' + res.savedClaims + ' claims, ' + res.savedAudits + ' audits, ' + (res.savedCards || 0) + ' cards, ' + (res.savedPins || 0) + ' pins, ' + (res.savedQuizzes || 0) + ' quizzes).', 'good');
           })
           .catch(function (err) {
             btn.disabled = false;
@@ -19480,9 +19680,12 @@
             if (typeof data.profile.xp === 'number' && data.profile.xp > (state.xp || 0)) {
               state.xp = data.profile.xp;
             }
+            if (typeof data.profile.autoSync === 'boolean') {
+              state.cloudAutoSync = data.profile.autoSync;
+            }
             if (data.profile.reportTitle) {
               if (!state.reportMeta) state.reportMeta = {};
-              state.reportMeta.title = String(data.profile.reportTitle).slice(0, 120);
+              state.reportMeta.projectTitle = String(data.profile.reportTitle).slice(0, 120);
             }
             if (Array.isArray(data.history) && data.history.length > 0) {
               const existingIds = new Set((state.history || []).map(function (h) { return h.id; }));
@@ -19520,10 +19723,35 @@
                 }
               });
             }
-            saveState();
+            if (Array.isArray(data.decks) && data.decks.length > 0) {
+              if (!Array.isArray(state.studioFlashcards)) state.studioFlashcards = [];
+              const existingCIds = new Set(state.studioFlashcards.map(function (c) { return c.id; }));
+              data.decks.forEach(function (c) {
+                if (!existingCIds.has(c.id)) state.studioFlashcards.push(c);
+              });
+            }
+            if (Array.isArray(data.pins) && data.pins.length > 0) {
+              if (!Array.isArray(state.pinned)) state.pinned = [];
+              const existingPIds = new Set(state.pinned.map(function (p) { return p.id; }));
+              data.pins.forEach(function (p) {
+                if (!existingPIds.has(p.id)) state.pinned.push(p);
+              });
+            }
+            if (data.quizBests && typeof data.quizBests === 'object') {
+              if (!state.quizBests) state.quizBests = {};
+              Object.keys(data.quizBests).forEach(function (k) {
+                const incoming = data.quizBests[k];
+                const cur = state.quizBests[k];
+                if (!cur || (incoming.score / Math.max(1, incoming.total)) >= (cur.score / Math.max(1, cur.total))) {
+                  state.quizBests[k] = incoming;
+                }
+              });
+            }
+            state.cloudLastSyncedAt = new Date().toISOString();
+            saveState(true);
             syncHeaderUI();
             renderCurrentRoute();
-            toast('Cloud backup restored (' + (data.history ? data.history.length : 0) + ' claims).', 'good');
+            toast('Cloud backup restored (' + (data.history ? data.history.length : 0) + ' claims, ' + (data.decks ? data.decks.length : 0) + ' cards, ' + (data.pins ? data.pins.length : 0) + ' pins).', 'good');
             openProfileModal();
           })
           .catch(function (err) {
@@ -21533,16 +21761,120 @@
         return;
       }
       if (action === 'report-export-toggle') { reportUI.exportMenuOpen = !reportUI.exportMenuOpen; SFX.click(); renderCurrentRoute(); return; }
+      if (action === 'verify-batch-trigger') {
+        const fi = document.getElementById('verify-batch-file');
+        if (fi) { fi.value = ''; fi.click(); }
+        return;
+      }
+      if (action === 'verify-export-csv') {
+        if (!verifyUI.results || !verifyUI.results.length) {
+          toast('Verify at least one claim before exporting CSV.', 'warn');
+          return;
+        }
+        const csvCell = function (v) {
+          const s = String(v == null ? '' : v).replace(/\r?\n/g, ' ');
+          return '"' + s.replace(/"/g, '""') + '"';
+        };
+        const rows = [['Claim', 'Verdict', 'Confidence', 'Source Title', 'Source URL', 'Reason']];
+        verifyUI.results.forEach(function (r) {
+          rows.push([r.claim, r.verdict, r.confidence + '%', r.evidenceTitle || '', r.evidenceUrl || '', r.reason || '']);
+        });
+        const csv = rows.map(function (row) { return row.map(csvCell).join(','); }).join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'veritas-batch-results-' + todayKey() + '.csv';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+        toast('Exported ' + verifyUI.results.length + ' verified claims to CSV.', 'good');
+        return;
+      }
       if (action === 'report-share-link') {
         reportUI.exportMenuOpen = false;
         const shareUrl = buildReportShareUrl();
-        try {
-          if (window.history && typeof window.history.replaceState === 'function') {
-            window.history.replaceState(null, '', shareUrl);
+        const renderQrInto = function (targetUrl) {
+          const qrBox = document.getElementById('share-qr-preview');
+          if (!qrBox) return;
+          if (window.__VERITAS_QR__) {
+            window.__VERITAS_QR__(targetUrl)
+              .then(function (svg) { qrBox.innerHTML = svg; })
+              .catch(function () { qrBox.textContent = 'QR unavailable for this URL length.'; });
+          } else {
+            qrBox.textContent = 'QR renderer loading…';
           }
-        } catch (_e) {}
-        copyText(shareUrl, 'Shareable Verification Report Link');
-        renderCurrentRoute();
+        };
+        openModal('Share Read-Only Report & QR Code',
+          '<div style="display:flex;flex-direction:column;gap:12px;">' +
+            '<p class="muted" style="font-size:0.86rem;margin:0;">Share this snapshot as a read-only link or scan the QR code below. QR codes are generated locally in your browser (no tracking API).</p>' +
+            '<div style="display:flex;justify-content:center;align-items:center;padding:12px;border-radius:10px;background:#f8fafc;min-height:190px;" id="share-qr-preview"><span class="mono" style="color:#0f172a;font-size:0.8rem;">Generating QR code…</span></div>' +
+            '<div style="display:flex;gap:8px;align-items:center;">' +
+              '<input type="text" readonly id="share-link-input" value="' + esc(shareUrl) + '" style="flex:1;min-width:0;font-size:0.78rem;" />' +
+              '<button type="button" class="btn btn-sm btn-primary" data-action="copy-share-modal-url">Copy</button>' +
+            '</div>' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding-top:8px;border-top:1px solid var(--border-soft);">' +
+              '<span class="muted" style="font-size:0.78rem;">Want a shorter cloud link? Publish a read-only copy (requires Google Sign-In).</span>' +
+              '<button type="button" class="btn btn-sm" data-action="publish-cloud-share">Publish Short Cloud Link</button>' +
+            '</div>' +
+          '</div>',
+          [{ label: 'Done', cls: 'btn-primary', onClick: closeModal }]
+        );
+        window.setTimeout(function () { renderQrInto(shareUrl); }, 25);
+        return;
+      }
+      if (action === 'copy-share-modal-url') {
+        const inp = document.getElementById('share-link-input');
+        if (inp) copyText(inp.value, 'Shareable Verification Report Link');
+        return;
+      }
+      if (action === 'publish-cloud-share') {
+        if (!window.__VERITAS_CLOUD__ || typeof window.__VERITAS_CLOUD__.createShare !== 'function') {
+          toast('Cloud sharing is unavailable right now.', 'warn');
+          return;
+        }
+        btn.disabled = true;
+        btn.textContent = 'Publishing…';
+        const stats = computeReportStats();
+        const meta = sanitizeDossierMeta(state.reportMeta);
+        const brief = getActiveExecutiveBrief(stats);
+        window.__VERITAS_CLOUD__.createShare({
+          title: meta.projectTitle || 'Veritas Verification Report',
+          summary: String((brief && brief.summary) || '').slice(0, 1200),
+          supportedCount: stats.counts.Supported || 0,
+          partialCount: stats.counts['Partially supported'] || 0,
+          contradictedCount: stats.counts.Contradicted || 0,
+          unverifiedCount: stats.counts.Unverified || 0,
+          claims: (stats.h || []).slice(0, 30).map(function (c) {
+            return {
+              claim: String(c.claim || '').slice(0, 400),
+              verdict: c.verdict || 'Unverified',
+              confidence: Math.max(0, Math.min(100, Math.round(Number(c.confidence) || 0))),
+              evidenceTitle: String(c.evidenceTitle || '').slice(0, 160),
+              evidenceUrl: String(c.evidenceUrl || '').slice(0, 500)
+            };
+          })
+        })
+          .then(function (res) {
+            const shortUrl = window.location.origin + window.location.pathname + '#share/' + res.shareId;
+            const inp = document.getElementById('share-link-input');
+            if (inp) inp.value = shortUrl;
+            if (window.__VERITAS_QR__) {
+              window.__VERITAS_QR__(shortUrl).then(function (svg) {
+                const qrBox = document.getElementById('share-qr-preview');
+                if (qrBox) qrBox.innerHTML = svg;
+              }).catch(function () {});
+            }
+            btn.disabled = false;
+            btn.textContent = 'Published!';
+            copyText(shortUrl, 'Cloud Share Link');
+          })
+          .catch(function (err) {
+            btn.disabled = false;
+            btn.textContent = 'Publish Short Cloud Link';
+            toast((err && err.message) ? err.message : 'Sign in with Google in your Profile to publish a short cloud link.', 'warn');
+          });
         return;
       }
       if (action === 'report-save-shared') { saveSharedSnapshotToWorkspace(); return; }
@@ -21735,6 +22067,55 @@
     /* Delegated Change & Input Listeners */
     document.addEventListener('change', function (ev) {
       const el = ev.target;
+      if (el.id === 'verify-wiki-lang') {
+        const chosen = String(el.value || 'en').toLowerCase();
+        verifyUI.wikiLang = WIKI_LANGS.has(chosen) ? chosen : 'en';
+        toast('Wikipedia language set to ' + verifyUI.wikiLang.toUpperCase() + '.', 'info');
+        return;
+      }
+      if (el.id === 'verify-batch-file') {
+        const file = el.files && el.files[0];
+        if (!file) return;
+        if (file.size === 0) {
+          toast('That file is empty (0 bytes). Please choose a file with claims.', 'warn');
+          el.value = '';
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = function () {
+          const text = String(reader.result || '').trim();
+          if (!text) {
+            toast('No readable text found in that file.', 'warn');
+            return;
+          }
+          const isCsv = /\.csv$/i.test(file.name);
+          const rawLines = text.split(/\r?\n/).map(function (ln) { return ln.trim(); }).filter(Boolean);
+          const extracted = [];
+          rawLines.forEach(function (ln, idx) {
+            let cell = ln;
+            if (isCsv) {
+              const m = ln.match(/^"((?:[^"]|"")*)"/);
+              cell = m ? m[1].replace(/""/g, '"') : ln.split(',')[0].trim();
+              if (idx === 0 && /^(claim|statement|fact|text)$/i.test(cell)) return;
+            } else {
+              cell = cell.replace(/^[-*•\d.)\s]+/, '').trim();
+            }
+            if (cell.length >= 6 && extracted.length < MAX_VERIFY_CLAIMS) {
+              extracted.push(/[.!?]$/.test(cell) ? cell : (cell + '.'));
+            }
+          });
+          if (!extracted.length) {
+            toast('Could not find valid claims inside ' + file.name + '.', 'warn');
+            return;
+          }
+          verifyUI.input = extracted.join('\n');
+          toast('Loaded ' + extracted.length + ' claims from ' + file.name + ' — starting batch verification.', 'good');
+          runVerificationFromInput(verifyUI.input);
+        };
+        reader.onerror = function () { toast('Could not read the selected file.', 'warn'); };
+        reader.readAsText(file);
+        return;
+      }
       if (el.id === 'quiz-file-input') {
         if (el.files && el.files[0]) handleQuizFileSelect(el.files[0]);
         return;
@@ -22184,10 +22565,29 @@
 
     /* Boot */
     applyTheme();
+    (function () {
+      try {
+        const sp = new URLSearchParams(window.location.search || '');
+        const deepClaim = (sp.get('claim') || '').trim();
+        if (deepClaim) {
+          verifyUI.input = deepClaim.slice(0, 1200);
+          if (!window.location.hash || window.location.hash === '#' || window.location.hash === '#home') {
+            window.location.hash = '#verify';
+          }
+        }
+      } catch (_e) {}
+    })();
     hydrateSharedReportFromUrl();
     syncHeaderUI();
     renderCurrentRoute();
     checkConnectivity(true);
+    window.setTimeout(function () {
+      if (window.__VERITAS_CLOUD__ && typeof window.__VERITAS_CLOUD__.subscribe === 'function') {
+        window.__VERITAS_CLOUD__.subscribe(function (cs) {
+          lastKnownCloudUser = cs && cs.uid ? cs : null;
+        }).catch(function () {});
+      }
+    }, 300);
   })();
   </script>
   <script type="module" src="/src/main.tsx"></script>

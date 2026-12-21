@@ -5,89 +5,31 @@
       "description": "Owner-only synced progress profile for Veritas Truth Lab (no PII fields stored).",
       "type": "object",
       "properties": {
-        "ownerId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$",
-          "description": "Authenticated Firebase UID owning this profile."
-        },
-        "displayName": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 80,
-          "description": "Short display label shown in the user's profile."
-        },
-        "reportTitle": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 120,
-          "description": "Saved Verification Report dossier title."
-        },
-        "xp": {
-          "type": "integer",
-          "description": "Non-negative cumulative XP earned."
-        },
-        "streak": {
-          "type": "integer",
-          "description": "Current daily truth challenge streak."
-        },
-        "bestStreak": {
-          "type": "integer",
-          "description": "Best daily truth challenge streak."
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server creation timestamp."
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Server update timestamp."
-        }
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "reportTitle": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "xp": { "type": "integer" },
+        "streak": { "type": "integer" },
+        "bestStreak": { "type": "integer" },
+        "autoSync": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["ownerId", "displayName", "reportTitle", "xp", "streak", "bestStreak", "createdAt", "updatedAt"]
+      "required": ["ownerId", "displayName", "reportTitle", "xp", "streak", "bestStreak", "autoSync", "createdAt", "updatedAt"]
     },
     "SavedClaim": {
       "title": "SavedClaim",
       "description": "Synced fact-verification ledger entry belonging strictly to one user.",
       "type": "object",
       "properties": {
-        "ownerId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "claim": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 1000
-        },
-        "verdict": {
-          "type": "string",
-          "enum": ["Supported", "Partially supported", "Contradicted", "Unverified"]
-        },
-        "confidence": {
-          "type": "integer"
-        },
-        "evidenceTitle": {
-          "type": "string",
-          "maxLength": 200
-        },
-        "evidenceUrl": {
-          "type": "string",
-          "maxLength": 500
-        },
-        "mode": {
-          "type": "string",
-          "maxLength": 40
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "claim": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "verdict": { "type": "string", "enum": ["Supported", "Partially supported", "Contradicted", "Unverified"] },
+        "confidence": { "type": "integer" },
+        "evidenceTitle": { "type": "string", "maxLength": 200 },
+        "evidenceUrl": { "type": "string", "maxLength": 500 },
+        "mode": { "type": "string", "maxLength": 40 },
+        "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerId", "claim", "verdict", "confidence", "evidenceTitle", "evidenceUrl", "mode", "createdAt"]
     },
@@ -96,41 +38,81 @@
       "description": "Synced AI hallucination audit summary belonging strictly to one user.",
       "type": "object",
       "properties": {
-        "ownerId": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
-        },
-        "title": {
-          "type": "string",
-          "minLength": 1,
-          "maxLength": 120
-        },
-        "score": {
-          "type": "integer"
-        },
-        "okCount": {
-          "type": "integer"
-        },
-        "warnCount": {
-          "type": "integer"
-        },
-        "errCount": {
-          "type": "integer"
-        },
-        "createdAt": {
-          "type": "string",
-          "format": "date-time"
-        }
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "score": { "type": "integer" },
+        "okCount": { "type": "integer" },
+        "warnCount": { "type": "integer" },
+        "errCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["ownerId", "title", "score", "okCount", "warnCount", "errCount", "createdAt"]
+    },
+    "SavedFlashcard": {
+      "title": "SavedFlashcard",
+      "description": "Owner-only synced study flashcard.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "front": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "back": { "type": "string", "minLength": 1, "maxLength": 800 },
+        "explanation": { "type": "string", "maxLength": 600 },
+        "topic": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "front", "back", "explanation", "topic", "createdAt"]
+    },
+    "SavedPin": {
+      "title": "SavedPin",
+      "description": "Owner-only bookmarked/pinned verdict.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "claim": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "verdict": { "type": "string", "enum": ["Supported", "Partially supported", "Contradicted", "Unverified"] },
+        "confidence": { "type": "integer" },
+        "evidenceTitle": { "type": "string", "maxLength": 200 },
+        "evidenceUrl": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "claim", "verdict", "confidence", "evidenceTitle", "evidenceUrl", "createdAt"]
+    },
+    "SavedQuizBest": {
+      "title": "SavedQuizBest",
+      "description": "Owner-only synced quiz high score record.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "key": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "score": { "type": "integer" },
+        "total": { "type": "integer" },
+        "stars": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "key", "score", "total", "stars", "updatedAt"]
+    },
+    "SharedReport": {
+      "title": "SharedReport",
+      "description": "Read-only shareable verification report snapshot accessed strictly by unguessable shareId.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "summary": { "type": "string", "maxLength": 1200 },
+        "supportedCount": { "type": "integer" },
+        "partialCount": { "type": "integer" },
+        "contradictedCount": { "type": "integer" },
+        "unverifiedCount": { "type": "integer" },
+        "claims": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "title", "summary", "supportedCount", "partialCount", "contradictedCount", "unverifiedCount", "claims", "createdAt"]
     }
   },
   "firestore": {
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
-      "description": "Private owner-only synced profile (XP, streak, dossier title; no PII)."
+      "description": "Private owner-only synced profile (XP, streak, dossier title, autoSync; no PII)."
     },
     "/users/{userId}/history/{entryId}": {
       "schema": { "$ref": "#/entities/SavedClaim" },
@@ -139,6 +121,22 @@
     "/users/{userId}/audits/{auditId}": {
       "schema": { "$ref": "#/entities/SavedAudit" },
       "description": "Owner-only synced hallucination audit summaries."
+    },
+    "/users/{userId}/decks/{cardId}": {
+      "schema": { "$ref": "#/entities/SavedFlashcard" },
+      "description": "Owner-only synced flashcard study deck."
+    },
+    "/users/{userId}/pins/{pinId}": {
+      "schema": { "$ref": "#/entities/SavedPin" },
+      "description": "Owner-only bookmarked/pinned claims."
+    },
+    "/users/{userId}/quizBests/{quizId}": {
+      "schema": { "$ref": "#/entities/SavedQuizBest" },
+      "description": "Owner-only quiz best scores."
+    },
+    "/sharedReports/{shareId}": {
+      "schema": { "$ref": "#/entities/SharedReport" },
+      "description": "Unlisted read-only shared verification reports accessible only by exact shareId (no listing)."
     }
   }
 }
