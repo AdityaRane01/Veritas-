@@ -153,7 +153,7 @@ vm.createContext(sandbox);
 const iifeEnd = src.lastIndexOf('})();');
 vm.runInContext(
   src.slice(0, iifeEnd) +
-    ';globalThis.__VERITAS_REG__ = { CURATED_KB, verifyClaim, evaluateFlashcardTypedAnswer, tamperSentence, splitIntoSentences, esc };' +
+    ';globalThis.__VERITAS_REG__ = { CURATED_KB, verifyClaim, evaluateCandidatePages, evaluateFlashcardTypedAnswer, tamperSentence, splitIntoSentences, esc };' +
     src.slice(iifeEnd),
   sandbox,
   { filename: 'index.html' },
@@ -282,11 +282,60 @@ const guardedInputs = [
   // XSS esc check
   assert(!/[<>]/.test(R.esc('<script>alert("x")</script>')), 'esc() left raw HTML angle brackets');
 
+  // Strict negation polarity, myth/disproven, subject-object binding, & 90%+ confidence cap checks
+  const trickySourceCases = [
+    {
+      name: 'Vaccines cause autism (do not cause)',
+      claim: 'Vaccines cause autism',
+      pages: [{ title: 'Vaccines and autism', url: 'https://en.wikipedia.org/wiki/Vaccines_and_autism', text: 'Major scientific studies consistently show that vaccines do not cause autism and there is no link between vaccines and autism.' }],
+      expectVerdict: 'Contradicted',
+    },
+    {
+      name: 'Vaccines cause autism (no link)',
+      claim: 'Vaccines cause autism',
+      pages: [{ title: 'MMR vaccine', url: 'https://en.wikipedia.org/wiki/MMR_vaccine', text: 'The scientific consensus is that there is no link between vaccines and autism.' }],
+      expectVerdict: 'Contradicted',
+    },
+    {
+      name: 'The Earth is flat (scientifically disproven / archaic conception)',
+      claim: 'The Earth is flat',
+      pages: [{ title: 'Flat Earth', url: 'https://en.wikipedia.org/wiki/Flat_Earth', text: 'Flat Earth is an archaic conception and scientifically disproven model of the Earth shape as a plane or disk.' }],
+      expectVerdict: 'Contradicted',
+    },
+    {
+      name: 'The capital of France is Berlin (vs Capital of Germany)',
+      claim: 'The capital of France is Berlin',
+      pages: [{ title: 'Berlin', url: 'https://en.wikipedia.org/wiki/Berlin', text: 'Berlin is the capital and largest city of Germany by both area and population.' }],
+      expectVerdict: 'Contradicted',
+    },
+    {
+      name: 'William Shakespeare wrote Harry Potter',
+      claim: 'William Shakespeare wrote Harry Potter',
+      pages: [{ title: 'Harry Potter', url: 'https://en.wikipedia.org/wiki/Harry_Potter', text: 'Harry Potter is a series of seven fantasy novels written by British author J. K. Rowling.' }],
+      expectVerdict: 'Contradicted',
+    },
+    {
+      name: 'No 90%+ Supported on pure keyword overlap without explicit relation',
+      claim: 'Quantum entanglement instantly transmits secret messages',
+      pages: [{ title: 'Quantum entanglement', url: 'https://en.wikipedia.org/wiki/Quantum_entanglement', text: 'Quantum entanglement discusses quantum states, secret keys, and messages transmitted through classical channels.' }],
+      forbidHighSupport: true,
+    },
+  ];
+  for (const tc of trickySourceCases) {
+    const r = R.evaluateCandidatePages(tc.claim, tc.pages, 'online', [], 'Test Wikipedia');
+    if (tc.expectVerdict) {
+      assert(r.verdict === tc.expectVerdict, `[${tc.name}] expected ${tc.expectVerdict}, got ${r.verdict} (${r.confidence}% | ${r.ruleFired} | ${r.reason})`);
+    }
+    if (tc.forbidHighSupport) {
+      assert(!(r.verdict === 'Supported' && r.confidence >= 90), `[${tc.name}] must not return 90%+ Supported (got ${r.verdict} ${r.confidence}% | ${r.ruleFired})`);
+    }
+  }
+
   if (process.exitCode) {
     console.error(`Regression suite FAILED (wrongFP=${wrongFP}, trueBad=${trueBad}, guardBad=${guardBad}, badTamper=${badTamper}).`);
     process.exit(1);
   }
   console.log(
-    `Regression suite PASSED: ${wrongClaims.length} wrong (0 FP), ${trueClaims.length} true (0 contradicted), ${guardedInputs.length} guarded inputs, ${R.CURATED_KB.length} KB entries, static SEO assets OK.`,
+    `Regression suite PASSED: ${wrongClaims.length} wrong (0 FP), ${trueClaims.length} true (0 contradicted), ${guardedInputs.length} guarded inputs, ${trickySourceCases.length} strict NLI/myth/relation checks, ${R.CURATED_KB.length} KB entries, static SEO assets OK.`,
   );
 })();

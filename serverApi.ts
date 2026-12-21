@@ -2168,12 +2168,27 @@ async function fetchWikiIntrosBatch(titles: string[]): Promise<Record<string, st
       const claimNums: string[] = claim.match(/\b\d+(?:\.\d+)?\b/g) || [];
       const claimHasNeg = /\b(?:not|never|no|false|cannot|isn't|aren't|wasn't|weren't|doesn't|don't|didn't)\b/i.test(claim);
 
+      const claimCapM = claim.match(/^(?:the\s+)?capital\s+of\s+([A-Za-z][A-Za-z\s'-]{1,35}?)\s+is\s+([A-Za-z][A-Za-z\s'-]{1,35}?)\.?$/i)
+        || (() => {
+          const inv = claim.match(/^([A-Za-z][A-Za-z\s'-]{1,35}?)\s+is\s+(?:the\s+)?(?:official\s+)?capital\s+of\s+([A-Za-z][A-Za-z\s'-]{1,35}?)\.?$/i);
+          return inv ? [inv[0], inv[2], inv[1]] : null;
+        })();
+
       const assessSnippet = (text: string): { status: 'agree' | 'mixed' | 'conflict' | 'context'; score: number } => {
         const lower = (text || '').toLowerCase();
         if (!lower || !claimWords.length) return { status: 'context', score: 0 };
         const hits = claimWords.filter((w: string) => lower.includes(w));
         const ratio = hits.length / claimWords.length;
-        const snippetHasNeg = /\b(?:not|never|no longer|false|myth|debunked|incorrect|disproven)\b/i.test(lower);
+        const snippetHasDisproven = /\b(?:scientifically\s+disproven|scientifically\s+disproved|disproven|disproved|pseudoscientific|pseudoscience|debunked|false\s+belief|hoax|archaic\s+conception|archaic\s+belief|common\s+misconception|widely\s+discredited|no\s+scientific\s+evidence)\b/i.test(lower);
+        const snippetHasNeg = /\b(?:do\s+not|does\s+not|did\s+not|don't|doesn't|didn't|never|no\s+link|no\s+causal\s+link|no\s+evidence|not\s+cause|not\s+linked|is\s+not|are\s+not|was\s+not|were\s+not|no\s+longer|false|myth|incorrect|unrelated\s+to)\b/i.test(lower);
+        let relConflict = false;
+        if (claimCapM) {
+          const claimedCountry = String(claimCapM[1] || '').trim().toLowerCase();
+          const srcCapObj = lower.match(/\bcapital(?:\s+city)?(?:\s+and\s+(?:largest|most\s+populous)\s+city)?\s+of\s+([a-z][a-z\s'-]{1,35}?)(?=\s+(?:and|in|or|which|that)\b|[,;.]|$)/i);
+          if (srcCapObj?.[1] && !srcCapObj[1].includes(claimedCountry) && !claimedCountry.includes(srcCapObj[1].trim())) {
+            relConflict = true;
+          }
+        }
         let numConflict = false;
         if (claimNums.length > 0 && ratio >= 0.4) {
           const snipNums: string[] = lower.match(/\b\d+(?:\.\d+)?\b/g) || [];
@@ -2181,9 +2196,11 @@ async function fetchWikiIntrosBatch(titles: string[]): Promise<Record<string, st
             numConflict = true;
           }
         }
+        if (relConflict) return { status: 'conflict', score: Math.round(ratio * 100) };
+        if (!claimHasNeg && snippetHasDisproven && ratio >= 0.35) return { status: 'conflict', score: Math.round(ratio * 100) };
+        if (ratio >= 0.45 && claimHasNeg !== snippetHasNeg) return { status: 'conflict', score: Math.round(ratio * 100) };
         if (ratio >= 0.65 && numConflict) return { status: 'conflict', score: Math.round(ratio * 100) };
-        if (ratio >= 0.65 && claimHasNeg !== snippetHasNeg) return { status: 'conflict', score: Math.round(ratio * 100) };
-        if (ratio >= 0.6) return { status: 'agree', score: Math.round(ratio * 100) };
+        if (ratio >= 0.78 && !snippetHasDisproven && !numConflict) return { status: 'agree', score: Math.round(ratio * 100) };
         if (ratio >= 0.35) return { status: 'mixed', score: Math.round(ratio * 100) };
         return { status: 'context', score: Math.round(ratio * 100) };
       };

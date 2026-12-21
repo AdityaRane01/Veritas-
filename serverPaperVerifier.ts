@@ -1207,8 +1207,20 @@ function evaluateEvidenceFallback(
     };
   });
 
+  const DISPROVEN_RE = /\b(scientifically\s+disproven|scientifically\s+disproved|disproven|disproved|pseudoscientific|pseudoscience|debunked|false\s+belief|hoax|archaic\s+conception|archaic\s+belief|archaic\s+model|common\s+misconception|misconception|widely\s+discredited|no\s+scientific\s+evidence)\b/i;
+  const AFFIRM_NEG_RE = /\b(do\s+not|does\s+not|did\s+not|don't|doesn't|didn't|never|no\s+link|no\s+causal\s+link|no\s+evidence|no\s+scientific\s+evidence|not\s+cause|not\s+linked|unrelated\s+to|is\s+not|are\s+not|was\s+not|were\s+not)\b/i;
+  const CLAIM_NEG_RE = /\b(not|never|no|cannot|can't|isn't|aren't|wasn't|weren't|doesn't|don't|didn't)\b/i;
+
   const claimVerdicts = rawClaims.map((cl) => {
     const terms = extractContentTerms(cl.claimText);
+    const claimLow = cl.claimText.toLowerCase();
+    const claimIsAffirmative = !CLAIM_NEG_RE.test(claimLow);
+    const capM = cl.claimText.match(/^(?:the\s+)?capital\s+of\s+([A-Za-z][A-Za-z\s'-]{1,35}?)\s+is\s+([A-Za-z][A-Za-z\s'-]{1,35}?)\.?$/i)
+      || (() => {
+        const inv = cl.claimText.match(/^([A-Za-z][A-Za-z\s'-]{1,35}?)\s+is\s+(?:the\s+)?(?:official\s+)?capital\s+of\s+([A-Za-z][A-Za-z\s'-]{1,35}?)\.?$/i);
+        return inv ? [inv[0], inv[2], inv[1]] : null;
+      })();
+
     let bestWiki: { title: string; url: string; extract: string; score: number } | null = null;
     for (const w of wikiSourcePool) {
       const low = `${w.title} ${w.extract}`.toLowerCase();
@@ -1219,15 +1231,57 @@ function evaluateEvidenceFallback(
       }
     }
 
-    if (bestWiki && bestWiki.score >= 0.38) {
+    if (bestWiki && bestWiki.score >= 0.35) {
+      const wikiLow = `${bestWiki.title} ${bestWiki.extract}`.toLowerCase();
+      const mythMatch = wikiLow.match(DISPROVEN_RE);
+      if (claimIsAffirmative && mythMatch) {
+        return {
+          id: cl.id,
+          verdict: 'Contradicted',
+          confidence: 88,
+          explanation: `Source "${bestWiki.title}" identifies this topic as "${mythMatch[0]}" rather than established fact.`,
+          evidenceExcerpt: bestWiki.extract.slice(0, 280),
+          sourceTitle: bestWiki.title,
+          sourceUrl: bestWiki.url,
+        };
+      }
+      const negMatch = wikiLow.match(AFFIRM_NEG_RE);
+      if (claimIsAffirmative && negMatch && bestWiki.score >= 0.45) {
+        return {
+          id: cl.id,
+          verdict: 'Contradicted',
+          confidence: 86,
+          explanation: `Source "${bestWiki.title}" explicitly negates this claim ("${negMatch[0]}").`,
+          evidenceExcerpt: bestWiki.extract.slice(0, 280),
+          sourceTitle: bestWiki.title,
+          sourceUrl: bestWiki.url,
+        };
+      }
+      if (capM) {
+        const claimedCountry = String(capM[1] || '').trim().toLowerCase();
+        const claimedCity = String(capM[2] || '').trim().toLowerCase();
+        const srcCapObj = wikiLow.match(/\bcapital(?:\s+city)?(?:\s+and\s+(?:largest|most\s+populous)\s+city)?\s+of\s+([a-z][a-z\s'-]{1,35}?)(?=\s+(?:and|in|or|which|that)\b|[,;.]|$)/i);
+        if (srcCapObj?.[1] && !srcCapObj[1].includes(claimedCountry) && !claimedCountry.includes(srcCapObj[1].trim())) {
+          return {
+            id: cl.id,
+            verdict: 'Contradicted',
+            confidence: 88,
+            explanation: `Subject-object mismatch: source "${bestWiki.title}" states "${claimedCity}" is the capital of "${srcCapObj[1].trim()}", not "${claimedCountry}".`,
+            evidenceExcerpt: bestWiki.extract.slice(0, 280),
+            sourceTitle: bestWiki.title,
+            sourceUrl: bestWiki.url,
+          };
+        }
+      }
       const hasSuspicious = /\b(quantum\s+photonic|99\.8%|40,000\s+rural|zero-error)\b/i.test(cl.claimText);
+      // Local lexical overlap alone never assigns 90%+ Supported — cap at Partially supported (max 72%)
       return {
         id: cl.id,
-        verdict: hasSuspicious ? 'Partially supported' : 'Supported',
-        confidence: hasSuspicious ? 58 : Math.min(86, Math.round(52 + bestWiki.score * 40)),
+        verdict: 'Partially supported',
+        confidence: hasSuspicious ? 52 : Math.min(72, Math.round(44 + bestWiki.score * 32)),
         explanation: hasSuspicious
           ? `Core topic matches "${bestWiki.title}", but extraordinary details in this sentence are not corroborated by the retrieved Wikipedia extract.`
-          : `Claim aligns with live Wikipedia evidence from "${bestWiki.title}".`,
+          : `Topic overlaps with "${bestWiki.title}", but lexical fallback cannot confirm the exact subject-predicate-object relation without full AI verification.`,
         evidenceExcerpt: bestWiki.extract.slice(0, 280),
         sourceTitle: bestWiki.title,
         sourceUrl: bestWiki.url,
@@ -1237,7 +1291,7 @@ function evaluateEvidenceFallback(
     return {
       id: cl.id,
       verdict: 'Unverified',
-      confidence: 45,
+      confidence: 40,
       explanation: 'No directly matching Wikipedia extract confirmed this specific assertion; review linked citations directly.',
       evidenceExcerpt: bestWiki ? bestWiki.extract.slice(0, 200) : '',
       sourceTitle: bestWiki ? bestWiki.title : '',

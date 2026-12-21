@@ -6837,6 +6837,18 @@
       if ((m = t.match(/^(?:the\s+)?(.+?)\s+(?:is|are)\s+made\s+of\s+(.+)$/i))) {
         return { type: 'made_of', target: m[1].trim(), asserted: m[2].trim() };
       }
+      if ((m = t.match(/^(.+?)\s+is\s+(?:the\s+)?author\s+of\s+(?:the\s+)?(.+)$/i))) {
+        return { type: 'author', asserted: m[1].trim(), target: m[2].trim() };
+      }
+      if ((m = t.match(/^(?:the\s+)?author\s+of\s+(?:the\s+)?(.+?)\s+is\s+(.+)$/i))) {
+        return { type: 'author', target: m[1].trim(), asserted: m[2].trim() };
+      }
+      if ((m = t.match(/^(.+?)\s+(?:wrote|authored)\s+(?:the\s+)?(.+)$/i))) {
+        return { type: 'author', asserted: m[1].trim(), target: m[2].trim() };
+      }
+      if ((m = t.match(/^(?:the\s+)?(.+?)\s+was\s+(?:written|authored)\s+by\s+(.+)$/i))) {
+        return { type: 'author', target: m[1].trim(), asserted: m[2].trim() };
+      }
       return null;
     }
 
@@ -7438,13 +7450,15 @@
         });
       }
 
-      // 3b. Fiction / film / brand / myth guard
+      // 3b. Fiction / film / brand / myth / scientifically disproven guard
       const claimWantsMedia = /\b(film|movie|novel|book|song|album|game|mascot|burger king|mcdonald|myth|belief|proverb|idiom|folklore|legend|fable)\b/i.test(claimInfo.lower);
-      const sentIsMythOrBelief = !claimWantsMedia && /\b(?:fable|mythology|comparative mythology|credulity|tale|tales|idiom|metaphor|proverb|figure of speech|old saying|fanciful belief|popular myth|scientific myth|common misconception|misconceptions?|unscientific|wrongly believed|debunked|falsehood|urban legend|folklore|false belief|erroneously believed|apocryphal)\b/i.test(sentInfo.lower + ' ' + titleLower);
+      const STRONG_DISPROVEN_RE = /\b(?:scientifically\s+disproven|scientifically\s+disproved|disproven|disproved|pseudoscientific|pseudoscience|debunked|false\s+belief|hoax|archaic\s+conception|archaic\s+belief|archaic\s+model|conspiracy\s+theory|widely\s+discredited|discredited|no\s+scientific\s+evidence|without\s+scientific\s+evidence|scientifically\s+inaccurate|scientifically\s+false|refuted\s+by\s+science|common\s+misconceptions?|misconceptions?|unscientific|wrongly\s+believed|erroneously\s+believed|fanciful\s+belief|popular\s+myth|scientific\s+myth)\b/i;
+      const sentHasStrongDisproven = STRONG_DISPROVEN_RE.test(sentInfo.lower + ' ' + titleLower);
+      const sentIsMythOrBelief = !claimWantsMedia && (sentHasStrongDisproven || /\b(?:fable|mythology|comparative mythology|credulity|tale|tales|idiom|metaphor|proverb|figure of speech|old saying|falsehood|urban legend|folklore|apocryphal)\b/i.test(sentInfo.lower + ' ' + titleLower));
       const sentIsFictionOrBrand = !claimWantsMedia && /\b(?:science[- ]fiction|hammer films|films?|movie|television series|tv series|episode|directed by|starring|screenplay|novels?|novella|short story|satire|gulliver's travels|fiction(?:al)?|pseudonym|comic book|song by|album by|video game|burger king|plastic mask|actor who wore|decorative structure)\b/i.test(sentInfo.lower + ' ' + titleLower);
       const isFictionOrMetaphor = sentIsMythOrBelief || sentIsFictionOrBrand;
 
-      // 4. Negation flip detection (evaluated on main clause, excluding parenthetical asides, quotes & contrastive tails)
+      // 4. Negation flip detection (evaluated on main clause + explicit negation phrase guard)
       let negationFlip = false;
       let negationDetail = '';
       const claimMainText = claimInfo.text
@@ -7467,7 +7481,27 @@
       const sentHasNot = mainNegs.length > 0;
       const strongNegOverlap = claimInfo.keywords.length <= 1 ? keywordOverlap >= 0.5 : keywordOverlap >= 0.65;
       const coreTopicReady = strongNegOverlap && (entityOverlap >= 0.45 || titleScore >= 0.5);
-      if (coreTopicReady && claimHasNot !== sentHasNot) {
+      // Explicit negation phrase guard: catches affirmative claims like "Vaccines cause autism" vs
+      // "Studies show vaccines do not cause autism" or "There is no link between vaccines and autism"
+      const EXPLICIT_NEG_PHRASE_RE = /\b(do\s+not|does\s+not|did\s+not|don't|doesn't|didn't|cannot|can't|never|no\s+link|no\s+causal\s+link|no\s+evidence|no\s+scientific\s+evidence|no\s+association|no\s+connection|not\s+cause|not\s+linked|unrelated\s+to|no\s+proof|failed\s+to\s+find|is\s+not|are\s+not|was\s+not|were\s+not|isn't|aren't|wasn't|weren't)\b/i;
+      const explicitNegMatch = !claimHasNot ? mainLower.match(EXPLICIT_NEG_PHRASE_RE) : null;
+      const explicitNegIncidental = explicitNegMatch && /\b(not\s+only|not\s+just|no\s+longer|not\s+necessarily|not\s+always|not\s+all|not\s+without|not\s+merely|not\s+solely)\b/i.test(mainLower.slice(Math.max(0, (explicitNegMatch.index || 0) - 4), (explicitNegMatch.index || 0) + 32));
+      if (!claimHasNot && explicitNegMatch && !explicitNegIncidental && keywordOverlap >= 0.45) {
+        const negIdx = mainTokens.findIndex(function (w) { return NEGATION_WORDS.has(w) || w === 'no'; });
+        const rawNegPhrase = explicitNegMatch[1];
+        const isRelationalNoLink = /\bno\s+(?:causal\s+)?(?:link|evidence|association|connection|proof)\b/i.test(rawNegPhrase);
+        const negWindow = negIdx >= 0 ? mainTokens.slice(Math.max(0, negIdx - 2), negIdx + 8) : [];
+        const claimContentInWindow = negWindow.some(function (w) {
+          if (STOP_WORDS.has(w) || w.length < 2) return false;
+          return claimInfo.stems.has(lightStem(w)) || claimInfo.tokens.has(w);
+        });
+        if (isRelationalNoLink || (claimContentInWindow && keywordOverlap >= 0.50)) {
+          negationFlip = true;
+          negationDetail = 'Source explicitly negates ("' + rawNegPhrase + '") what the claim asserts.';
+          conflictTerms.push(rawNegPhrase);
+        }
+      }
+      if (!negationFlip && coreTopicReady && claimHasNot !== sentHasNot) {
         const incidentalNeg = /\b(not only|no longer|nothing|not just|or not|if not|not necessarily|not always|not all|not without)\b/i.test(mainClauseText);
         if (!incidentalNeg) {
           if (claimHasNot) {
@@ -7494,7 +7528,7 @@
             }
           }
         }
-      } else if (coreTopicReady && claimHasNot && sentHasNot) {
+      } else if (!negationFlip && coreTopicReady && claimHasNot && sentHasNot) {
         const claimNegTarget = claimInfo.lower.match(/\b(?:not|never|no|aren't|isn't|wasn't|weren't)\s+(?:a\s+|an\s+|the\s+)?([a-z]{3,})\b/);
         if (claimNegTarget) {
           const targetWord = claimNegTarget[1];
@@ -7511,10 +7545,10 @@
       // 5. Antonym, myth, contrastive "unlike", & taxonomic classification clash
       let antonymClash = false;
       let antonymDetail = '';
-      if (sentIsMythOrBelief && (keywordOverlap >= 0.48 || titleScore >= 0.5) && (entityOverlap >= 0.45 || titleScore >= 0.5)) {
+      if (sentIsMythOrBelief && (sentHasStrongDisproven ? (keywordOverlap >= 0.35 || titleScore >= 0.45) : ((keywordOverlap >= 0.48 || titleScore >= 0.5) && (entityOverlap >= 0.45 || titleScore >= 0.5)))) {
         antonymClash = true;
-        antonymDetail = 'Source identifies this claim as a myth, fable, misconception, or fanciful belief rather than fact.';
-        conflictTerms.push('misconception');
+        antonymDetail = 'Source identifies this claim as scientifically disproven, pseudoscientific, debunked, a hoax, or an archaic misconception rather than fact.';
+        conflictTerms.push('disproven');
       }
       let taxCopulaUnsupported = false;
       const isCodeOrFormulaDump = /:=|\b0x[0-9a-f]{4,}|\[0\.\.\d+\]/i.test(sentText);
@@ -8188,6 +8222,38 @@
           relTargetMismatch = true;
         }
       }
+      // Track explicit positive subject-predicate-object relation confirmation (required for 90%+ Supported)
+      let directRelationConfirmed = false;
+      if (claimInfo.relation && !entitySwap && !relTargetMismatch && !negationFlip && !antonymClash && !isFictionOrMetaphor) {
+        const rAsserted = claimInfo.relation.asserted.toLowerCase().replace(/^(?:the|a|an)\s+/i, '').trim();
+        const rTarget = claimInfo.relation.target.toLowerCase().replace(/^(?:the|a|an)\s+/i, '').trim();
+        const bothPresent = rAsserted.length >= 2 && rTarget.length >= 2
+          && hasWordBoundaryMatch(sentInfo.lower, rAsserted)
+          && hasWordBoundaryMatch(sentInfo.lower, rTarget);
+        if (bothPresent) {
+          if (claimInfo.relation.type === 'capital' && /\bcapital\b/i.test(sentInfo.lower)) {
+            directRelationConfirmed = true;
+          } else if (claimInfo.relation.type === 'author') {
+            if (/\b(?:wrote|written\s+by|author\s+of|authored|novel\s+by|book\s+by|play\s+by)\b/i.test(sentInfo.lower)) {
+              directRelationConfirmed = true;
+            } else {
+              relTargetMismatch = true;
+            }
+          } else if (claimInfo.relation.type === 'invented' && /\b(?:invented|created|developed|designed|built)\b/i.test(sentInfo.lower)) {
+            directRelationConfirmed = true;
+          } else if (claimInfo.relation.type === 'discovered' && /\b(?:discovered|identified|found)\b/i.test(sentInfo.lower)) {
+            directRelationConfirmed = true;
+          } else if (claimInfo.relation.type === 'located' && /\b(?:located|situated|in)\b/i.test(sentInfo.lower)) {
+            directRelationConfirmed = true;
+          }
+        } else {
+          // If the claim states a specific relation (capital/author/invented/discovered/located)
+          // and BOTH bound entities do not appear in the same source sentence, never treat as full support.
+          if (['capital', 'author', 'invented', 'discovered', 'located'].indexOf(claimInfo.relation.type) !== -1) {
+            relTargetMismatch = true;
+          }
+        }
+      }
 
       const topicScore = (keywordOverlap * 0.56) + (entityOverlap * 0.28) + (titleScore * 0.16);
       let rankScore = topicScore;
@@ -8219,8 +8285,8 @@
       } else if (numberMatches === 0 && topicScore >= 0.40) {
         if (numberMismatches > 0) rankScore += 0.08;
         if (entitySwap) rankScore += 0.14;
-        if (antonymClash && (entityOverlap >= 0.4 || titleScore >= 0.4)) rankScore += 0.12;
-        if (negationFlip && keywordOverlap >= 0.65) rankScore += 0.06;
+        if (antonymClash && (entityOverlap >= 0.35 || titleScore >= 0.35)) rankScore += 0.24;
+        if (negationFlip && keywordOverlap >= 0.45) rankScore += 0.22;
       }
 
       return {
@@ -8238,6 +8304,8 @@
         negationDetail: negationDetail,
         antonymClash: antonymClash,
         antonymDetail: antonymDetail,
+        directRelationConfirmed: directRelationConfirmed,
+        isVerbatimSentenceMatch: isVerbatimSentenceMatch,
         entitySwap: entitySwap,
         entitySwapDetail: entitySwapDetail,
         directSuperlativeConfirmed: directSuperlativeConfirmed,
@@ -8439,18 +8507,24 @@
           confidence = Math.min(96, Math.round(74 + best.topicScore * 24));
           reason = best.numberDetail;
           ruleFired = 'NUMBER_MISMATCH_RULE (numeric/unit conflict)';
-        } else if (best.antonymClash && (best.entityOverlap >= 0.40 || best.titleScore >= 0.40 || best.keywordOverlap >= 0.35)) {
+        } else if (best.antonymClash && (best.entityOverlap >= 0.35 || best.titleScore >= 0.35 || best.keywordOverlap >= 0.35)) {
           verdict = 'Contradicted';
-          confidence = Math.min(95, Math.round(72 + best.topicScore * 25));
+          confidence = Math.min(96, Math.round(74 + best.topicScore * 22));
           reason = best.antonymDetail;
           ruleFired = 'ANTONYM_CATEGORY_CLASH_RULE';
         } else if (best.negationFlip) {
           verdict = 'Contradicted';
-          confidence = Math.min(94, Math.round(70 + best.keywordOverlap * 24));
+          confidence = Math.min(95, Math.round(72 + best.keywordOverlap * 23));
           reason = best.negationDetail;
           ruleFired = 'NEGATION_FLIP_RULE (polarity mismatch)';
         } else {
           const allNumbersOk = claimInfo.numbers.length === 0 || (best.numberMismatches === 0 && best.numberMatches >= claimInfo.numbers.length);
+          const explicitRelationMatch = Boolean(
+            best.directRelationConfirmed
+            || best.directSuperlativeConfirmed
+            || best.isVerbatimSentenceMatch
+            || (claimInfo.numbers.length > 0 && best.numberMatches >= claimInfo.numbers.length && best.keywordOverlap >= 0.72 && best.entityOverlap >= 0.80)
+          );
           const strongSupport = !best.isFictionOrMetaphor
             && !best.relTargetMismatch
             && allNumbersOk
@@ -8459,16 +8533,18 @@
             && (best.keywordOverlap >= 0.75 || (best.numberMatches > 0 && best.keywordOverlap >= 0.66))
             && best.topicScore >= 0.54;
 
-          if (strongSupport) {
+          if (strongSupport && explicitRelationMatch) {
             verdict = 'Supported';
-            confidence = Math.min(96, Math.round(62 + best.keywordOverlap * 22 + best.entityOverlap * 12 + (best.numberMatches > 0 ? 8 : 0)));
-            reason = 'High keyword (' + Math.round(best.keywordOverlap * 100) + '%) and entity (' + Math.round(best.entityOverlap * 100) + '%) alignment with ' + best.pageTitle + (best.numberMatches > 0 ? ', including matching numeric/unit values.' : ', with consistent polarity.');
-            ruleFired = best.numberMatches > 0 ? 'SUPPORT_HIGH_OVERLAP_AND_NUMBER_MATCH' : 'SUPPORT_HIGH_KEYWORD_ENTITY_OVERLAP';
-          } else if (!best.isFictionOrMetaphor && !best.relTargetMismatch && best.missingEntities.length === 0 && best.topicScore >= 0.34 && best.keywordOverlap >= 0.45) {
+            confidence = Math.min(96, Math.round(74 + best.keywordOverlap * 12 + best.entityOverlap * 8 + (best.numberMatches > 0 ? 4 : 0)));
+            reason = 'Explicit subject-predicate-object match with ' + best.pageTitle + (best.numberMatches > 0 ? ', including matching numeric/unit values.' : ', with consistent positive polarity.');
+            ruleFired = best.numberMatches > 0 ? 'SUPPORT_EXPLICIT_NUMBER_MATCH' : 'SUPPORT_EXPLICIT_RELATION_MATCH';
+          } else if (strongSupport || (!best.isFictionOrMetaphor && !best.relTargetMismatch && best.missingEntities.length === 0 && best.topicScore >= 0.34 && best.keywordOverlap >= 0.45)) {
             verdict = 'Partially supported';
-            confidence = Math.min(68, Math.max(42, Math.round(36 + best.topicScore * 45)));
-            reason = 'The source discusses the same topic (' + best.pageTitle + '), but not all specific details' + (claimInfo.numbers.length && !best.numberMatches ? ' or numbers' : '') + ' were directly confirmed in one sentence.';
-            ruleFired = 'PARTIAL_OVERLAP_MISSING_DETAIL';
+            confidence = Math.min(72, Math.max(42, Math.round(38 + best.topicScore * 42)));
+            reason = strongSupport
+              ? ('High topic overlap (' + Math.round(best.keywordOverlap * 100) + '%) with ' + best.pageTitle + ', but no explicit relation check confirmed the exact claim. Capped below 90% Supported to prevent false positives.')
+              : ('The source discusses the same topic (' + best.pageTitle + '), but not all specific details' + (claimInfo.numbers.length && !best.numberMatches ? ' or numbers' : '') + ' were directly confirmed in one sentence.');
+            ruleFired = strongSupport ? 'PARTIAL_OVERLAP_NO_EXPLICIT_RELATION' : 'PARTIAL_OVERLAP_MISSING_DETAIL';
           } else {
             verdict = 'Unverified';
             confidence = Math.max(14, Math.min(38, Math.round(best.topicScore * 70)));
