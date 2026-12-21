@@ -1,0 +1,144 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Owner-only synced progress profile for Veritas Truth Lab (no PII fields stored).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Authenticated Firebase UID owning this profile."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Short display label shown in the user's profile."
+        },
+        "reportTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Saved Verification Report dossier title."
+        },
+        "xp": {
+          "type": "integer",
+          "description": "Non-negative cumulative XP earned."
+        },
+        "streak": {
+          "type": "integer",
+          "description": "Current daily truth challenge streak."
+        },
+        "bestStreak": {
+          "type": "integer",
+          "description": "Best daily truth challenge streak."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["ownerId", "displayName", "reportTitle", "xp", "streak", "bestStreak", "createdAt", "updatedAt"]
+    },
+    "SavedClaim": {
+      "title": "SavedClaim",
+      "description": "Synced fact-verification ledger entry belonging strictly to one user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "claim": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "verdict": {
+          "type": "string",
+          "enum": ["Supported", "Partially supported", "Contradicted", "Unverified"]
+        },
+        "confidence": {
+          "type": "integer"
+        },
+        "evidenceTitle": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "evidenceUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "mode": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "claim", "verdict", "confidence", "evidenceTitle", "evidenceUrl", "mode", "createdAt"]
+    },
+    "SavedAudit": {
+      "title": "SavedAudit",
+      "description": "Synced AI hallucination audit summary belonging strictly to one user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "score": {
+          "type": "integer"
+        },
+        "okCount": {
+          "type": "integer"
+        },
+        "warnCount": {
+          "type": "integer"
+        },
+        "errCount": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "title", "score", "okCount", "warnCount", "errCount", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private owner-only synced profile (XP, streak, dossier title; no PII)."
+    },
+    "/users/{userId}/history/{entryId}": {
+      "schema": { "$ref": "#/entities/SavedClaim" },
+      "description": "Owner-only synced verification ledger entries."
+    },
+    "/users/{userId}/audits/{auditId}": {
+      "schema": { "$ref": "#/entities/SavedAudit" },
+      "description": "Owner-only synced hallucination audit summaries."
+    }
+  }
+}

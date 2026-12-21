@@ -261,6 +261,38 @@ window.__VERITAS_GENERATE_PROJECT_PPT__ = async (): Promise<Blob> => {
   return buildProjectPresentationBlob();
 };
 
+type CloudModule = typeof import('./firebase/client.ts');
+let cloudModulePromise: Promise<CloudModule> | null = null;
+function loadCloudModule(): Promise<CloudModule> {
+  if (!cloudModulePromise) {
+    cloudModulePromise = import('./firebase/client.ts');
+  }
+  return cloudModulePromise;
+}
+
+(window as Window & { __VERITAS_CLOUD__?: Record<string, unknown> }).__VERITAS_CLOUD__ = {
+  subscribe: async (cb: (s: unknown) => void) => {
+    const mod = await loadCloudModule();
+    return mod.subscribeAuthState(cb as Parameters<CloudModule['subscribeAuthState']>[0]);
+  },
+  signIn: async () => {
+    const mod = await loadCloudModule();
+    return mod.signInWithGoogle();
+  },
+  signOut: async () => {
+    const mod = await loadCloudModule();
+    return mod.signOutCloud();
+  },
+  sync: async (payload: unknown) => {
+    const mod = await loadCloudModule();
+    return mod.syncSnapshotToCloud(payload as Parameters<CloudModule['syncSnapshotToCloud']>[0]);
+  },
+  restore: async () => {
+    const mod = await loadCloudModule();
+    return mod.restoreSnapshotFromCloud();
+  },
+};
+
 // =========================================================================
 // RECHARTS ISLANDS (Arcade Streak Chart & Flashcard Sparkline, LAZY-LOADED)
 // =========================================================================

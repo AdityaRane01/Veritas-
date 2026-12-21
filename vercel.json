@@ -30,7 +30,7 @@
         },
         {
           "key": "Content-Security-Policy",
-          "value": "default-src 'self'; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; worker-src 'self' blob:; connect-src 'self' https://en.wikipedia.org https://*.wikipedia.org https://api.crossref.org https://api.openalex.org https://export.arxiv.org https://arxiv.org https://*.vercel-insights.com https://*.vercel-analytics.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+          "value": "default-src 'self'; script-src 'self' 'unsafe-inline' blob: https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; worker-src 'self' blob:; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com; connect-src 'self' https://en.wikipedia.org https://*.wikipedia.org https://api.crossref.org https://api.openalex.org https://export.arxiv.org https://arxiv.org https://*.googleapis.com https://*.firebaseio.com https://*.firebaseapp.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://apis.google.com wss://*.firebaseio.com https://*.vercel-insights.com https://*.vercel-analytics.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
         }
       ]
     },
@@ -54,7 +54,7 @@
       "destination": "/api/project-ppt"
     },
     {
-      "source": "/((?!api(?:/|$)|assets/|Veritas_Truth_Lab_Report\\.pptx).*)",
+      "source": "/((?!api(?:/|$)|assets/|favicon\\.svg$|og-image\\.jpg$|apple-touch-icon\\.jpg$|Veritas_Truth_Lab_Report\\.pptx$).*)",
       "destination": "/index.html"
     }
   ]

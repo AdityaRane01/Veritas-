@@ -1,0 +1,370 @@
+import { initializeApp } from 'firebase/app';
+import {
+  getAuth,
+  GoogleAuthProvider,
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut,
+  type User,
+} from 'firebase/auth';
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocFromServer,
+  getDocs,
+  getFirestore,
+  limit,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  where,
+  writeBatch,
+} from 'firebase/firestore';
+import firebaseConfig from '../../firebase-applet-config.json';
+
+export enum OperationType {
+  CREATE = 'create',
+  UPDATE = 'update',
+  DELETE = 'delete',
+  LIST = 'list',
+  GET = 'get',
+  WRITE = 'write',
+}
+
+export interface FirestoreErrorInfo {
+  error: string;
+  operationType: OperationType;
+  path: string | null;
+  authInfo: {
+    userId?: string | null;
+    email?: string | null;
+    emailVerified?: boolean | null;
+    isAnonymous?: boolean | null;
+    tenantId?: string | null;
+    providerInfo?: {
+      providerId?: string | null;
+      email?: string | null;
+    }[];
+  };
+}
+
+const app = initializeApp(firebaseConfig);
+export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+export const auth = getAuth(app);
+
+export function handleFirestoreError(
+  error: unknown,
+  operationType: OperationType,
+  path: string | null,
+): never {
+  const errInfo: FirestoreErrorInfo = {
+    error: error instanceof Error ? error.message : String(error),
+    authInfo: {
+      userId: auth.currentUser?.uid,
+      email: auth.currentUser?.email,
+      emailVerified: auth.currentUser?.emailVerified,
+      isAnonymous: auth.currentUser?.isAnonymous,
+      tenantId: auth.currentUser?.tenantId,
+      providerInfo:
+        auth.currentUser?.providerData?.map((provider) => ({
+          providerId: provider.providerId,
+          email: provider.email,
+        })) || [],
+    },
+    operationType,
+    path,
+  };
+  console.error('Firestore Error: ', JSON.stringify(errInfo));
+  throw new Error(JSON.stringify(errInfo));
+}
+
+async function testConnection(): Promise<void> {
+  try {
+    await getDocFromServer(doc(db, 'test', 'connection'));
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('the client is offline')) {
+      console.error('Please check your Firebase configuration.');
+    }
+  }
+}
+
+void testConnection();
+
+export type CloudSyncState = {
+  ready: boolean;
+  uid: string | null;
+  displayName: string | null;
+  emailVerified: boolean;
+};
+
+export type CloudSnapshotInput = {
+  displayName?: string;
+  reportTitle?: string;
+  xp?: number;
+  streak?: number;
+  bestStreak?: number;
+  history?: Array<{
+    id?: string;
+    claim?: string;
+    verdict?: string;
+    confidence?: number;
+    evidenceTitle?: string;
+    evidenceUrl?: string;
+    mode?: string;
+  }>;
+  audits?: Array<{
+    id?: string;
+    title?: string;
+    score?: number;
+    okCount?: number;
+    warnCount?: number;
+    errCount?: number;
+  }>;
+};
+
+export type CloudRestoreResult = {
+  profile: {
+    displayName: string;
+    reportTitle: string;
+    xp: number;
+    streak: number;
+    bestStreak: number;
+  } | null;
+  history: Array<{
+    id: string;
+    claim: string;
+    verdict: string;
+    confidence: number;
+    evidenceTitle: string;
+    evidenceUrl: string;
+    mode: string;
+  }>;
+  audits: Array<{
+    id: string;
+    title: string;
+    score: number;
+    okCount: number;
+    warnCount: number;
+    errCount: number;
+  }>;
+};
+
+const VALID_VERDICTS = new Set([
+  'Supported',
+  'Partially supported',
+  'Contradicted',
+  'Unverified',
+]);
+
+function safeDocId(raw: string | undefined, fallbackPrefix: string, idx: number): string {
+  const cleaned = String(raw || '')
+    .replace(/[^a-zA-Z0-9_-]/g, '-')
+    .slice(0, 80);
+  return cleaned || `${fallbackPrefix}-${idx}`;
+}
+
+function clampInt(val: unknown, min: number, max: number): number {
+  const n = Math.round(Number(val));
+  if (!Number.isFinite(n)) return min;
+  return Math.max(min, Math.min(max, n));
+}
+
+function clampStr(val: unknown, max: number, fallback = ''): string {
+  const s = String(val ?? '').trim();
+  if (!s) return fallback;
+  return s.slice(0, max);
+}
+
+function safeHttpUrl(raw: unknown): string {
+  const s = String(raw ?? '').trim().slice(0, 500);
+  if (!s) return '';
+  return /^https?:\/\//i.test(s) ? s : '';
+}
+
+export function subscribeAuthState(cb: (state: CloudSyncState) => void): () => void {
+  return onAuthStateChanged(auth, (user: User | null) => {
+    cb({
+      ready: true,
+      uid: user?.uid ?? null,
+      displayName: user?.displayName ?? user?.email?.split('@')[0] ?? null,
+      emailVerified: Boolean(user?.emailVerified),
+    });
+  });
+}
+
+export async function signInWithGoogle(): Promise<CloudSyncState> {
+  const provider = new GoogleAuthProvider();
+  const cred = await signInWithPopup(auth, provider);
+  return {
+    ready: true,
+    uid: cred.user.uid,
+    displayName: cred.user.displayName ?? cred.user.email?.split('@')[0] ?? 'Scholar',
+    emailVerified: Boolean(cred.user.emailVerified),
+  };
+}
+
+export async function signOutCloud(): Promise<void> {
+  await signOut(auth);
+}
+
+export async function syncSnapshotToCloud(payload: CloudSnapshotInput): Promise<{ savedClaims: number; savedAudits: number }> {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Sign in with Google first to sync your progress.');
+  if (!user.emailVerified) throw new Error('Your Google account email must be verified to sync.');
+  const uid = user.uid;
+  const userRef = doc(db, 'users', uid);
+  const userPath = `users/${uid}`;
+
+  const profileData = {
+    displayName: clampStr(payload.displayName || user.displayName || 'Scholar', 80, 'Scholar'),
+    reportTitle: clampStr(payload.reportTitle || 'Veritas Verification Dossier', 120, 'Veritas Verification Dossier'),
+    xp: clampInt(payload.xp, 0, 10000000),
+    streak: clampInt(payload.streak, 0, 100000),
+    bestStreak: clampInt(payload.bestStreak, 0, 100000),
+  };
+
+  try {
+    const existingSnap = await getDoc(userRef);
+    if (!existingSnap.exists()) {
+      await setDoc(userRef, {
+        ownerId: uid,
+        ...profileData,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await updateDoc(userRef, {
+        ...profileData,
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, userPath);
+  }
+
+  // Sync up to 25 most recent history claims and 15 audits (bounded for quota efficiency)
+  const historySlice = (payload.history || []).slice(0, 25);
+  const auditSlice = (payload.audits || []).slice(0, 15);
+  let savedClaims = 0;
+  let savedAudits = 0;
+
+  if (historySlice.length > 0 || auditSlice.length > 0) {
+    const batch = writeBatch(db);
+    historySlice.forEach((item, idx) => {
+      const claim = clampStr(item.claim, 1000);
+      if (!claim) return;
+      const verdict = VALID_VERDICTS.has(String(item.verdict || '')) ? String(item.verdict) : 'Unverified';
+      const entryId = safeDocId(item.id, 'claim', idx);
+      batch.set(doc(db, 'users', uid, 'history', entryId), {
+        ownerId: uid,
+        claim,
+        verdict,
+        confidence: clampInt(item.confidence, 0, 100),
+        evidenceTitle: clampStr(item.evidenceTitle, 200),
+        evidenceUrl: safeHttpUrl(item.evidenceUrl),
+        mode: clampStr(item.mode || 'local', 40, 'local'),
+        createdAt: serverTimestamp(),
+      });
+      savedClaims++;
+    });
+
+    auditSlice.forEach((a, idx) => {
+      const title = clampStr(a.title || 'Hallucination Audit', 120, 'Hallucination Audit');
+      const auditId = safeDocId(a.id, 'audit', idx);
+      batch.set(doc(db, 'users', uid, 'audits', auditId), {
+        ownerId: uid,
+        title,
+        score: clampInt(a.score, 0, 100),
+        okCount: clampInt(a.okCount, 0, 10000),
+        warnCount: clampInt(a.warnCount, 0, 10000),
+        errCount: clampInt(a.errCount, 0, 10000),
+        createdAt: serverTimestamp(),
+      });
+      savedAudits++;
+    });
+
+    try {
+      await batch.commit();
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, `${userPath}/history`);
+    }
+  }
+
+  return { savedClaims, savedAudits };
+}
+
+export async function restoreSnapshotFromCloud(): Promise<CloudRestoreResult> {
+  const user = auth.currentUser;
+  if (!user) throw new Error('Sign in with Google first to restore your cloud progress.');
+  const uid = user.uid;
+  const userPath = `users/${uid}`;
+
+  let profile: CloudRestoreResult['profile'] = null;
+  try {
+    const snap = await getDoc(doc(db, 'users', uid));
+    if (snap.exists()) {
+      const d = snap.data();
+      profile = {
+        displayName: clampStr(d.displayName, 80, 'Scholar'),
+        reportTitle: clampStr(d.reportTitle, 120, 'Veritas Verification Dossier'),
+        xp: clampInt(d.xp, 0, 10000000),
+        streak: clampInt(d.streak, 0, 100000),
+        bestStreak: clampInt(d.bestStreak, 0, 100000),
+      };
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.GET, userPath);
+  }
+
+  const history: CloudRestoreResult['history'] = [];
+  const audits: CloudRestoreResult['audits'] = [];
+
+  try {
+    const hq = query(
+      collection(db, 'users', uid, 'history'),
+      where('ownerId', '==', uid),
+      limit(50),
+    );
+    const hSnap = await getDocs(hq);
+    hSnap.forEach((docSnap) => {
+      const d = docSnap.data();
+      history.push({
+        id: docSnap.id,
+        claim: clampStr(d.claim, 1000),
+        verdict: clampStr(d.verdict, 40, 'Unverified'),
+        confidence: clampInt(d.confidence, 0, 100),
+        evidenceTitle: clampStr(d.evidenceTitle, 200),
+        evidenceUrl: safeHttpUrl(d.evidenceUrl),
+        mode: clampStr(d.mode, 40, 'local'),
+      });
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, `${userPath}/history`);
+  }
+
+  try {
+    const aq = query(
+      collection(db, 'users', uid, 'audits'),
+      where('ownerId', '==', uid),
+      limit(50),
+    );
+    const aSnap = await getDocs(aq);
+    aSnap.forEach((docSnap) => {
+      const d = docSnap.data();
+      audits.push({
+        id: docSnap.id,
+        title: clampStr(d.title, 120, 'Hallucination Audit'),
+        score: clampInt(d.score, 0, 100),
+        okCount: clampInt(d.okCount, 0, 10000),
+        warnCount: clampInt(d.warnCount, 0, 10000),
+        errCount: clampInt(d.errCount, 0, 10000),
+      });
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, `${userPath}/audits`);
+  }
+
+  return { profile, history, audits };
+}

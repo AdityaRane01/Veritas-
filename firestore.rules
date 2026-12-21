@@ -1,0 +1,149 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function parentUserExistsAndOwned(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId))
+        && get(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.displayName is string
+        && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && data.reportTitle is string
+        && data.reportTitle.size() >= 1 && data.reportTitle.size() <= 120
+        && data.xp is int && data.xp >= 0 && data.xp <= 10000000
+        && data.streak is int && data.streak >= 0 && data.streak <= 100000
+        && data.bestStreak is int && data.bestStreak >= 0 && data.bestStreak <= 100000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSavedClaim(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.claim is string
+        && data.claim.size() >= 1 && data.claim.size() <= 1000
+        && data.verdict is string
+        && data.verdict in ['Supported', 'Partially supported', 'Contradicted', 'Unverified']
+        && data.confidence is int && data.confidence >= 0 && data.confidence <= 100
+        && data.evidenceTitle is string && data.evidenceTitle.size() <= 200
+        && data.evidenceUrl is string && data.evidenceUrl.size() <= 500
+        && (data.evidenceUrl.size() == 0 || data.evidenceUrl.matches('^https?://.*'))
+        && data.mode is string && data.mode.size() >= 1 && data.mode.size() <= 40
+        && data.createdAt is timestamp;
+    }
+
+    function isValidSavedAudit(data, userId) {
+      return data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.ownerId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.title is string
+        && data.title.size() >= 1 && data.title.size() <= 120
+        && data.score is int && data.score >= 0 && data.score <= 100
+        && data.okCount is int && data.okCount >= 0 && data.okCount <= 10000
+        && data.warnCount is int && data.warnCount >= 0 && data.warnCount <= 10000
+        && data.errCount is int && data.errCount >= 0 && data.errCount <= 10000
+        && data.createdAt is timestamp;
+    }
+
+    // Owner-only synced progress profile (no PII)
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().keys().hasAll(['ownerId', 'displayName', 'reportTitle', 'xp', 'streak', 'bestStreak', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'displayName', 'reportTitle', 'xp', 'streak', 'bestStreak', 'createdAt', 'updatedAt'])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'reportTitle', 'xp', 'streak', 'bestStreak', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Owner-only synced verification ledger entries
+      match /history/{entryId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(entryId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(entryId)
+          && isValidSavedClaim(incoming(), userId)
+          && incoming().keys().hasAll(['ownerId', 'claim', 'verdict', 'confidence', 'evidenceTitle', 'evidenceUrl', 'mode', 'createdAt'])
+          && incoming().keys().hasOnly(['ownerId', 'claim', 'verdict', 'confidence', 'evidenceTitle', 'evidenceUrl', 'mode', 'createdAt'])
+          && incoming().createdAt == request.time
+          && parentUserExistsAndOwned(userId);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(entryId);
+      }
+
+      // Owner-only synced hallucination audit summaries
+      match /audits/{auditId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(auditId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isOwner(userId)
+          && isValidId(userId)
+          && isValidId(auditId)
+          && isValidSavedAudit(incoming(), userId)
+          && incoming().keys().hasAll(['ownerId', 'title', 'score', 'okCount', 'warnCount', 'errCount', 'createdAt'])
+          && incoming().keys().hasOnly(['ownerId', 'title', 'score', 'okCount', 'warnCount', 'errCount', 'createdAt'])
+          && incoming().createdAt == request.time
+          && parentUserExistsAndOwned(userId);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(userId) && isValidId(auditId);
+      }
+    }
+  }
+}

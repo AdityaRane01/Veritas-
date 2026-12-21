@@ -4,12 +4,39 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="color-scheme" content="dark light" />
+  <meta name="theme-color" content="#030407" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="apple-touch-icon" href="/apple-touch-icon.jpg" />
   <title>Veritas Truth Lab — AI Fact Verification Assistant</title>
-  <meta name="description" content="AI Fact Verification Assistant with transparent Wikipedia evidence matching, Google Search-grounded Wikipedia article discovery, Expert AI Hallucination Audit, Source-Grounded Quiz Studio, eight endless story-driven IQ &amp; vocabulary arcade games, and printable Executive Fact Verification Reports." />
-  <meta property="og:title" content="Veritas Truth Lab" />
-  <meta property="og:description" content="Verify factual claims against Wikipedia with transparent rules, audit AI hallucinations, generate source-grounded quizzes, and play eight endless IQ &amp; vocabulary games." />
+  <meta name="description" content="Verify factual claims against Wikipedia with transparent rules, audit AI hallucinations, check academic citations, generate quizzes, and export reports." />
+  <meta property="og:site_name" content="Veritas Truth Lab" />
+  <meta property="og:title" content="Veritas Truth Lab — AI Fact Verification Assistant" />
+  <meta property="og:description" content="Verify factual claims against Wikipedia with transparent rules, audit AI hallucinations, check academic citations, and build source-grounded quizzes." />
   <meta property="og:type" content="website" />
+  <meta property="og:image" content="/og-image.jpg" />
+  <meta property="og:image:type" content="image/jpeg" />
+  <meta property="og:image:width" content="1280" />
+  <meta property="og:image:height" content="720" />
+  <meta property="og:image:alt" content="Veritas Truth Lab — Transparent Fact Verification &amp; Citation Audit" />
   <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Veritas Truth Lab — AI Fact Verification Assistant" />
+  <meta name="twitter:description" content="Verify factual claims against Wikipedia with transparent rules, audit AI hallucinations, check academic citations, and build source-grounded quizzes." />
+  <meta name="twitter:image" content="/og-image.jpg" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Veritas Truth Lab",
+    "applicationCategory": "EducationalApplication",
+    "operatingSystem": "All",
+    "description": "Verify factual claims against Wikipedia with transparent rules, audit AI hallucinations, check academic citations, and generate source-grounded quizzes.",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    }
+  }
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
@@ -4087,6 +4114,8 @@
           <a href="#report" data-nav="report">Verification Report</a>
           <span aria-hidden="true">·</span>
           <a href="#audit" data-nav="audit">AI Hallucination Audit</a>
+          <span aria-hidden="true">·</span>
+          <button type="button" class="dossier-inline-link" data-action="open-privacy" style="font-size:inherit;">Privacy &amp; Terms</button>
         </div>
       </div>
     </footer>
@@ -19125,10 +19154,38 @@
             '<span>Daily Streak: <strong>' + dailyInfo.currentStreak + 'd</strong> (Best ' + dailyInfo.bestStreak + 'd)</span>' +
           '</div>' +
         '</div>' +
+        '<div class="card-flat" style="margin-bottom:12px;" id="cloud-sync-panel">' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">' +
+            '<div>' +
+              '<strong>Optional Cloud Sync</strong>' +
+              '<p class="muted" id="cloud-sync-status" style="font-size:0.8rem;margin-top:2px;">Sign in with Google to back up &amp; restore XP, streaks, claims, and audits across devices.</p>' +
+            '</div>' +
+            '<div class="btn-row" id="cloud-sync-actions" style="margin:0;">' +
+              '<button type="button" class="btn btn-sm btn-primary" data-action="cloud-signin">Sign in with Google</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
         '<h4 style="margin-bottom:8px;">Achievements (' + state.achievements.length + '/' + ACHIEVEMENTS.length + ')</h4>' +
         '<div class="grid-2" style="gap:8px;">' + achHtml + '</div>',
         []
       );
+      if (window.__VERITAS_CLOUD__ && typeof window.__VERITAS_CLOUD__.subscribe === 'function') {
+        window.__VERITAS_CLOUD__.subscribe(function (cs) {
+          const stEl = document.getElementById('cloud-sync-status');
+          const actEl = document.getElementById('cloud-sync-actions');
+          if (!stEl || !actEl) return;
+          if (cs && cs.uid) {
+            stEl.textContent = 'Signed in as ' + (cs.displayName || 'Scholar') + ' · Cloud sync ready.';
+            actEl.innerHTML =
+              '<button type="button" class="btn btn-sm btn-primary" data-action="cloud-sync">Save to Cloud</button>' +
+              '<button type="button" class="btn btn-sm" data-action="cloud-restore">Restore</button>' +
+              '<button type="button" class="btn btn-sm" data-action="cloud-signout">Sign Out</button>';
+          } else {
+            stEl.textContent = 'Sign in with Google to back up & restore XP, streaks, claims, and audits across devices.';
+            actEl.innerHTML = '<button type="button" class="btn btn-sm btn-primary" data-action="cloud-signin">Sign in with Google</button>';
+          }
+        }).catch(function () {});
+      }
     }
 
     /* Command Palette (/ or Ctrl+K) */
@@ -19329,6 +19386,152 @@
       if (action === 'close-cmdk') { closeCmdK(); return; }
       if (action === 'close-modal') { closeModal(); return; }
       if (action === 'open-profile') { openProfileModal(); return; }
+      if (action === 'open-privacy') {
+        openModal(
+          'Privacy & Terms',
+          '<div style="display:flex;flex-direction:column;gap:12px;font-size:0.88rem;line-height:1.55;">' +
+            '<p><strong>Local-First Storage:</strong> Your verification history, study decks, quiz scores, XP, and report drafts are stored locally in your browser\'s storage so you can return to them anytime. You can clear all local data at any time from your Profile menu.</p>' +
+            '<p><strong>External Reference Lookups:</strong> When verifying claims or academic papers, Veritas may query public reference APIs including Wikipedia, CrossRef, OpenAlex, and arXiv directly or via the app server proxy.</p>' +
+            '<p><strong>Optional AI Features:</strong> When AI features are configured on the server, text or uploaded study files submitted to AI tools are sent only to generate the requested output. Veritas works offline and in local-fallback mode without an AI key.</p>' +
+            '<p><strong>Voice &amp; Files:</strong> Microphone access is used strictly when you click Voice Input. Uploaded PDF/DOCX/TXT/MD files are processed for the active verification or quiz session.</p>' +
+            '<p><strong>Accuracy Notice:</strong> Veritas provides transparent rule-based and source-grounded evidence matching to assist research and learning. Always review primary sources before citing results in academic, legal, medical, or high-stakes decisions.</p>' +
+          '</div>',
+          [{ label: 'Got it', cls: 'btn-primary', onClick: closeModal }]
+        );
+        return;
+      }
+      if (action === 'cloud-signin') {
+        if (!window.__VERITAS_CLOUD__) { toast('Cloud sync is not available in this session.', 'warn'); return; }
+        btn.disabled = true;
+        window.__VERITAS_CLOUD__.signIn()
+          .then(function (cs) {
+            toast('Signed in as ' + (cs && cs.displayName ? cs.displayName : 'Scholar') + '.', 'good');
+            openProfileModal();
+          })
+          .catch(function (err) {
+            btn.disabled = false;
+            toast((err && err.message) ? err.message : 'Google sign-in was cancelled.', 'warn');
+          });
+        return;
+      }
+      if (action === 'cloud-signout') {
+        if (!window.__VERITAS_CLOUD__) return;
+        window.__VERITAS_CLOUD__.signOut()
+          .then(function () {
+            toast('Signed out. Local data remains saved on this device.', 'good');
+            openProfileModal();
+          })
+          .catch(function () { toast('Could not sign out right now.', 'warn'); });
+        return;
+      }
+      if (action === 'cloud-sync') {
+        if (!window.__VERITAS_CLOUD__) return;
+        btn.disabled = true;
+        const dailyInfo = getDailyStreakState();
+        const safeAudits = (state.audits || []).map(function (a, i) {
+          const ok = Number(a.okCount != null ? a.okCount : (a.tally && a.tally.ok) || 0) || 0;
+          const warn = Number(a.warnCount != null ? a.warnCount : (a.tally && a.tally.warn) || 0) || 0;
+          const err = Number(a.errCount != null ? a.errCount : (a.tally && a.tally.err) || 0) || 0;
+          return {
+            id: a.id || ('audit-' + i),
+            title: String(a.title || a.label || 'Hallucination Audit').slice(0, 120),
+            score: Math.max(0, Math.min(100, Math.round(Number(a.score != null ? a.score : a.trustScore) || 0))),
+            okCount: ok, warnCount: warn, errCount: err
+          };
+        });
+        window.__VERITAS_CLOUD__.sync({
+          reportTitle: (state.reportMeta && state.reportMeta.title) ? String(state.reportMeta.title).slice(0, 120) : 'Veritas Verification Dossier',
+          xp: Number(state.xp || 0),
+          streak: Number(dailyInfo.currentStreak || 0),
+          bestStreak: Number(dailyInfo.bestStreak || 0),
+          history: (state.history || []).slice(0, 25).map(function (h, i) {
+            return {
+              id: h.id || ('claim-' + i),
+              claim: String(h.claim || '').slice(0, 1000),
+              verdict: h.verdict || 'Unverified',
+              confidence: Math.max(0, Math.min(100, Math.round(Number(h.confidence) || 0))),
+              evidenceTitle: String(h.evidenceTitle || '').slice(0, 200),
+              evidenceUrl: String(h.evidenceUrl || '').slice(0, 500),
+              mode: String(h.mode || 'local').slice(0, 40)
+            };
+          }),
+          audits: safeAudits.slice(0, 15)
+        })
+          .then(function (res) {
+            btn.disabled = false;
+            toast('Synced to cloud (' + res.savedClaims + ' claims, ' + res.savedAudits + ' audits).', 'good');
+          })
+          .catch(function (err) {
+            btn.disabled = false;
+            toast((err && err.message) ? err.message : 'Cloud sync failed. Please try again.', 'warn');
+          });
+        return;
+      }
+      if (action === 'cloud-restore') {
+        if (!window.__VERITAS_CLOUD__) return;
+        btn.disabled = true;
+        window.__VERITAS_CLOUD__.restore()
+          .then(function (data) {
+            btn.disabled = false;
+            if (!data || !data.profile) {
+              toast('No cloud backup found for this account yet.', 'warn');
+              return;
+            }
+            if (typeof data.profile.xp === 'number' && data.profile.xp > (state.xp || 0)) {
+              state.xp = data.profile.xp;
+            }
+            if (data.profile.reportTitle) {
+              if (!state.reportMeta) state.reportMeta = {};
+              state.reportMeta.title = String(data.profile.reportTitle).slice(0, 120);
+            }
+            if (Array.isArray(data.history) && data.history.length > 0) {
+              const existingIds = new Set((state.history || []).map(function (h) { return h.id; }));
+              data.history.forEach(function (h) {
+                if (!existingIds.has(h.id)) {
+                  state.history.push({
+                    id: h.id,
+                    claim: h.claim,
+                    verdict: h.verdict,
+                    confidence: h.confidence,
+                    evidenceTitle: h.evidenceTitle,
+                    evidenceUrl: h.evidenceUrl,
+                    mode: h.mode,
+                    timestamp: new Date().toISOString()
+                  });
+                }
+              });
+              state.history = sanitizeHistoryList(state.history);
+            }
+            if (Array.isArray(data.audits) && data.audits.length > 0) {
+              if (!Array.isArray(state.audits)) state.audits = [];
+              const existingAIds = new Set(state.audits.map(function (a) { return a.id; }));
+              data.audits.forEach(function (a) {
+                if (!existingAIds.has(a.id)) {
+                  state.audits.push({
+                    id: a.id,
+                    title: a.title,
+                    score: a.score,
+                    okCount: a.okCount,
+                    warnCount: a.warnCount,
+                    errCount: a.errCount,
+                    tally: { ok: a.okCount, warn: a.warnCount, err: a.errCount },
+                    timestamp: new Date().toISOString()
+                  });
+                }
+              });
+            }
+            saveState();
+            syncHeaderUI();
+            renderCurrentRoute();
+            toast('Cloud backup restored (' + (data.history ? data.history.length : 0) + ' claims).', 'good');
+            openProfileModal();
+          })
+          .catch(function (err) {
+            btn.disabled = false;
+            toast((err && err.message) ? err.message : 'Could not restore cloud backup.', 'warn');
+          });
+        return;
+      }
       if (action === 'recheck-mode') { checkConnectivity(false); return; }
       if (action === 'toggle-sound') { state.soundMuted = !state.soundMuted; saveState(); toast(state.soundMuted ? 'Sound muted.' : 'Sound effects enabled.'); return; }
       if (action === 'print-page') {
