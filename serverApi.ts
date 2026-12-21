@@ -1,31 +1,44 @@
-import 'dotenv/config';
 import express from 'express';
 import type { Express, Request, Response } from 'express';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { GoogleGenAI, Type } from '@google/genai';
-import { buildProjectPresentationBuffer } from './pptGenerator.ts';
+import { buildProjectPresentationBuffer } from './pptGenerator.js';
 import {
   generateWithModelCascade,
   sanitizeUntrustedText,
-} from './serverInvestigations.ts';
-import { registerPaperVerifierRoutes } from './serverPaperVerifier.ts';
+} from './serverInvestigations.js';
+import { registerPaperVerifierRoutes } from './serverPaperVerifier.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+function getServerDir(): string {
+  try {
+    return path.dirname(fileURLToPath(import.meta.url));
+  } catch {
+    return process.cwd();
+  }
+}
+
+export function isGeminiConfigured(): boolean {
+  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+  return Boolean(apiKey && apiKey !== 'MY_GEMINI_API_KEY');
+}
 
 function createGeminiClient(): GoogleGenAI | null {
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
   if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') return null;
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      headers: {
-        'User-Agent': 'aistudio-build',
+  try {
+    return new GoogleGenAI({
+      apiKey,
+      httpOptions: {
+        headers: {
+          'User-Agent': 'aistudio-build',
+        },
       },
-    },
-  });
+    });
+  } catch {
+    return null;
+  }
 }
 
 interface WikiArticleHit {
@@ -259,7 +272,7 @@ export function createApiApp(): VeritasApiAppBundle {
   app.use((req: Request, res: Response, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
-    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(self), geolocation=()');
     res.setHeader('X-DNS-Prefetch-Control', 'off');
     if (req.path.startsWith('/api/')) {
       res.setHeader('Cache-Control', 'no-store');
@@ -367,12 +380,14 @@ export function createApiApp(): VeritasApiAppBundle {
   app.use('/api/project-ppt', generalApiRateLimiter);
 
   app.get('/api/health', (_req: Request, res: Response) => {
-    const liveAi = Boolean(createGeminiClient());
-    res.json({
+    const aiConfigured = isGeminiConfigured();
+    res.status(200).json({
       ok: true,
-      runtimeMode: liveAi ? 'live-ai' : 'local-fallback',
-      searchGroundingConfigured: liveAi,
-      aiStudioConfigured: liveAi,
+      aiConfigured,
+      runtimeMode: aiConfigured ? 'live-ai' : 'local-fallback',
+      searchGroundingConfigured: aiConfigured,
+      aiStudioConfigured: aiConfigured,
+      timestamp: new Date().toISOString(),
       endpoints: [
         'GET /api/health',
         'POST /api/search-wikipedia',
@@ -410,7 +425,7 @@ export function createApiApp(): VeritasApiAppBundle {
     const safeStatus = status >= 400 && status < 600 ? status : 500;
     if (safeStatus === 403 || (safeStatus === 400 && /API_KEY_INVALID|PERMISSION_DENIED/i.test(msg))) {
       res.status(safeStatus).json({
-        error: 'Gemini API key permission or validation error. Please check your key in Settings > Secrets.',
+        error: 'Gemini API key permission or validation error. Please check your key in server environment variables.',
       });
       return;
     }
@@ -418,7 +433,7 @@ export function createApiApp(): VeritasApiAppBundle {
       const retryAfterSec = 15;
       res.setHeader('Retry-After', String(retryAfterSec));
       res.status(429).json({
-        error: `AI quota rate limit reached. Please wait ${retryAfterSec}s or select a billing-enabled key in Settings > Secrets.`,
+        error: `AI quota rate limit reached. Please wait ${retryAfterSec}s or select a billing-enabled key in server environment variables.`,
         retryAfterSec,
       });
       return;
@@ -458,7 +473,7 @@ export function createApiApp(): VeritasApiAppBundle {
     const ai = createGeminiClient();
     if (!ai) {
       res.status(503).json({
-        error: 'Gemini AI is not configured on this server. Add GEMINI_API_KEY in Settings > Secrets.',
+        error: 'Gemini AI is not configured on this server. Add GEMINI_API_KEY in server environment variables.',
       });
       return;
     }
@@ -898,7 +913,7 @@ export function createApiApp(): VeritasApiAppBundle {
         return;
       }
       res.status(503).json({
-        error: 'Gemini AI is not configured on this server. Add GEMINI_API_KEY in Settings > Secrets.',
+        error: 'Gemini AI is not configured on this server. Add GEMINI_API_KEY in server environment variables.',
       });
       return;
     }
@@ -1237,14 +1252,6 @@ export function createApiApp(): VeritasApiAppBundle {
     '/api/quiz/from-file',
     express.json({ limit: '12mb' }),
     async (req: Request, res: Response) => {
-      const ai = createGeminiClient();
-      if (!ai) {
-        res.status(503).json({
-          error: 'Gemini AI is not configured on this server. Add GEMINI_API_KEY in Settings > Secrets.',
-        });
-        return;
-      }
-
       const rawName = sanitizeUntrustedText(req.body?.fileName || 'uploaded-quiz', 140);
       const declaredMime = typeof req.body?.mimeType === 'string' ? req.body.mimeType.trim().toLowerCase() : '';
       const rawB64 = typeof req.body?.fileBase64 === 'string' ? req.body.fileBase64.trim() : '';
@@ -1260,8 +1267,20 @@ export function createApiApp(): VeritasApiAppBundle {
       }
 
       const byteBuf = Buffer.from(cleanB64, 'base64');
-      if (byteBuf.byteLength === 0 || byteBuf.byteLength > MAX_QUIZ_UPLOAD_BYTES) {
+      if (byteBuf.byteLength === 0) {
+        res.status(400).json({ error: 'Uploaded file is empty (0 bytes). Please choose a valid file.' });
+        return;
+      }
+      if (byteBuf.byteLength > MAX_QUIZ_UPLOAD_BYTES) {
         res.status(413).json({ error: 'Uploaded file must be under 8 MB.' });
+        return;
+      }
+
+      const ai = createGeminiClient();
+      if (!ai) {
+        res.status(503).json({
+          error: 'Gemini AI is not configured on this server. Add GEMINI_API_KEY in your server environment variables.',
+        });
         return;
       }
 
@@ -1860,7 +1879,6 @@ async function fetchWikiIntrosBatch(titles: string[]): Promise<Record<string, st
   });
 
   let cachedPptBuffer: Buffer | null = null;
-  const staticPptPath = path.resolve(__dirname, 'public', 'Veritas_Truth_Lab_Report.pptx');
 
   async function ensurePptBuffer(): Promise<Buffer> {
     if (cachedPptBuffer) return cachedPptBuffer;
@@ -1868,6 +1886,7 @@ async function fetchWikiIntrosBatch(titles: string[]): Promise<Record<string, st
     cachedPptBuffer = buffer;
     if (!process.env.VERCEL) {
       try {
+        const staticPptPath = path.resolve(getServerDir(), 'public', 'Veritas_Truth_Lab_Report.pptx');
         await fs.mkdir(path.dirname(staticPptPath), { recursive: true });
         await fs.writeFile(staticPptPath, buffer);
       } catch {

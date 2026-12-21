@@ -1,3 +1,20 @@
-import { createEndpointHandler } from '../_handler.ts';
+import type { ServerResponse } from 'node:http';
+import {
+  createEndpointHandler,
+  sendJsonSafe,
+  type ServerlessRequest,
+} from '../_handler.js';
 
-export default createEndpointHandler('/api/ai/automate');
+const endpoint = createEndpointHandler('/api/ai/automate');
+
+export default async function handler(
+  req: ServerlessRequest,
+  res: ServerResponse,
+): Promise<void> {
+  try {
+    await endpoint(req, res);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'AI automate handler failed.';
+    sendJsonSafe(res, 500, { error: message });
+  }
+}

@@ -10,7 +10,7 @@ import {
   generateWithModelCascade,
   sanitizeUntrustedText,
   validatePublicHttpUrl,
-} from './serverInvestigations.ts';
+} from './serverInvestigations.js';
 
 const USER_AGENT = 'VeritasTruthLab/2.1 (CitationVerifier; mailto:veritas@example.org)';
 const MAX_HTML_BYTES = 2 * 1024 * 1024;

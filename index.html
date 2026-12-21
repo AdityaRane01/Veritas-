@@ -6455,6 +6455,19 @@
       if (/^legs?$/.test(u)) return 'leg';
       if (/^arms?$/.test(u)) return 'arm';
       if (/^wings?$/.test(u)) return 'wing';
+      if (/^chromosomes?$/.test(u)) return 'chromosome';
+      if (/^pairs?$/.test(u)) return 'pair';
+      if (/^protons?$/.test(u)) return 'proton';
+      if (/^electrons?$/.test(u)) return 'electron';
+      if (/^neutrons?$/.test(u)) return 'neutron';
+      if (/^atoms?$/.test(u)) return 'atom';
+      if (/^minutes?$/.test(u) || u === 'mins?') return 'min';
+      if (/^seconds?$/.test(u) || u === 'secs?') return 'sec';
+      if (/^hours?$/.test(u) || u === 'hrs?') return 'hour';
+      if (/^days?$/.test(u)) return 'day';
+      if (/^weeks?$/.test(u)) return 'week';
+      if (/^months?$/.test(u)) return 'month';
+      if (/^years?$/.test(u)) return 'year';
       return lightStem(u);
     }
 
@@ -6476,7 +6489,7 @@
       const results = [];
       const seen = new Set();
       // Digits with optional ordinal suffix, multiplier (thousand/million/billion), or explicit unit
-      const digitRe = /\b(\d{1,3}(?:[,\s]\d{3})+|\d+(?:\.\d+)?)(st|nd|rd|th)?(?:\s*(thousand|million|billion))?(?:\s*-\s*([a-zA-Z]+)|\s*(°\s*[CF]|%|deg(?:rees?)?\s+[CF]|deg(?:rees?)?\s+(?:celsius|centigrade|fahrenheit|kelvin)|[a-zA-Z°%]+))?/gi;
+      const digitRe = /\b(\d{1,3}(?:[,\s]\d{3})+|\d+(?:\.\d+)?)(st|nd|rd|th)?(?:\s*(thousand|million|billion))?(?:\s*-\s*([a-zA-Z]+)|\s*(°\s*[CFK]\b|%|deg(?:rees?)?\s+(?:celsius|centigrade|fahrenheit|kelvin)\b|deg(?:rees?)?\s+[CFK]\b|[a-zA-Z°%]+))?/gi;
       let m;
       while ((m = digitRe.exec(text)) !== null) {
         if (m.index > 1 && /[A-Za-z0-9]-$/.test(text.slice(0, m.index))) continue;
@@ -6491,9 +6504,9 @@
         if (!isNaN(val)) {
           let rawUnit = (m[4] || m[5] || '').trim();
           const hasExplicitHyphenUnit = Boolean(m[4]);
-          if (/^(?:deg(?:rees?)?\s+(?:celsius|centigrade)|°\s*c)$/i.test(rawUnit)) rawUnit = 'c';
-          else if (/^(?:deg(?:rees?)?\s+fahrenheit|°\s*f)$/i.test(rawUnit)) rawUnit = 'f';
-          else if (/^(?:deg(?:rees?)?\s+kelvin|kelvins?)$/i.test(rawUnit)) rawUnit = 'k';
+          if (/^(?:deg(?:rees?)?\s+(?:celsius|centigrade|c)|°\s*c)$/i.test(rawUnit)) rawUnit = 'c';
+          else if (/^(?:deg(?:rees?)?\s+(?:fahrenheit|f)|°\s*f)$/i.test(rawUnit)) rawUnit = 'f';
+          else if (/^(?:deg(?:rees?)?\s+(?:kelvin|k)|kelvins?|°\s*k)$/i.test(rawUnit)) rawUnit = 'k';
           let unit = '';
           if (rawUnit && !STOP_WORDS.has(rawUnit.toLowerCase())) {
             const norm = normalizeUnit(rawUnit);
@@ -6540,7 +6553,7 @@
       return results;
     }
 
-    const STRICT_COUNT_UNITS = new Set(['heart','lung','lobe','valve','chamber','side','bone','planet','moon','eye','leg','arm','wing','atom','proton','electron','neutron','bit','byte']);
+    const STRICT_COUNT_UNITS = new Set(['heart','lung','lobe','valve','chamber','side','bone','planet','moon','eye','leg','arm','wing','atom','proton','electron','neutron','bit','byte','chromosome','pair']);
 
     function numbersEquivalent(a, b) {
       if (a.value === b.value) {
@@ -6584,7 +6597,7 @@
         const v = m[0];
         if (!seen.has(v.toLowerCase())) { seen.add(v.toLowerCase()); entities.push(v); }
       }
-      const capRe = /\b([A-Z][a-zA-Z0-9'’-]+(?:\s+(?:of\s+|the\s+)?[A-Z][a-zA-Z0-9'’-]+)*)\b/g;
+      const capRe = /\b([A-Z][a-zA-Z0-9'’-]+(?:\s+(?:of\s+|the\s+)?[A-Z][a-zA-Z0-9'’-]+)*(?:\s+(?:I|II|III|IV|V|VI|VII|VIII|IX|X)(?!\s+[a-z]))?)\b/g;
       const ignoreStart = new Set(['The','There','This','That','These','Those','In','On','At','A','An','It','Water','Light','Humans','Human','Burger','Oxygen','Gold','Dolphins','Bats','Spiders','Whales','Contrary','According','Although','When','Where','Why','How','Every','All','Most','Some','Many','No','Not','Meanwhile','However','Furthermore','Additionally','Therefore','Consequently','Instead','Actually','Previously','Recently','Overall','Similarly','Notably','Specifically','Interestingly','Generally','Typically','Historically','Traditionally','Technically','Basically','Essentially','Ultimately','Finally','First','Second','Third','Studies','Study','Experts','Expert','Scientists','Scientist','Research','Researchers','Reports','Report','Evidence','Data','Scholars','Analysts','Doctors','Engineers','Sources','Facts','Claims','People','Users','Modern','Recent','New','Current','Today','While','Because','Since','Despite','Unlike','Even','Only','Always','Never','Indeed','Surprisingly','Reportedly','Allegedly','So','Also','Well','Still']);
       while ((m = capRe.exec(text)) !== null) {
         let phrase = m[1].trim();
@@ -6651,11 +6664,17 @@
     function detectRelation(text) {
       const t = text.trim().replace(/[.?!]+$/, '');
       let m;
-      if ((m = t.match(/^(.+?)\s+is\s+the\s+capital\s+of\s+(.+)$/i))) {
+      if ((m = t.match(/^(.+?)\s+is\s+(?:the\s+)?(?:official\s+)?capital(?:\s+city)?\s+of\s+(.+)$/i))) {
         return { type: 'capital', asserted: m[1].trim(), target: m[2].trim() };
       }
-      if ((m = t.match(/^the\s+capital\s+of\s+(.+?)\s+is\s+(.+)$/i))) {
+      if ((m = t.match(/^(?:the\s+)?(?:official\s+)?capital(?:\s+city)?\s+of\s+(.+?)\s+is\s+(.+)$/i))) {
         return { type: 'capital', target: m[1].trim(), asserted: m[2].trim() };
+      }
+      if ((m = t.match(/^(.+?)(?:['’]s)?\s+(?:official\s+)?capital(?:\s+city)?\s+is\s+(.+)$/i))) {
+        return { type: 'capital', target: m[1].trim(), asserted: m[2].trim() };
+      }
+      if ((m = t.match(/^(.+?)\s+is\s+(?:the\s+)?(.+?)(?:['’]s)\s+(?:official\s+)?capital(?:\s+city)?$/i))) {
+        return { type: 'capital', asserted: m[1].trim(), target: m[2].trim() };
       }
       if ((m = t.match(/^(.+?)\s+(invented|discovered|created|founded)\s+(?:the\s+)?(.+)$/i))) {
         const verb = m[2].toLowerCase() === 'created' ? 'invented' : m[2].toLowerCase();
@@ -6804,6 +6823,9 @@
       if (gibberishCount > 0 && gibberishCount >= Math.ceil(alphaMatches.length * 0.5)) {
         return { nonFactual: true, reason: 'contains gibberish or keyboard-mash tokens' };
       }
+      if (/\?\s*$/.test(txt) && /^(?:who|what|when|where|why|how|which|whose|whom|is|are|was|were|do|does|did|can|could|would|should|will|have|has|had)\b/i.test(txt)) {
+        return { nonFactual: true, reason: 'input is a question rather than a factual statement to verify' };
+      }
       if (alphaMatches.length === 1) {
         return { nonFactual: true, reason: 'single token without a verifiable factual claim' };
       }
@@ -6821,8 +6843,9 @@
         return { isNegated: true, isOuterWrapper: true, innerClaim: inner, negPhrase: outerM[1].trim() };
       }
 
-      // Skip incidental / non-propositional negations
-      if (/\b(?:not\s+only|no\s+longer|nothing|not\s+just|or\s+not|if\s+not|not\s+necessarily|not\s+always|not\s+all|not\s+without)\b/i.test(raw)) {
+      // Only skip incidental negations when there is no explicit leading subject-verb negation
+      const hasLeadingClauseNeg = /^(?:the\s+|a\s+|an\s+)?[^,;]{1,60}?\b(?:does\s+not|doesn't|do\s+not|don't|did\s+not|didn't|is\s+not|are\s+not|was\s+not|were\s+not|isn't|aren't|wasn't|weren't|has\s+not|have\s+not|had\s+not|hasn't|haven't|hadn't|cannot|can't|can\s+not|will\s+not|won't)\b(?!\s+(?:only|just|necessarily|always|all|without)\b)/i.test(raw);
+      if (!hasLeadingClauseNeg && /\b(?:not\s+only|no\s+longer|nothing|not\s+just|or\s+not|if\s+not|not\s+necessarily|not\s+always|not\s+all|not\s+without)\b/i.test(raw)) {
         return { isNegated: false, isOuterWrapper: false, innerClaim: raw, negPhrase: '' };
       }
 
@@ -6870,14 +6893,16 @@
     }
 
     function splitCompoundClauses(claimText, leadEntities) {
-      const parts = String(claimText || '').split(/;\s+|\s+,\s+(?:and|but|while|whereas)\s+|\s+(?:and|but|while|whereas)\s+/i);
+      const parts = String(claimText || '').split(/;\s+|\s*,\s+(?:and|but|while|whereas)\s+|\s+(?:but|while|whereas)\s+/i);
       const cleanParts = parts.map(function (p) { return p.trim(); }).filter(function (p) { return p.split(/\s+/).length >= 3; });
       if (cleanParts.length <= 1) return [claimText];
-      const prefixEnt = (leadEntities && leadEntities[0]) ? leadEntities[0] : '';
+      let activeEnt = (leadEntities && leadEntities[0]) ? leadEntities[0] : '';
       return cleanParts.slice(0, 3).map(function (sub, idx) {
-        if (idx > 0 && prefixEnt && sub.toLowerCase().indexOf(prefixEnt.toLowerCase()) === -1 && !/^[A-Z]/.test(sub)) {
-          return prefixEnt + ' ' + sub;
+        const subEnts = extractEntities(sub);
+        if (idx > 0 && subEnts.length === 0 && activeEnt && sub.toLowerCase().indexOf(activeEnt.toLowerCase()) === -1 && !/^[A-Z]/.test(sub)) {
+          return activeEnt + ' ' + sub;
         }
+        if (subEnts.length > 0) activeEnt = subEnts[0];
         return sub;
       });
     }
@@ -6943,13 +6968,13 @@
       const combinedAliasMap = extractParentheticalAliases(claimInfo.text + ' . ' + sentInfo.text);
       function termOrAliasMatches(termLow, haystackLow, titleLow) {
         if (!termLow) return false;
-        if (haystackLow.indexOf(termLow) !== -1 || (titleLow && titleLow.indexOf(termLow) !== -1)) return true;
+        if (hasWordBoundaryMatch(haystackLow, termLow) || (titleLow && hasWordBoundaryMatch(titleLow, termLow))) return true;
         const aliases = combinedAliasMap.get(termLow);
         if (aliases) {
           const arr = Array.from(aliases);
           for (let ai = 0; ai < arr.length; ai++) {
             const al = arr[ai];
-            if (haystackLow.indexOf(al) !== -1 || (titleLow && titleLow.indexOf(al) !== -1)) return true;
+            if (hasWordBoundaryMatch(haystackLow, al) || (titleLow && hasWordBoundaryMatch(titleLow, al))) return true;
           }
         }
         return false;
@@ -7099,17 +7124,81 @@
             }
             sentNumsToCompare = amMatches;
           }
-        } else if (claimInfo.entities.length > 0 && /,\s*(?:whereas|while|unlike|as opposed to)\s+|\s+(?:whereas|unlike|as opposed to)\s+/i.test(sentInfo.text)) {
-          const cParts = sentInfo.text.split(/,\s*(?:whereas|while|unlike|as opposed to)\s+|\s+(?:whereas|unlike|as opposed to)\s+/i);
+        } else if (claimInfo.entities.length > 0 && /;\s*|,?\s*\b(?:whereas|while|but|unlike|as opposed to)\s+/i.test(sentInfo.text)) {
+          const cParts = sentInfo.text.split(/;\s*|,?\s*\b(?:whereas|while|but|unlike|as opposed to)\s+/i);
           const leadEntLow = claimInfo.entities[0].toLowerCase();
-          const matchingParts = cParts.filter(function (cp) { return cp.toLowerCase().indexOf(leadEntLow) !== -1; });
+          const matchingParts = cParts.filter(function (cp) {
+            return new RegExp('(?:^|[^a-z0-9-])' + escapeRegExp(leadEntLow) + '(?:$|[^a-z0-9-])', 'i').test(cp);
+          });
           if (matchingParts.length > 0 && matchingParts.length < cParts.length) {
             const focusedNums = extractNumbers(matchingParts.join('. '));
             if (focusedNums.length) sentNumsToCompare = focusedNums;
           }
         }
+        // Special check for multi-item percent breakdowns (e.g. "78 percent nitrogen, 21 percent oxygen")
+        const isCompositionPctClaim = claimInfo.numbers.some(function (n) { return n.unit === '%'; });
+        const sentPctPairs = [];
+        if (isCompositionPctClaim) {
+          const pctPairRe = /(\d+(?:\.\d+)?)\s*(?:percent|%)\s+(?:of\s+)?([a-z][a-z0-9'-]{2,})/gi;
+          let pm;
+          while ((pm = pctPairRe.exec(sentInfo.lower)) !== null) {
+            sentPctPairs.push({ value: parseFloat(pm[1]), raw: pm[1], noun: pm[2].toLowerCase(), stem: lightStem(pm[2]) });
+          }
+        }
+        // Recognize "only natural satellite" / "only moon" / "sole natural satellite" as count=1 moon/satellite
+        const sentHasSingleMoon = /\b(?:only|sole|single)\s+(?:natural\s+)?(?:satellite|moon)\b/i.test(sentInfo.lower);
+        const claimAsksMoonCount = claimInfo.numbers.some(function (n) { return n.unit === 'moon' || /\bsatellites?\b/i.test(claimInfo.lower); });
+        if (claimAsksMoonCount && sentHasSingleMoon) {
+          sentNumsToCompare = sentNumsToCompare.concat([{ raw: 'only', value: 1, unit: 'moon', isYear: false, isOrdinal: false }]);
+        }
+        // Temporal range start/end role binding (e.g. "from 1939 to 1945" vs "started in 1945" or "ended in 1939")
+        const rangeMatch = sentInfo.text.match(/\b(?:from|between)\s+(?:[A-Za-z]+\s+(?:\d{1,2},?\s+)?)?(\d{3,4})\s+(?:to|and|until|through|[-–—])\s+(?:[A-Za-z]+\s+(?:\d{1,2},?\s+)?)?(\d{3,4})\b/i);
+        const claimIsStartRole = /\b(?:started|began|beginning|commenced|opened|founded|created|born|established|launched|invaded)\b/i.test(claimInfo.lower) && !/\b(?:ended|finished|concluded|stopped|closed|died|collapsed|surrendered|terminated)\b/i.test(claimInfo.lower);
+        const claimIsEndRole = /\b(?:ended|finished|concluded|stopped|closed|died|collapsed|surrendered|terminated)\b/i.test(claimInfo.lower) && !/\b(?:started|began|beginning|commenced|opened|founded|created|born|established|launched|invaded)\b/i.test(claimInfo.lower);
+        const rangeStartYear = rangeMatch ? parseInt(rangeMatch[1], 10) : NaN;
+        const rangeEndYear = rangeMatch ? parseInt(rangeMatch[2], 10) : NaN;
+        const usedSentNumKeys = new Set();
+        const unmatchedClaimNums = [];
         claimInfo.numbers.forEach(function (cn) {
+          if (cn.isYear && Number.isFinite(rangeStartYear) && Number.isFinite(rangeEndYear) && rangeStartYear < rangeEndYear) {
+            if (claimIsStartRole && cn.value === rangeEndYear) {
+              numberMismatches += 1;
+              conflictTerms.push(String(rangeStartYear));
+              numberDetail = 'Claim states it started in ' + cn.raw + ', whereas source gives ' + rangeStartYear + ' to ' + rangeEndYear + ' (starting in ' + rangeStartYear + ').';
+              return;
+            }
+            if (claimIsEndRole && cn.value === rangeStartYear) {
+              numberMismatches += 1;
+              conflictTerms.push(String(rangeEndYear));
+              numberDetail = 'Claim states it ended in ' + cn.raw + ', whereas source gives ' + rangeStartYear + ' to ' + rangeEndYear + ' (ending in ' + rangeEndYear + ').';
+              return;
+            }
+          }
+          let pctEntityMismatch = null;
+          if (cn.unit === '%' && sentPctPairs.length >= 2) {
+            const claimLeadNoun = (claimInfo.keywords[0] && claimInfo.keywords[0].raw) ? claimInfo.keywords[0].raw.toLowerCase() : '';
+            const claimLeadStem = claimLeadNoun ? lightStem(claimLeadNoun) : '';
+            const boundPair = sentPctPairs.find(function (pp) { return pp.noun === claimLeadNoun || pp.stem === claimLeadStem; });
+            if (boundPair && Math.abs(boundPair.value - cn.value) > 1) {
+              pctEntityMismatch = { raw: boundPair.raw + '% ' + boundPair.noun, value: boundPair.value, unit: '%', isYear: false, isOrdinal: false };
+            } else if (!boundPair) {
+              const otherSubjPair = sentPctPairs.find(function (pp) {
+                return Math.abs(pp.value - cn.value) <= 1 && pp.noun !== claimLeadNoun && pp.stem !== claimLeadStem && !claimInfo.stems.has(pp.stem) && !claimInfo.tokens.has(pp.noun);
+              });
+              if (otherSubjPair) {
+                pctEntityMismatch = { raw: otherSubjPair.raw + '% ' + otherSubjPair.noun, value: otherSubjPair.value, unit: '%', isYear: false, isOrdinal: false };
+              }
+            }
+          }
+          if (pctEntityMismatch) {
+            numberMismatches += 1;
+            conflictTerms.push(String(pctEntityMismatch.value));
+            numberDetail = 'Claim states ' + cn.raw + '% for this subject, while source states ' + pctEntityMismatch.raw + '.';
+            return;
+          }
           const exact = phaseClashedTemp ? null : sentNumsToCompare.find(function (sn) {
+            const snKey = String(sn.raw) + '|' + sn.value + '|' + sn.unit;
+            if (usedSentNumKeys.has(snKey)) return false;
             if (isRelativeDegreeVal(sn) || !matchesThermalPhaseContext(sn)) return false;
             if (Boolean(cn.isOrdinal) !== Boolean(sn.isOrdinal)) return false;
             if (numbersEquivalent(cn, sn)) return true;
@@ -7123,59 +7212,86 @@
           });
           if (exact) {
             numberMatches += 1;
+            usedSentNumKeys.add(String(exact.raw) + '|' + exact.value + '|' + exact.unit);
             matchedTerms.push(exact.raw);
           } else {
-            const matchingNums = sentNumsToCompare.filter(function (sn) {
-              if (isRelativeDegreeVal(sn)) return false;
-              if (cn.unit === 'port' && !/\d/.test(String(sn.raw || ''))) return false;
-              if (cn.unit === 'bit' && sn.unit === 'bit' && !/\bwords?\b/i.test(claimInfo.lower) && new RegExp('\\b' + escapeRegExp(String(sn.raw)) + '(?:-|\\s+)bits?\\s+(?:(?:and|or)\\s+\\d+(?:-|\\s+)bits?\\s+)?words?\\b', 'i').test(sentInfo.lower)) return false;
-              if (cn.unit === 'bit' && sn.unit === 'bit' && !/\bblocks?\b/i.test(claimInfo.lower) && new RegExp('\\b(?:' + escapeRegExp(String(sn.raw)) + '(?:-|\\s+)bits?\\s+blocks?|blocks?(?:\\s+size)?(?:\\s+of)?\\s+' + escapeRegExp(String(sn.raw)) + '(?:-|\\s+)bits?)\\b', 'i').test(sentInfo.lower)) return false;
+            unmatchedClaimNums.push(cn);
+          }
+        });
+        const remainingSentNums = sentNumsToCompare.filter(function (sn) {
+          return !usedSentNumKeys.has(String(sn.raw) + '|' + sn.value + '|' + sn.unit) && !isRelativeDegreeVal(sn);
+        });
+        unmatchedClaimNums.forEach(function (cn) {
+          const matchingNums = remainingSentNums.filter(function (sn) {
+            if (cn.unit === 'port' && !/\d/.test(String(sn.raw || ''))) return false;
+            if (cn.unit === 'bit' && sn.unit === 'bit' && !/\bwords?\b/i.test(claimInfo.lower) && new RegExp('\\b' + escapeRegExp(String(sn.raw)) + '(?:-|\\s+)bits?\\s+(?:(?:and|or)\\s+\\d+(?:-|\\s+)bits?\\s+)?words?\\b', 'i').test(sentInfo.lower)) return false;
+            if (cn.unit === 'bit' && sn.unit === 'bit' && !/\bblocks?\b/i.test(claimInfo.lower) && new RegExp('\\b(?:' + escapeRegExp(String(sn.raw)) + '(?:-|\\s+)bits?\\s+blocks?|blocks?(?:\\s+size)?(?:\\s+of)?\\s+' + escapeRegExp(String(sn.raw)) + '(?:-|\\s+)bits?)\\b', 'i').test(sentInfo.lower)) return false;
+            if (Boolean(cn.isYear) !== Boolean(sn.isYear)) return false;
+            if (Boolean(cn.isOrdinal) !== Boolean(sn.isOrdinal)) return false;
+            if (cn.isYear && sn.isYear) return true;
+            if (cn.unit && sn.unit && (cn.unit === sn.unit || (cn.unit === 'km' && sn.unit === 'm') || (cn.unit === 'm' && sn.unit === 'km') || (cn.unit === 'c' && sn.unit === 'f') || (cn.unit === 'f' && sn.unit === 'c'))) return true;
+            if (isThermalPhaseClaim && !cn.unit && (sn.unit === 'c' || sn.unit === 'f')) return true;
+            if (cn.unit && !sn.unit && !STRICT_COUNT_UNITS.has(cn.unit) && sentenceHasUnitWord(sentInfo.lower, cn.unit)) return true;
+            if (!cn.unit && sn.unit && !STRICT_COUNT_UNITS.has(sn.unit) && sentenceHasUnitWord(claimInfo.lower, sn.unit)) return true;
+            return false;
+          });
+          let competitor = null;
+          if (matchingNums.length === 1) {
+            competitor = matchingNums[0];
+          } else if (matchingNums.length > 1) {
+            let bestCtxScore = -1;
+            matchingNums.forEach(function (sn) {
+              const pos = sentInfo.lower.indexOf(String(sn.raw).toLowerCase());
+              const win = pos >= 0 ? sentInfo.lower.slice(Math.max(0, pos - 45), pos + 45) : sentInfo.lower;
+              let ctxScore = 0;
+              if (isThermalPhaseClaim && matchesThermalPhaseContext(sn)) ctxScore += 4;
+              claimInfo.entities.forEach(function (ent) {
+                if (win.indexOf(ent.toLowerCase()) !== -1) ctxScore += 3;
+              });
+              claimInfo.keywords.forEach(function (kw) {
+                if (win.indexOf(kw.raw) !== -1) ctxScore += 1;
+              });
+              if (ctxScore >= bestCtxScore) {
+                bestCtxScore = ctxScore;
+                competitor = sn;
+              }
+            });
+          } else if (unmatchedClaimNums.length === 1 && remainingSentNums.length >= 1) {
+            // Pair a lone unmatched claim number against a compatible unmatched source number (catches Apollo 6 vs 11, 50 vs 100, 11 min vs 8 min, etc.)
+            const compatibleUnmatched = remainingSentNums.filter(function (sn) {
               if (Boolean(cn.isYear) !== Boolean(sn.isYear)) return false;
               if (Boolean(cn.isOrdinal) !== Boolean(sn.isOrdinal)) return false;
-              if (cn.isYear && sn.isYear) return true;
-              if (cn.unit && sn.unit && (cn.unit === sn.unit || (cn.unit === 'km' && sn.unit === 'm') || (cn.unit === 'm' && sn.unit === 'km') || (cn.unit === 'c' && sn.unit === 'f') || (cn.unit === 'f' && sn.unit === 'c'))) return true;
-              if (cn.unit && !sn.unit && !STRICT_COUNT_UNITS.has(cn.unit) && sentenceHasUnitWord(sentInfo.lower, cn.unit)) return true;
-              if (!cn.unit && sn.unit && !STRICT_COUNT_UNITS.has(sn.unit) && sentenceHasUnitWord(claimInfo.lower, sn.unit)) return true;
-              return false;
-            });
-            let competitor = null;
-            if (matchingNums.length === 1) {
-              competitor = matchingNums[0];
-            } else if (matchingNums.length > 1) {
-              let bestCtxScore = -1;
-              matchingNums.forEach(function (sn) {
-                const pos = sentInfo.lower.indexOf(String(sn.raw).toLowerCase());
-                const win = pos >= 0 ? sentInfo.lower.slice(Math.max(0, pos - 45), pos + 45) : sentInfo.lower;
-                let ctxScore = 0;
-                if (isThermalPhaseClaim && matchesThermalPhaseContext(sn)) ctxScore += 4;
-                claimInfo.entities.forEach(function (ent) {
-                  if (win.indexOf(ent.toLowerCase()) !== -1) ctxScore += 3;
-                });
-                claimInfo.keywords.forEach(function (kw) {
-                  if (win.indexOf(kw.raw) !== -1) ctxScore += 1;
-                });
-                if (ctxScore >= bestCtxScore) {
-                  bestCtxScore = ctxScore;
-                  competitor = sn;
-                }
-              });
-            } else if (claimInfo.numbers.length === 1 && sentNumsToCompare.length === 1 && !isRelativeDegreeVal(sentNumsToCompare[0]) && !cn.isYear && !sentNumsToCompare[0].isYear && !cn.isOrdinal && !sentNumsToCompare[0].isOrdinal && !STRICT_COUNT_UNITS.has(cn.unit) && !STRICT_COUNT_UNITS.has(sentNumsToCompare[0].unit) && (!cn.unit || !sentNumsToCompare[0].unit || cn.unit === sentNumsToCompare[0].unit)) {
-              const candNum = sentNumsToCompare[0];
-              const isBarePronounWord = !candNum.unit && /^(?:one|zero)$/i.test(String(candNum.raw || ''));
+              if (cn.unit && sn.unit && cn.unit !== sn.unit) return false;
+              const isBarePronounWord = !sn.unit && /^(?:one|zero)$/i.test(String(sn.raw || ''));
               const isBareClaimOne = !cn.unit && /^(?:one|zero)$/i.test(String(cn.raw || ''));
-              const isWordNumForNonNumericNoun = !candNum.unit && /^[a-z]+$/i.test(String(candNum.raw || '')) && new RegExp('\\b' + escapeRegExp(String(candNum.raw)) + '\\s+(?:times|isotopes?|atoms?|electrons?|bonds?|molecules?|orbitals?|types?|forms?|kinds?|ways?|parts?|halves?)\\b', 'i').test(sentInfo.lower);
-              if (!isBarePronounWord && !isBareClaimOne && !isWordNumForNonNumericNoun) {
-                competitor = candNum;
-              }
+              const isWordNumForNonNumericNoun = !sn.unit && /^[a-z]+$/i.test(String(sn.raw || '')) && new RegExp('\\b' + escapeRegExp(String(sn.raw)) + '\\s+(?:times|isotopes?|atoms?|electrons?|bonds?|molecules?|orbitals?|types?|forms?|kinds?|ways?|parts?|halves?)\\b', 'i').test(sentInfo.lower);
+              if (isBarePronounWord || isBareClaimOne || isWordNumForNonNumericNoun) return false;
+              return true;
+            });
+            if (compatibleUnmatched.length === 1) {
+              competitor = compatibleUnmatched[0];
+            } else if (compatibleUnmatched.length > 1 && keywordOverlap >= 0.65) {
+              const nearWord = compatibleUnmatched.find(function (sn) {
+                return cn.unit ? sn.unit === cn.unit : (!sn.unit && !STRICT_COUNT_UNITS.has(sn.unit));
+              });
+              if (nearWord) competitor = nearWord;
             }
+          } else if (claimInfo.numbers.length === 1 && sentNumsToCompare.length === 1 && !isRelativeDegreeVal(sentNumsToCompare[0]) && !cn.isYear && !sentNumsToCompare[0].isYear && !cn.isOrdinal && !sentNumsToCompare[0].isOrdinal && !STRICT_COUNT_UNITS.has(cn.unit) && !STRICT_COUNT_UNITS.has(sentNumsToCompare[0].unit) && (!cn.unit || !sentNumsToCompare[0].unit || cn.unit === sentNumsToCompare[0].unit)) {
+            const candNum = sentNumsToCompare[0];
+            const isBarePronounWord = !candNum.unit && /^(?:one|zero)$/i.test(String(candNum.raw || ''));
+            const isBareClaimOne = !cn.unit && /^(?:one|zero)$/i.test(String(cn.raw || ''));
+            const isWordNumForNonNumericNoun = !candNum.unit && /^[a-z]+$/i.test(String(candNum.raw || '')) && new RegExp('\\b' + escapeRegExp(String(candNum.raw)) + '\\s+(?:times|isotopes?|atoms?|electrons?|bonds?|molecules?|orbitals?|types?|forms?|kinds?|ways?|parts?|halves?)\\b', 'i').test(sentInfo.lower);
+            if (!isBarePronounWord && !isBareClaimOne && !isWordNumForNonNumericNoun) {
+              competitor = candNum;
+            }
+          }
 
-            if (competitor) {
-              const hasDifferentAgeGroup = /\b(babies|baby|infants?|children|childhood|newborns?)\b/i.test(sentInfo.lower) && !/\b(babies|baby|infants?|children|childhood|newborns?)\b/i.test(claimInfo.lower);
-              if (!hasDifferentAgeGroup) {
-                numberMismatches += 1;
-                conflictTerms.push(competitor.raw);
-                numberDetail = 'Claim states ' + cn.raw + (cn.unit ? ' ' + cn.unit : '') + ', while source states ' + competitor.raw + (competitor.unit ? ' ' + competitor.unit : '') + '.';
-              }
+          if (competitor) {
+            const hasDifferentAgeGroup = /\b(babies|baby|infants?|children|childhood|newborns?)\b/i.test(sentInfo.lower) && !/\b(babies|baby|infants?|children|childhood|newborns?)\b/i.test(claimInfo.lower);
+            if (!hasDifferentAgeGroup) {
+              numberMismatches += 1;
+              conflictTerms.push(competitor.raw);
+              numberDetail = 'Claim states ' + cn.raw + (cn.unit ? ' ' + cn.unit : '') + ', while source states ' + competitor.raw + (competitor.unit ? ' ' + competitor.unit : '') + '.';
             }
           }
         });
@@ -7190,7 +7306,14 @@
       // 4. Negation flip detection (evaluated on main clause, excluding parenthetical asides, quotes & contrastive tails)
       let negationFlip = false;
       let negationDetail = '';
-      const claimHasNot = claimInfo.hasNegation;
+      const claimMainText = claimInfo.text
+        .replace(/\([^)]*\)/g, ' ')
+        .replace(/["“][^"”]*["”]/g, ' ')
+        .replace(/(?:,|;)\s*not\s+(?:the\s+)?[a-zA-Z0-9'-]+(?:\s+[a-zA-Z0-9'-]+){0,3}/gi, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      const claimMainTokens = claimMainText.toLowerCase().match(/[a-z0-9'-]+/g) || [];
+      const claimHasNot = claimMainTokens.some(function (w) { return NEGATION_WORDS.has(w); });
       const mainClauseText = sentInfo.text
         .replace(/\([^)]*\)/g, ' ')
         .replace(/["“][^"”]*["”]/g, ' ')
@@ -7336,6 +7459,46 @@
               }
             } else {
               taxCopulaUnsupported = true;
+            }
+          }
+        }
+        // Contrastive "rather than X" / "instead of X" / "as opposed to X" rejection for any asserted claim term
+        if (!antonymClash && !claimHasNot && !isVerbatimSentenceMatch && /\b(?:rather\s+than|instead\s+of|as\s+opposed\s+to)\b/i.test(sentInfo.lower)) {
+          const rejectSpanRe = /\b(?:rather\s+than|instead\s+of|as\s+opposed\s+to)\s+([^.;!?]{2,48})/gi;
+          let rm;
+          while ((rm = rejectSpanRe.exec(sentInfo.lower)) !== null) {
+            const spanTokens = (rm[1].match(/[a-z][a-z0-9'-]{2,}/g) || []).slice(0, 4);
+            for (let si = 0; si < spanTokens.length; si++) {
+              const rejWord = spanTokens[si].toLowerCase();
+              if (STOP_WORDS.has(rejWord) || /^(?:being|made|from|pure|purely|strict|strictly|simple|simply|merely|just|only)$/.test(rejWord)) continue;
+              const rejStem = lightStem(rejWord);
+              const claimAssertsRejected = (claimInfo.stems.has(rejStem) || claimInfo.tokens.has(rejWord) || claimInfo.tokens.has(rejWord + 's') || claimInfo.tokens.has(rejWord + 'es') || (rejWord.length > 3 && rejWord.endsWith('s') && claimInfo.tokens.has(rejWord.slice(0, -1))))
+                && !new RegExp('\\b(?:rather\\s+than|instead\\s+of|as\\s+opposed\\s+to|not)\\s+(?:[a-z]+\\s+){0,2}' + escapeRegExp(rejWord) + '\\b', 'i').test(claimInfo.lower);
+              if (claimAssertsRejected) {
+                antonymClash = true;
+                antonymDetail = 'Source explicitly rejects "' + rejWord + '" ("' + rm[0].trim() + '"), contradicting the claim.';
+                conflictTerms.push(rejWord);
+                break;
+              }
+            }
+            if (antonymClash) break;
+          }
+        }
+        // Contrastive trailing negation in source (e.g., "Whales are marine mammals, not fish." vs claim "Fish are mammals.")
+        if (!antonymClash && !claimHasNot && !isVerbatimSentenceMatch) {
+          const tailNotRe = /(?:,|;)\s*not\s+(?:a\s+|an\s+|the\s+)?([a-z][a-z0-9'-]{2,})/gi;
+          let tnm;
+          while ((tnm = tailNotRe.exec(sentInfo.lower)) !== null) {
+            const negatedWord = tnm[1].toLowerCase();
+            if (STOP_WORDS.has(negatedWord) || negatedWord.length < 3) continue;
+            const negatedStem = lightStem(negatedWord);
+            const claimLeadSubjToks = (claimInfo.lower.match(/^(?:the\s+|a\s+|an\s+)?([a-z][a-z0-9'-]{2,})\s+(?:is|are|was|were)\b/i) || [])[1] || '';
+            const claimLeadStem = claimLeadSubjToks ? lightStem(claimLeadSubjToks) : '';
+            if (claimLeadStem && (claimLeadStem === negatedStem || claimLeadSubjToks === negatedWord)) {
+              antonymClash = true;
+              antonymDetail = 'Source explicitly excludes "' + negatedWord + '" ("' + tnm[0].trim() + '"), contradicting the claim.';
+              conflictTerms.push(negatedWord);
+              break;
             }
           }
         }
@@ -7553,6 +7716,55 @@
           }
         }
       }
+      // Protocol / acronym subject guard: require explicit presence inside the matched sentence (not just page title like TCP/IP)
+      // and reject when the claimed protocol only appears as a transport modifier (e.g. "HTTPS operates on TCP port 443" vs "TCP uses port 443")
+      const claimProtoM = claimInfo.text.match(/^\s*(?:the\s+)?(TCP|UDP|DNS|FTP|SFTP|SSH|SMTP|IMAP|POP3|ICMP|BGP|DHCP|ARP|RTP|HTTP|HTTPS|TLS|SSL|IPv4|IPv6)\b/);
+      if (claimProtoM && claimProtoM[1]) {
+        const proto = claimProtoM[1];
+        const protoLow = proto.toLowerCase();
+        const inSent = hasWordBoundaryMatch(sentInfo.lower, protoLow);
+        const onlyTransportModifier = inSent
+          && new RegExp('\\b(?:on|over|via|using)\\s+' + escapeRegExp(protoLow) + '\\s+port\\b', 'i').test(sentInfo.lower)
+          && !new RegExp('^\\s*(?:the\\s+)?' + escapeRegExp(protoLow) + '\\b', 'i').test(sentInfo.lower);
+        if (!inSent || onlyTransportModifier) {
+          variantSubjectMismatch = true;
+          numberMismatches = 0;
+        }
+      }
+      // Roman numeral series mismatch guard (e.g., "World War I" must never match "World War II")
+      const claimRomanM = claimInfo.text.match(/\b([A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+){0,2})\s+(I|II|III|IV|V|VI|VII|VIII|IX|X)\b/);
+      if (claimRomanM && claimRomanM[1] && claimRomanM[2]) {
+        const basePhrase = claimRomanM[1].toLowerCase();
+        const claimRoman = claimRomanM[2].toUpperCase();
+        const exactRomanRe = new RegExp('\\b' + escapeRegExp(basePhrase) + '\\s+' + escapeRegExp(claimRoman) + '\\b', 'i');
+        const otherRomanRe = new RegExp('\\b' + escapeRegExp(basePhrase) + '\\s+(I|II|III|IV|V|VI|VII|VIII|IX|X)\\b', 'i');
+        if (!exactRomanRe.test(sentInfo.text) && !exactRomanRe.test(String(pageTitle || ''))) {
+          const sentOtherRomanM = sentInfo.text.match(otherRomanRe) || String(pageTitle || '').match(otherRomanRe);
+          if (sentOtherRomanM && sentOtherRomanM[1] && sentOtherRomanM[1].toUpperCase() !== claimRoman) {
+            entitySwap = true;
+            entitySwapDetail = 'Claim refers to "' + claimRomanM[1] + ' ' + claimRoman + '", whereas source refers to "' + claimRomanM[1] + ' ' + sentOtherRomanM[1].toUpperCase() + '".';
+            conflictTerms.push(claimRomanM[1] + ' ' + sentOtherRomanM[1].toUpperCase());
+            numberMismatches = 0;
+          } else {
+            variantSubjectMismatch = true;
+          }
+        }
+      }
+      // Award / causal / purpose "for <X>" slot mismatch guard (e.g. "Einstein won the Nobel Prize for relativity" vs "...for explaining the photoelectric effect")
+      const claimForM = claimInfo.lower.match(/\b(?:won|awarded|received|earned|famous|known|noted|recognized|remembered|cited|jailed|arrested|fined|banned|honored|lauded)\b[^.?!]{0,65}?\bfor\s+(?:the\s+|a\s+|an\s+)?([a-z][a-z0-9\s'-]{2,42}?)(?:[.?!,;]|$)/i);
+      if (claimForM && claimForM[1]) {
+        const claimForKws = parseSentence(claimForM[1]).keywords;
+        const sentForM = sentInfo.lower.match(/\b(?:won|awarded|received|earned|famous|known|noted|recognized|remembered|cited|jailed|arrested|fined|banned|honored|lauded)\b[^.?!]{0,65}?\bfor\s+(?:the\s+|a\s+|an\s+)?([a-z][a-z0-9\s'-]{2,65}?)(?:[.?!,;]|$)/i);
+        if (claimForKws.length > 0 && sentForM && sentForM[1]) {
+          const sentForParsed = parseSentence(sentForM[1]);
+          const forOverlap = claimForKws.some(function (k) { return sentForParsed.stems.has(k.stem) || sentForParsed.tokens.has(k.raw); });
+          if (!forOverlap && sentForParsed.keywords.length > 0) {
+            entitySwap = true;
+            entitySwapDetail = 'Claim states "for ' + claimForM[1].trim() + '", whereas source states "for ' + sentForM[1].trim() + '".';
+            conflictTerms.push(sentForM[1].trim());
+          }
+        }
+      }
       let relTargetMismatch = false;
       if (isTempIntervalSent || isHistoricalTempSent || isScaleFormulaSent || phaseClashedTemp || taxCopulaUnsupported || isCodeOrFormulaDump || orbitMismatch || variantSubjectMismatch || scientificPropMismatch) relTargetMismatch = true;
       // When claim has no capitalized named entities (e.g. "Gold is a gas at room temperature"), require the grammatical lead subject keyword
@@ -7561,11 +7773,18 @@
         const subjPresent = sentInfo.stems.has(subjKw.stem) || sentInfo.tokens.has(subjKw.raw) || titleStems.has(subjKw.stem);
         if (!subjPresent) relTargetMismatch = true;
       }
-      // For comparative claims ("X is larger than Y", "X travels slower than Y"), require true comparative alignment & check opposite comparative
-      const compThanM = claimInfo.lower.match(/\b(slower|faster|larger|bigger|smaller|higher|lower|hotter|colder|warmer|cooler|heavier|lighter|longer|shorter|older|younger|closer|farther|more|less)\s+than\s+(?:the\s+|a\s+|an\s+)?([a-z0-9][a-z0-9\s'-]{1,30}?)(?:[.?!,;]|$)/i);
-      if (compThanM && compThanM[1] && compThanM[2]) {
-        const compAdj = compThanM[1].toLowerCase();
-        const rhsKws = parseSentence(compThanM[2]).keywords;
+      // For comparative claims ("X is larger than Y", "X travels slower than Y"), require true comparative alignment, check opposite comparative AND reversed LHS/RHS direction
+      const compThanM = claimInfo.lower.match(/^(?:the\s+|a\s+|an\s+)?([a-z0-9][a-z0-9\s'-]{1,28}?)\s+(?:is|are|was|were|travels?|moves?|runs?|grows?|flows?|burns?|freezes?|boils?|orbits?|rotates?|spins?|weighs?|lasts?)(?:\s+(?:far|much|slightly|significantly|always|usually|often|generally|about))?\s+(slower|faster|larger|bigger|smaller|higher|lower|hotter|colder|warmer|cooler|heavier|lighter|longer|shorter|older|younger|closer|farther|more|less)\s+than\s+(?:the\s+|a\s+|an\s+)?([a-z0-9][a-z0-9\s'-]{1,30}?)(?:[.?!,;]|$)/i)
+        || (function () {
+          const fallbackM = claimInfo.lower.match(/\b(slower|faster|larger|bigger|smaller|higher|lower|hotter|colder|warmer|cooler|heavier|lighter|longer|shorter|older|younger|closer|farther|more|less)\s+than\s+(?:the\s+|a\s+|an\s+)?([a-z0-9][a-z0-9\s'-]{1,30}?)(?:[.?!,;]|$)/i);
+          return fallbackM ? [fallbackM[0], '', fallbackM[1], fallbackM[2]] : null;
+        })();
+      if (compThanM && compThanM[2] && compThanM[3]) {
+        const claimLhsRaw = String(compThanM[1] || '').trim();
+        const compAdj = compThanM[2].toLowerCase();
+        const claimRhsRaw = String(compThanM[3] || '').trim();
+        const lhsKws = claimLhsRaw ? parseSentence(claimLhsRaw).keywords : [];
+        const rhsKws = parseSentence(claimRhsRaw).keywords;
         const compRhsMissing = rhsKws.some(function (k) { return !sentInfo.stems.has(k.stem) && !sentInfo.tokens.has(k.raw); });
         const hasCompThanInSent = new RegExp('\\b' + escapeRegExp(compAdj) + '\\b[^.?!]{0,28}\\bthan\\b', 'i').test(sentInfo.lower);
         const COMP_OPPOSITES = {
@@ -7580,7 +7799,23 @@
           more: 'less', less: 'more'
         };
         const oppAdj = COMP_OPPOSITES[compAdj];
-        if (!antonymClash && oppAdj && !compRhsMissing && new RegExp('\\b' + escapeRegExp(oppAdj) + '\\b[^.?!]{0,28}\\bthan\\b', 'i').test(sentInfo.lower)) {
+        // Check reversed LHS/RHS with the SAME comparative (e.g., "Sound travels faster than light" vs "Light travels far faster than sound")
+        if (!entitySwap && !antonymClash && lhsKws.length > 0 && rhsKws.length > 0 && hasCompThanInSent) {
+          const sentCompRe = new RegExp('\\b([a-z0-9][a-z0-9\\s\'-]{1,36}?)\\s+(?:is|are|was|were|travels?|moves?|runs?|grows?|flows?|burns?|freezes?|boils?|orbits?|rotates?|spins?|weighs?|lasts?)(?:\\s+(?:far|much|slightly|significantly|always|usually|often|generally|about|considerably|substantially|vastly))*\\s+' + escapeRegExp(compAdj) + '\\s+than\\s+(?:the\\s+|a\\s+|an\\s+)?([a-z0-9][a-z0-9\\s\'-]{1,36}?)(?=[.,;!?]|\\s+(?:and|but|while|whereas|which|that)\\b|$)', 'i');
+          const sCompM = sentInfo.lower.match(sentCompRe);
+          if (sCompM && sCompM[1] && sCompM[2]) {
+            const sLhsParsed = parseSentence(sCompM[1]);
+            const sRhsParsed = parseSentence(sCompM[2]);
+            const reversedLhs = rhsKws.every(function (k) { return sLhsParsed.stems.has(k.stem) || sLhsParsed.tokens.has(k.raw); });
+            const reversedRhs = lhsKws.every(function (k) { return sRhsParsed.stems.has(k.stem) || sRhsParsed.tokens.has(k.raw); });
+            if (reversedLhs && reversedRhs) {
+              entitySwap = true;
+              entitySwapDetail = 'Claim reverses the comparison ("' + claimLhsRaw + ' ' + compAdj + ' than ' + claimRhsRaw + '"), whereas source states "' + sCompM[0].trim() + '".';
+              conflictTerms.push(claimRhsRaw);
+            }
+          }
+        }
+        if (!entitySwap && !antonymClash && oppAdj && !compRhsMissing && new RegExp('\\b' + escapeRegExp(oppAdj) + '\\b[^.?!]{0,28}\\bthan\\b', 'i').test(sentInfo.lower)) {
           antonymClash = true;
           antonymDetail = 'Claim states "' + compAdj + ' than", whereas source states "' + oppAdj + ' than".';
           conflictTerms.push(oppAdj);
@@ -7781,14 +8016,34 @@
         if (sentInfo.lower.indexOf('capital') === -1) {
           relTargetMismatch = true;
         }
-        const capObjMatch = sentInfo.lower.match(/\bcapital(?:\s+city)?\s+of\s+(?:the\s+(?:state|province|colony|territory|republic|kingdom|country)\s+of\s+)?([a-z][a-z\s'-]{1,40}?)(?=\s+(?:and|in|or|which|that|where|with|from|for)\b|[,;.]|$)/i);
-        if (capObjMatch && capObjMatch[1]) {
-          const capObj = capObjMatch[1].trim();
-          if (capObj && capObj.indexOf(tLow) === -1 && tLow.indexOf(capObj) === -1) {
-            relTargetMismatch = true;
+        // Check 1: Does source name a DIFFERENT capital city for the claimed country (e.g., "Brasilia is the official capital of Brazil")?
+        const targetCapitalRe = new RegExp('(?:^|,\\s*|\\b(?:while|whereas|but|and)\\s+)(?:the\\s+)?([A-Za-z][A-Za-z\\s\'-]{1,28}?)\\s+is\\s+(?:the\\s+)?(?:official\\s+|federal\\s+)?capital(?:\\s+city)?(?:\\s+and\\s+(?:largest|most\\s+populous)\\s+city)?\\s+of\\s+(?:the\\s+)?' + escapeRegExp(tLow) + '\\b', 'i');
+        const tcM = sentInfo.text.match(targetCapitalRe);
+        if (tcM && tcM[1]) {
+          const actualCapRaw = tcM[1].trim().replace(/^(?:the|and|but|while|whereas)\s+/i, '').trim();
+          const actualCapLow = actualCapRaw.toLowerCase();
+          if (actualCapLow && actualCapLow !== assertedLow && actualCapLow.indexOf(assertedLow) === -1 && assertedLow.indexOf(actualCapLow) === -1 && isCleanAttributionEntity(actualCapRaw, 'capital')) {
+            entitySwap = true;
+            entitySwapDetail = 'Claim names "' + claimInfo.relation.asserted + '" as the capital of "' + claimInfo.relation.target + '", whereas source states "' + actualCapRaw + '" is the capital of "' + claimInfo.relation.target + '".';
+            conflictTerms.push(actualCapRaw);
           }
         }
-        if (!relTargetMismatch && new RegExp('\\b(?:from|near|beyond|outside)\\s+' + escapeRegExp(assertedLow) + '\\b', 'i').test(sentInfo.lower)) {
+        // Check 2: Does source say the asserted city is the capital of a DIFFERENT country?
+        const capObjMatch = sentInfo.lower.match(/\bcapital(?:\s+city)?(?:\s+and\s+(?:largest|most\s+populous)\s+city)?\s+of\s+(?:the\s+(?:state|province|colony|territory|republic|kingdom|country)\s+of\s+)?([a-z][a-z\s'-]{1,40}?)(?=\s+(?:and|in|or|which|that|where|with|from|for)\b|[,;.]|$)/i);
+        if (!entitySwap && capObjMatch && capObjMatch[1]) {
+          const capObj = capObjMatch[1].trim();
+          if (capObj && capObj.indexOf(tLow) === -1 && tLow.indexOf(capObj) === -1) {
+            if (hasWordBoundaryMatch(sentInfo.lower, assertedLow) && isCleanAttributionEntity(capObj, 'capital')) {
+              const actualCountry = capObj.charAt(0).toUpperCase() + capObj.slice(1);
+              entitySwap = true;
+              entitySwapDetail = 'Claim names "' + claimInfo.relation.asserted + '" as the capital of "' + claimInfo.relation.target + '", whereas source states it is the capital of "' + actualCountry + '".';
+              conflictTerms.push(actualCountry);
+            } else {
+              relTargetMismatch = true;
+            }
+          }
+        }
+        if (!entitySwap && !relTargetMismatch && new RegExp('\\b(?:from|near|beyond|outside)\\s+' + escapeRegExp(assertedLow) + '\\b', 'i').test(sentInfo.lower)) {
           relTargetMismatch = true;
         }
       }
@@ -7900,7 +8155,7 @@
       let status = 'Unverified';
       if (b && b.topicScore >= 0.24) {
         if (b.entitySwap || (b.numberMismatches > 0 && b.topicScore >= 0.25) || b.antonymClash || b.negationFlip) status = 'Contradicted';
-        else if (!b.isFictionOrMetaphor && !b.relTargetMismatch && b.missingEntities.length === 0 && (ci.numbers.length === 0 || b.numberMatches > 0) && ((b.topicScore >= 0.54 && b.keywordOverlap >= 0.72) || (b.keywordOverlap >= 0.65 && b.numberMatches > 0))) status = 'Supported';
+        else if (!b.isFictionOrMetaphor && !b.relTargetMismatch && b.missingEntities.length === 0 && (ci.numbers.length === 0 || (b.numberMismatches === 0 && b.numberMatches >= ci.numbers.length)) && ((b.topicScore >= 0.54 && b.keywordOverlap >= 0.72) || (b.keywordOverlap >= 0.65 && b.numberMatches >= ci.numbers.length && ci.numbers.length > 0))) status = 'Supported';
         else if (!b.isFictionOrMetaphor && !b.relTargetMismatch && b.missingEntities.length === 0 && b.topicScore >= 0.34) status = 'Partially supported';
       }
       return { text: clauseText, status: status, best: b };
@@ -7912,19 +8167,15 @@
 
       const claimWantsMyth = /\b(film|movie|novel|book|song|album|game|myth|belief|proverb|idiom|folklore|legend|fable)\b/i.test(claimInfo.lower);
       pages.forEach(function (p) {
-        const pageLower = String(p.text || '').toLowerCase();
         const pageTitleLower = String(p.title || '').toLowerCase();
-        const pageLead = pageLower.slice(0, 380);
-        const pageIsMyth = !claimWantsMyth && (
-          (/\b(?:fanciful belief|popular myth|scientific myth|common misconception|urban legend|comparative mythology|extreme credulity|proverb|apocryphal)\b/i.test(pageLead + ' ' + pageTitleLower)
-            && /\b(?:fable|tale|proverb|belief|myth|misconception|unscientific)\b/i.test(pageLead + ' ' + pageTitleLower))
-        );
+        const titleIsMyth = !claimWantsMyth && /\b(?:fable|myth|misconception|urban legend|folklore|hoax|proverb)\b/i.test(pageTitleLower);
+        const pageLower = String(p.text || '').toLowerCase();
         const pageIsFiction = !claimWantsMyth && /\b(?:science[- ]fiction\s+novels?|juvenile\s+science\s+fiction|feature\s+film|television\s+series|video\s+game|comic\s+series|fantasy\s+novels?|novels?\s+by|film\s+directed\s+by|animated\s+(?:film|series))\b/i.test(pageLower.slice(0, 1400));
         const sents = splitIntoSentences(p.text);
         sents.forEach(function (s) {
           const sc = scoreSentence(claimInfo, s, p.title);
-          if ((pageIsMyth || sc.isFictionOrMetaphor) && !sc.antonymClash && (sc.keywordOverlap >= 0.45 || sc.titleScore >= 0.5)) {
-            if (pageIsMyth || /\b(?:fable|myth|misconception|unscientific|credulity|apocryphal|proverb)\b/i.test(s + ' ' + p.title)) {
+          if ((titleIsMyth || sc.isFictionOrMetaphor) && !sc.antonymClash && (sc.keywordOverlap >= 0.45 || sc.titleScore >= 0.5)) {
+            if (titleIsMyth || /\b(?:fable|myth|misconception|unscientific|credulity|apocryphal|proverb)\b/i.test(s + ' ' + p.title)) {
               sc.isFictionOrMetaphor = true;
               sc.antonymClash = true;
               sc.antonymDetail = 'Source page ("' + p.title + '") documents this statement as a myth, misconception, or fable rather than fact.';
@@ -7946,11 +8197,16 @@
 
       // Compound clause decomposition (e.g. "HTTPS uses TLS, and AES-256 uses 64-bit keys")
       const rawClauses = splitCompoundClauses(claimText, claimInfo.entities);
+      const bestIsCleanExactMatch = Boolean(
+        best && !best.isFictionOrMetaphor && !best.relTargetMismatch && !best.entitySwap && best.numberMismatches === 0
+        && !best.antonymClash && !best.negationFlip && best.keywordOverlap >= 0.99 && best.entityOverlap >= 0.99
+        && (claimInfo.numbers.length === 0 || best.numberMatches >= claimInfo.numbers.length)
+      );
       const clauseBreakdown = rawClauses.length > 1
         ? rawClauses.map(function (cl) { return evaluateSingleClause(cl, pages); })
         : [];
       const refutedClause = clauseBreakdown.find(function (c) { return c.status === 'Contradicted'; });
-      if (refutedClause && refutedClause.best && (!best || (!best.entitySwap && best.numberMismatches === 0 && !best.antonymClash && !best.negationFlip))) {
+      if (!bestIsCleanExactMatch && refutedClause && refutedClause.best && (!best || (!best.entitySwap && best.numberMismatches === 0 && !best.antonymClash && !best.negationFlip))) {
         best = refutedClause.best;
         candidates.unshift(best);
       }
@@ -7958,10 +8214,10 @@
       function isDirectStrongSupporter(cand) {
         if (!cand || cand.isFictionOrMetaphor || cand.relTargetMismatch || cand.entitySwap || cand.numberMismatches > 0 || cand.antonymClash || cand.negationFlip) return false;
         if (cand.missingEntities.length > 0 || cand.entityOverlap < 0.74) return false;
-        if (claimInfo.numbers.length > 0 && cand.numberMatches === 0) return false;
+        if (claimInfo.numbers.length > 0 && cand.numberMatches < claimInfo.numbers.length) return false;
         if (cand.directSuperlativeConfirmed && cand.topicScore >= 0.48) return true;
         return (cand.topicScore >= 0.56 && cand.keywordOverlap >= 0.75)
-          || (claimInfo.numbers.length > 0 && cand.numberMatches > 0 && cand.topicScore >= 0.50 && cand.keywordOverlap >= 0.66)
+          || (claimInfo.numbers.length > 0 && cand.numberMatches >= claimInfo.numbers.length && cand.topicScore >= 0.50 && cand.keywordOverlap >= 0.66)
           || (cand.isExactEntityTitle && cand.topicScore >= 0.52 && cand.keywordOverlap >= 0.68);
       }
       let hasStrongDirectSupport = isDirectStrongSupporter(best);
@@ -8053,7 +8309,7 @@
           reason = best.negationDetail;
           ruleFired = 'NEGATION_FLIP_RULE (polarity mismatch)';
         } else {
-          const allNumbersOk = claimInfo.numbers.length === 0 || best.numberMatches > 0;
+          const allNumbersOk = claimInfo.numbers.length === 0 || (best.numberMismatches === 0 && best.numberMatches >= claimInfo.numbers.length);
           const strongSupport = !best.isFictionOrMetaphor
             && !best.relTargetMismatch
             && allNumbersOk
@@ -8169,6 +8425,45 @@
       const forceTitle = typeof opts.forceTitle === 'string' ? opts.forceTitle.trim() : '';
 
       onStage(0); // Parse & validate input before any Wikipedia lookup
+      // Deterministic arithmetic equation verifier (e.g., "2 + 2 = 5", "2 plus 2 = 5", "10 * 5 = 50") — no eval()
+      const mathM = String(claimText || '').trim().replace(/[.?!]+$/, '').match(/^\s*(-?\d+(?:\.\d+)?)\s*([+\-*×x/÷]|plus|minus|times|multiplied\s+by|divided\s+by)\s*(-?\d+(?:\.\d+)?)\s*(?:=|equals?|is)\s*(-?\d+(?:\.\d+)?)\s*$/i);
+      if (mathM) {
+        const a = parseFloat(mathM[1]);
+        const op = mathM[2].toLowerCase().replace(/\s+/g, ' ');
+        const b = parseFloat(mathM[3]);
+        const claimed = parseFloat(mathM[4]);
+        let actual = NaN;
+        if (op === '+' || op === 'plus') actual = a + b;
+        else if (op === '-' || op === 'minus') actual = a - b;
+        else if (op === '*' || op === '×' || op === 'x' || op === 'times' || op === 'multiplied by') actual = a * b;
+        else if ((op === '/' || op === '÷' || op === 'divided by') && b !== 0) actual = a / b;
+        if (Number.isFinite(actual) && Number.isFinite(claimed)) {
+          const isRight = Math.abs(actual - claimed) <= 1e-6;
+          onStage(4);
+          return {
+            id: uid(),
+            claim: claimText,
+            verdict: isRight ? 'Supported' : 'Contradicted',
+            confidence: 100,
+            reason: isRight
+              ? ('Exact arithmetic check: ' + a + ' ' + op + ' ' + b + ' = ' + actual + '.')
+              : ('Arithmetic mismatch: ' + a + ' ' + op + ' ' + b + ' equals ' + actual + ', not ' + claimed + '.'),
+            evidence: a + ' ' + op + ' ' + b + ' = ' + actual,
+            evidenceTitle: 'Arithmetic Verification',
+            evidenceUrl: '',
+            sourceReliability: 'Deterministic Arithmetic Check',
+            mode: 'local',
+            matchedTerms: isRight ? [String(claimed)] : [],
+            conflictTerms: isRight ? [] : [String(claimed), String(actual)],
+            ruleFired: isRight ? 'ARITHMETIC_EXACT_MATCH' : 'ARITHMETIC_CONTRADICTION',
+            clauses: [],
+            breakdown: { keywordPct: 100, entityPct: 100, titlePct: 100, numberMatches: isRight ? 1 : 0, numberMismatches: isRight ? 0 : 1, negationFlip: false, antonymClash: false, entitySwap: false },
+            timeline: [],
+            related: [],
+            timestamp: new Date().toISOString()
+          };
+        }
+      }
       const inputCheck = classifyNonFactualInput(claimText);
       if (inputCheck.nonFactual && !forceTitle) {
         onStage(4);
@@ -14450,7 +14745,11 @@
         const makeFake = rnd() < 0.5;
         if (makeFake) {
           const t = tamperSentence(sent, CURATED_KB.map(function (k) { return k.title; }));
-          picks.push({ claim: t.tampered, isTrue: false, why: t.note + ' Source: ' + kb.title });
+          if (t.changed && t.tampered !== sent) {
+            picks.push({ claim: t.tampered, isTrue: false, why: t.note + ' Source: ' + kb.title });
+          } else {
+            picks.push({ claim: sent, isTrue: true, why: 'Genuine fact from ' + kb.title + '.' });
+          }
         } else {
           picks.push({ claim: sent, isTrue: true, why: 'Genuine fact from ' + kb.title + '.' });
         }

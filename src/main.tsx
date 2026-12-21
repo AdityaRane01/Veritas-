@@ -1,5 +1,5 @@
 import './index.css';
-import { lazy, Suspense } from 'react';
+import { Component, lazy, Suspense, type ReactNode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import type { ArcadeStreakSummary, StreakDayPoint } from './ArcadeStreakChart.tsx';
 import type { MasteryPoint, MasterySparklineSummary } from './FlashcardMasterySparkline.tsx';
@@ -12,6 +12,62 @@ import {
   type SpatialModule,
   type SpatialTelemetry,
 } from './spatial/spatialStore.ts';
+
+class ModuleErrorBoundary extends Component<
+  { fallbackTitle?: string; children: ReactNode },
+  { hasError: boolean; message: string }
+> {
+  constructor(props: { fallbackTitle?: string; children: ReactNode }) {
+    super(props);
+    this.state = { hasError: false, message: '' };
+  }
+
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, message: error?.message || 'Unexpected display error.' };
+  }
+
+  componentDidCatch(error: Error) {
+    console.error('Veritas module error:', error);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div className="card" role="alert" style={{ padding: '20px', margin: '12px 0' }}>
+          <h3 style={{ marginBottom: '6px' }}>
+            {this.props.fallbackTitle || 'This section encountered an unexpected error'}
+          </h3>
+          <p style={{ fontSize: '0.88rem', opacity: 0.85, marginBottom: '12px' }}>
+            {this.state.message}
+          </p>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => this.setState({ hasError: false, message: '' })}
+          >
+            Try Again
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+window.addEventListener('unhandledrejection', (event) => {
+  const msg = String(event?.reason?.message || event?.reason || '');
+  if (/ResizeObserver|WebSocket|HMR|AbortError/i.test(msg)) {
+    event.preventDefault();
+    return;
+  }
+  console.error('Unhandled async error:', event.reason);
+});
+
+window.addEventListener('error', (event) => {
+  const msg = String(event?.message || '');
+  if (/ResizeObserver|WebSocket/i.test(msg)) return;
+  console.error('Runtime error:', event.error || msg);
+});
 
 // Code-split heavy Three.js, Recharts, and Paper Verifier bundles via React.lazy
 const HolographicCoreCanvas = lazy(() =>
@@ -168,19 +224,21 @@ function mountPaperVerifier(initialText?: string) {
   }
 
   activePaperRoot?.render(
-    <Suspense
-      fallback={
-        <div className="inv-workspace-root">
-          <div className="card inv-loading-panel" role="status" aria-live="polite">
-            <span className="mono" style={{ fontSize: '0.84rem' }}>
-              Loading Paper &amp; Citation Verifier…
-            </span>
+    <ModuleErrorBoundary fallbackTitle="Paper & Citation Verifier could not load">
+      <Suspense
+        fallback={
+          <div className="inv-workspace-root">
+            <div className="card inv-loading-panel" role="status" aria-live="polite">
+              <span className="mono" style={{ fontSize: '0.84rem' }}>
+                Loading Paper &amp; Citation Verifier…
+              </span>
+            </div>
           </div>
-        </div>
-      }
-    >
-      <PaperVerifierModule initialText={initialText || ''} />
-    </Suspense>
+        }
+      >
+        <PaperVerifierModule initialText={initialText || ''} />
+      </Suspense>
+    </ModuleErrorBoundary>
   );
 }
 
@@ -233,15 +291,17 @@ function mountArcadeStreakChart(data: StreakDayPoint[], summary: ArcadeStreakSum
     activeContainer = el;
   }
   activeRoot?.render(
-    <Suspense
-      fallback={
-        <div className="card-flat" style={{ padding: '14px', fontSize: '0.8rem' }}>
-          Loading retention chart…
-        </div>
-      }
-    >
-      <ArcadeStreakChart data={data} summary={summary} />
-    </Suspense>
+    <ModuleErrorBoundary fallbackTitle="Retention chart temporarily unavailable">
+      <Suspense
+        fallback={
+          <div className="card-flat" style={{ padding: '14px', fontSize: '0.8rem' }}>
+            Loading retention chart…
+          </div>
+        }
+      >
+        <ArcadeStreakChart data={data} summary={summary} />
+      </Suspense>
+    </ModuleErrorBoundary>
   );
 }
 
@@ -272,15 +332,17 @@ function mountFcSparkline(data: MasteryPoint[], summary: MasterySparklineSummary
     activeFcContainer = el;
   }
   activeFcRoot?.render(
-    <Suspense
-      fallback={
-        <div className="card-flat" style={{ padding: '12px', fontSize: '0.78rem' }}>
-          Loading mastery sparkline…
-        </div>
-      }
-    >
-      <FlashcardMasterySparkline data={data} summary={summary} />
-    </Suspense>
+    <ModuleErrorBoundary fallbackTitle="Mastery sparkline temporarily unavailable">
+      <Suspense
+        fallback={
+          <div className="card-flat" style={{ padding: '12px', fontSize: '0.78rem' }}>
+            Loading mastery sparkline…
+          </div>
+        }
+      >
+        <FlashcardMasterySparkline data={data} summary={summary} />
+      </Suspense>
+    </ModuleErrorBoundary>
   );
 }
 

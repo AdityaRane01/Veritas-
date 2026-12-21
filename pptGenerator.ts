@@ -295,7 +295,9 @@ function addBanner(
 }
 
 function createProjectPresentation(): PptxGenJS {
-  const pptx = new PptxGenJS();
+  const PptxCtor =
+    (PptxGenJS as unknown as { default?: typeof PptxGenJS }).default ?? PptxGenJS;
+  const pptx = new PptxCtor();
   pptx.layout = 'LAYOUT_WIDE'; // 13.333 x 7.5 in (16:9 widescreen)
   pptx.author = 'Veritas Truth Lab';
   pptx.company = 'VERITAS // OS';
