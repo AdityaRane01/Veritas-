@@ -44,6 +44,7 @@ for (const rel of [
   'firestore.rules',
   'src/utils/encryptedBackup.ts',
   'api/verify/extract-image.ts',
+  'api/verify/extract-source.ts',
   'api/verify/consensus.ts',
   'extension/manifest.json',
   'extension/background.js',

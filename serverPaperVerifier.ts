@@ -149,7 +149,7 @@ async function readResponseWithByteCap(resp: globalThis.Response, maxBytes: numb
 /**
  * SSRF-safe HTTP fetcher with manual redirect checking, DNS IP filtering, timeout, and byte cap.
  */
-async function fetchSafePublicUrl(
+export async function fetchSafePublicUrl(
   rawUrl: string
 ): Promise<{
   finalUrl: string;
@@ -218,7 +218,7 @@ function decodeHtmlEntities(str: string): string {
     });
 }
 
-function extractReadableHtml(html: string, baseUrl: string): {
+export function extractReadableHtml(html: string, baseUrl: string): {
   title: string;
   description: string;
   publishedDate: string;

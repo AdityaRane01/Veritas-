@@ -9,7 +9,11 @@ import {
   generateWithModelCascade,
   sanitizeUntrustedText,
 } from './serverInvestigations.js';
-import { registerPaperVerifierRoutes } from './serverPaperVerifier.js';
+import {
+  extractReadableHtml,
+  fetchSafePublicUrl,
+  registerPaperVerifierRoutes,
+} from './serverPaperVerifier.js';
 
 function getServerDir(): string {
   try {
@@ -285,6 +289,7 @@ export function createApiApp(): VeritasApiAppBundle {
     if (
       req.path === '/api/verify/paper' ||
       req.path === '/api/verify/extract-image' ||
+      req.path === '/api/verify/extract-source' ||
       req.path === '/api/quiz/from-file' ||
       req.path === '/api/paper/proxy-fetch'
     ) {
@@ -402,6 +407,7 @@ export function createApiApp(): VeritasApiAppBundle {
   app.use('/api/ai', aiRateLimiter, aiDailyQuotaGuard);
   app.use('/api/quiz/from-file', aiRateLimiter, aiDailyQuotaGuard);
   app.use('/api/verify/extract-image', imageOcrRateLimiter, aiDailyQuotaGuard);
+  app.use('/api/verify/extract-source', imageOcrRateLimiter);
   app.use('/api/search-wikipedia', searchRateLimiter);
   app.use('/api/wiki-verify-lookup', searchRateLimiter);
   app.use('/api/investigate', searchRateLimiter);
@@ -428,6 +434,7 @@ export function createApiApp(): VeritasApiAppBundle {
         'POST /api/ai/automate',
         'POST /api/verify/paper',
         'POST /api/verify/extract-image',
+        'POST /api/verify/extract-source',
         'POST /api/verify/consensus',
         'POST /api/paper/proxy-fetch',
         'POST /api/wiki-verify-lookup',
@@ -2252,6 +2259,229 @@ async function fetchWikiIntrosBatch(titles: string[]): Promise<Record<string, st
       });
     }
   });
+
+  // Webpage URL & PDF Claim Extractor (SSRF-safe URL fetch + magic-byte-checked PDF extraction)
+  app.post(
+    '/api/verify/extract-source',
+    express.json({ limit: '10mb' }),
+    async (req: Request, res: Response) => {
+      const pickDeterministicClaims = (text: string, limit = 10): string[] => {
+        const cleaned = text.replace(/\s+/g, ' ').trim();
+        const sentences = cleaned.split(/(?<=[.!?])\s+/).map((s) => s.trim());
+        const scored: Array<{ s: string; score: number }> = [];
+        const seen = new Set<string>();
+        for (const s of sentences) {
+          if (s.length < 28 || s.length > 260) continue;
+          if (s.endsWith('?')) continue;
+          if (/^(cookie|privacy|subscribe|sign up|copyright|all rights|read more|click here|advertisement)/i.test(s)) continue;
+          const norm = s.toLowerCase();
+          if (seen.has(norm)) continue;
+          seen.add(norm);
+          let score = 0;
+          if (/\b(19|20)\d{2}\b/.test(s)) score += 3;
+          if (/\b\d+(?:\.\d+)?\s*(?:%|percent|million|billion|km|miles|degrees|kg|tons|years|hours|people|countries)\b/i.test(s)) score += 3;
+          if (/\b(is|are|was|were|has|have|discovered|invented|founded|published|reported|measured|contains|causes|accounts for|located|born|died)\b/i.test(s)) score += 2;
+          if (/[A-Z][a-z]+ [A-Z][a-z]+/.test(s)) score += 1;
+          if (/\b(I|we|you|our|your|please|subscribe)\b/i.test(s)) score -= 3;
+          if (score >= 2) scored.push({ s, score });
+        }
+        scored.sort((a, b) => b.score - a.score);
+        return scored.slice(0, limit).map((x) => x.s);
+      };
+
+      const rawUrl = typeof req.body?.url === 'string' ? req.body.url.trim() : '';
+      const rawPdfBase64 = typeof req.body?.pdfBase64 === 'string' ? req.body.pdfBase64.trim() : '';
+      const fileName = typeof req.body?.fileName === 'string' ? req.body.fileName.trim().slice(0, 120) : 'document.pdf';
+
+      if (!rawUrl && !rawPdfBase64) {
+        res.status(400).json({ error: 'Provide either a public webpage URL or a PDF file to extract claims.' });
+        return;
+      }
+
+      // Branch A: PDF Document extraction
+      if (rawPdfBase64) {
+        const cleanB64 = rawPdfBase64.replace(/^data:application\/pdf;base64,/i, '').replace(/\s+/g, '');
+        if (!cleanB64) {
+          res.status(400).json({ error: 'Empty PDF upload received.' });
+          return;
+        }
+        const buf = Buffer.from(cleanB64, 'base64');
+        if (buf.byteLength === 0 || buf.byteLength > 6 * 1024 * 1024) {
+          res.status(400).json({ error: 'PDF must be smaller than 6 MB.' });
+          return;
+        }
+        const isPdfMagic =
+          buf.byteLength >= 5 &&
+          buf[0] === 0x25 &&
+          buf[1] === 0x50 &&
+          buf[2] === 0x44 &&
+          buf[3] === 0x46 &&
+          buf[4] === 0x2d;
+        if (!isPdfMagic) {
+          res.status(400).json({ error: 'Invalid PDF file header. Please upload a valid PDF document.' });
+          return;
+        }
+
+        const ai = createGeminiClient();
+        if (ai) {
+          try {
+            const today = new Date().toISOString().slice(0, 10);
+            if (today !== aiQuotaDayKey) {
+              aiQuotaDayKey = today;
+              aiQuotaCount = 0;
+            }
+            if (aiQuotaCount >= DAILY_AI_LIMIT) {
+              res.status(429).json({
+                error: 'Daily AI usage safety cap reached. Try pasting text or checking a webpage URL instead.',
+                rateLimited: true,
+                dailyCapReached: true,
+              });
+              return;
+            }
+            aiQuotaCount++;
+            const resp = await generateWithModelCascade(ai, (model) => ({
+              model,
+              contents: [
+                {
+                  inlineData: {
+                    data: cleanB64,
+                    mimeType: 'application/pdf',
+                  },
+                },
+                'Extract up to 10 concise, standalone, objectively checkable factual claims from this PDF document. Skip opinions, greetings, headers, citations list lines, and questions. Return JSON only with keys "title" (string) and "claims" (array of strings).',
+              ],
+              config: {
+                responseMimeType: 'application/json',
+                responseSchema: {
+                  type: Type.OBJECT,
+                  properties: {
+                    title: { type: Type.STRING },
+                    claims: { type: Type.ARRAY, items: { type: Type.STRING } },
+                  },
+                  required: ['claims'],
+                },
+              },
+            }));
+            const parsed = JSON.parse(String(resp.response?.text || '{}')) as { title?: string; claims?: unknown[] };
+            const claims = Array.isArray(parsed.claims)
+              ? parsed.claims
+                  .map((c) => sanitizeUntrustedText(String(c || ''), 300).trim())
+                  .filter((c) => c.length >= 10)
+                  .slice(0, 10)
+              : [];
+            res.json({
+              ok: true,
+              sourceKind: 'pdf',
+              title: sanitizeUntrustedText(String(parsed.title || fileName), 180) || fileName,
+              claims,
+              mode: 'live-ai',
+            });
+            return;
+          } catch (err: unknown) {
+            sendGeminiError(res, err, 'Could not extract factual claims from this PDF.');
+            return;
+          }
+        }
+
+        // Local-fallback text scan for uncompressed/plain-text PDF streams
+        const roughText = buf.toString('latin1').replace(/[^\x20-\x7E\n]+/g, ' ');
+        const fallbackClaims = pickDeterministicClaims(roughText, 10);
+        if (!fallbackClaims.length) {
+          res.status(503).json({
+            error: 'Server AI is not configured for scanned/compressed PDFs. Copy the PDF text into Verify or open it in the URL & PDF Paper Verifier.',
+            claims: [],
+          });
+          return;
+        }
+        res.json({
+          ok: true,
+          sourceKind: 'pdf',
+          title: fileName,
+          claims: fallbackClaims,
+          mode: 'local-fallback',
+        });
+        return;
+      }
+
+      // Branch B: SSRF-safe public webpage URL extraction
+      if (rawUrl.length > 2048) {
+        res.status(400).json({ error: 'URL is too long.' });
+        return;
+      }
+      try {
+        const fetched = await fetchSafePublicUrl(rawUrl);
+        if (fetched.status >= 400 || !fetched.body) {
+          res.status(400).json({ error: `Could not read webpage (HTTP ${fetched.status}). Try pasting the article text instead.` });
+          return;
+        }
+        if (fetched.contentType && !/(html|text|xml)/i.test(fetched.contentType)) {
+          res.status(400).json({ error: 'URL does not point to a readable webpage or text article.' });
+          return;
+        }
+        const extracted = extractReadableHtml(fetched.body, fetched.finalUrl);
+        const plainBody = `${extracted.description ? extracted.description + '. ' : ''}${extracted.text || ''}`.trim();
+        let claims = pickDeterministicClaims(plainBody, 10);
+        let mode: 'live-ai' | 'local-fallback' = 'local-fallback';
+
+        const ai = createGeminiClient();
+        if (ai && plainBody.length >= 120) {
+          const today = new Date().toISOString().slice(0, 10);
+          if (today !== aiQuotaDayKey) {
+            aiQuotaDayKey = today;
+            aiQuotaCount = 0;
+          }
+          if (aiQuotaCount < DAILY_AI_LIMIT) {
+            try {
+              aiQuotaCount++;
+              const snippet = sanitizeUntrustedText(plainBody, 12000);
+              const resp = await generateWithModelCascade(ai, (model) => ({
+                model,
+                contents: [
+                  `Extract up to 10 concise, standalone, objectively checkable factual claims from this webpage text (title: "${sanitizeUntrustedText(extracted.title, 160)}"). Ignore navigation, ads, opinions, and questions. Return JSON with "claims" array of strings.\n\n${snippet}`,
+                ],
+                config: {
+                  responseMimeType: 'application/json',
+                  responseSchema: {
+                    type: Type.OBJECT,
+                    properties: {
+                      claims: { type: Type.ARRAY, items: { type: Type.STRING } },
+                    },
+                    required: ['claims'],
+                  },
+                },
+              }));
+              const parsed = JSON.parse(String(resp.response?.text || '{}')) as { claims?: unknown[] };
+              const aiClaims = Array.isArray(parsed.claims)
+                ? parsed.claims
+                    .map((c) => sanitizeUntrustedText(String(c || ''), 300).trim())
+                    .filter((c) => c.length >= 10)
+                    .slice(0, 10)
+                : [];
+              if (aiClaims.length) {
+                claims = aiClaims;
+                mode = 'live-ai';
+              }
+            } catch {
+              // Gracefully fall back to deterministic extracted claims
+            }
+          }
+        }
+
+        res.json({
+          ok: true,
+          sourceKind: 'url',
+          url: fetched.finalUrl,
+          title: extracted.title || fetched.finalUrl,
+          publishedDate: extracted.publishedDate || '',
+          claims,
+          mode,
+        });
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : 'Unable to fetch this webpage URL safely.';
+        res.status(400).json({ error: msg, claims: [] });
+      }
+    },
+  );
 
   // Guarantee all unhandled /api/* paths and JSON body parse errors return JSON (never HTML)
   app.all('/api/*', (req: Request, res: Response) => {

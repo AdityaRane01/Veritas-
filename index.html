@@ -4300,6 +4300,8 @@
         cloudAutoSync: false,
         cloudLastSyncedAt: '',
         citations: [],
+        watchlist: [],
+        customFactSheets: [],
         leaderboardOptIn: false,
         games: {
           chronicles: {
@@ -9276,6 +9278,16 @@
         clausesHtml +
         '<p style="margin-bottom:8px;"><strong>Why:</strong> ' + esc(rec.reason) + '</p>' +
         sideDiffHtml +
+        (function () {
+          const matches = typeof matchPrivateFactSheets === 'function' ? matchPrivateFactSheets(rec.claim) : [];
+          if (!matches.length) return '';
+          return '<div class="card-flat" style="margin:8px 0;padding:10px 12px;border-color:rgba(34,211,238,0.45);background:rgba(34,211,238,0.06);">' +
+            '<div class="mono" style="font-size:0.72rem;color:var(--teal);font-weight:700;margin-bottom:4px;">PRIVATE FACT SHEET MATCH (' + matches.length + ')</div>' +
+            matches.map(function (m) {
+              return '<div style="font-size:0.84rem;margin-top:3px;"><strong>' + esc(m.sheetName) + ':</strong> ' + esc(m.entry.claim) + (m.entry.note ? ' <span class="muted">— ' + esc(m.entry.note) + '</span>' : '') + '</div>';
+            }).join('') +
+          '</div>';
+        })() +
         '<div class="btn-row" style="margin-top:12px;">' +
           ((rec.verdict === 'Unverified' || rec.verdict === 'Partially supported')
             ? '<button type="button" class="btn btn-sm" data-action="search-wikipedia-for-claim" data-claim="' + esc(rec.claim) + '"' + (groundingUI.busy || groundingUI.cooldownSec > 0 ? ' disabled' : '') + ' title="Use Google Search grounding to find more specific Wikipedia articles for this claim">' + (groundingUI.cooldownSec > 0 ? ('Search Wikipedia (' + groundingUI.cooldownSec + 's)') : 'Search Wikipedia') + '</button>'
@@ -9284,10 +9296,12 @@
           '<button type="button" class="btn btn-sm" data-action="verify-flip-neg" data-claim="' + esc(rec.claim) + '" title="Toggle negation to see how Veritas flips the verdict">What-If: Flip Negation</button>' +
           '<button type="button" class="btn btn-sm" data-action="verify-load-edit" data-claim="' + esc(rec.claim) + '">Edit &amp; Re-test</button>' +
           '<button type="button" class="btn btn-sm" data-action="toggle-pin-claim" data-id="' + esc(rec.id) + '">' + (isPinned ? '★ Pinned' : '☆ Pin Fact') + '</button>' +
+          '<button type="button" class="btn btn-sm" data-action="toggle-watch" data-id="' + esc(rec.id) + '">' + ((state.watchlist || []).some(function (w) { return w.claim === rec.claim; }) ? '◉ Watching' : '◎ Watch') + '</button>' +
           '<button type="button" class="btn btn-sm" data-action="verify-consensus" data-id="' + esc(rec.id) + '" data-claim="' + esc(rec.claim) + '" title="Cross-check across Wikipedia, Wikidata, CrossRef, and OpenAlex">Cross-Check 4 Sources</button>' +
           '<button type="button" class="btn btn-sm" data-action="save-citation" data-id="' + esc(rec.id) + '">Save Citation</button>' +
           '<button type="button" class="btn btn-sm" data-action="copy-citation" data-id="' + esc(rec.id) + '">Copy citation</button>' +
           '<button type="button" class="btn btn-sm" data-action="export-png" data-id="' + esc(rec.id) + '">Share PNG</button>' +
+          '<button type="button" class="btn btn-sm" data-action="copy-embed" data-id="' + esc(rec.id) + '">Copy Embed</button>' +
           '<button type="button" class="btn btn-sm" data-action="recheck-claim" data-claim="' + esc(rec.claim) + '">Re-check</button>' +
         '</div>' +
         '<div id="consensus-box-' + esc(rec.id) + '" style="margin-top:8px;"></div>' +
@@ -9439,6 +9453,7 @@
                   '<button type="button" class="btn btn-sm" data-action="verify-batch-trigger"' + (verifyUI.busy ? ' disabled' : '') + ' title="Upload CSV, TXT, or MD with up to 25 claims">Batch CSV/TXT</button>' +
                   '<input type="file" id="verify-image-file" accept="image/png,image/jpeg,image/webp,image/gif" hidden />' +
                   '<button type="button" class="btn btn-sm" data-action="verify-image-trigger"' + (verifyUI.busy ? ' disabled' : '') + ' title="Upload a screenshot, tweet, or slide to OCR and fact-check">Scan Screenshot</button>' +
+                  '<button type="button" class="btn btn-sm" data-action="open-source-extractor"' + (verifyUI.busy ? ' disabled' : '') + ' title="Extract checkable factual claims from any public webpage URL or PDF">URL / PDF</button>' +
                   '<label class="mono subtle" for="verify-wiki-lang" style="display:inline-flex;align-items:center;gap:5px;font-size:0.74rem;">Wiki:' +
                     '<select id="verify-wiki-lang" aria-label="Wikipedia language edition" style="padding:4px 6px;border-radius:6px;border:1px solid var(--border);background:var(--surface);color:var(--ink);font-size:0.78rem;">' +
                       [['en','EN'],['es','ES'],['fr','FR'],['de','DE'],['hi','HI'],['pt','PT'],['ja','JA']].map(function (pair) {
@@ -9452,6 +9467,9 @@
               '<div class="btn-row" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border-soft);align-items:center;">' +
                 '<span class="mono subtle" style="font-size:0.75rem;">Verification Tools:</span>' +
                 '<a href="#paper-verifier" class="btn btn-sm" style="text-decoration:none;border-color:rgba(34,211,238,0.45);">URL &amp; PDF Paper Verifier →</a>' +
+                '<button type="button" class="btn btn-sm" data-action="open-watchlist">Watchlist (' + ((state.watchlist || []).length) + ')</button>' +
+                '<button type="button" class="btn btn-sm" data-action="open-fact-sheets">Fact Sheets (' + ((state.customFactSheets || []).length) + ')</button>' +
+                '<button type="button" class="btn btn-sm" data-action="open-assignment-builder">Assignment Link</button>' +
                 '<button type="button" class="btn btn-sm" data-action="open-citation-library">Citations (' + ((state.citations || []).length) + ')</button>' +
                 '<button type="button" class="btn btn-sm" data-action="open-leaderboard">Leaderboard</button>' +
                 '<a href="#studio" class="btn btn-sm" style="text-decoration:none;">Fact Studio →</a>' +
@@ -19388,6 +19406,9 @@
             '</div>' +
           '</div>' +
           '<div class="btn-row" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border-soft);flex-wrap:wrap;">' +
+            '<button type="button" class="btn btn-sm" data-action="open-watchlist">Watchlist (' + ((state.watchlist || []).length) + ')</button>' +
+            '<button type="button" class="btn btn-sm" data-action="open-fact-sheets">Fact Sheets (' + ((state.customFactSheets || []).length) + ')</button>' +
+            '<button type="button" class="btn btn-sm" data-action="open-assignment-builder">Assignment Link</button>' +
             '<button type="button" class="btn btn-sm" data-action="open-leaderboard">Weekly Leaderboard</button>' +
             '<button type="button" class="btn btn-sm" data-action="copy-challenge-link">Challenge a Friend</button>' +
             '<button type="button" class="btn btn-sm" data-action="open-citation-library">Citations (' + ((state.citations || []).length) + ')</button>' +
@@ -19459,6 +19480,20 @@
       { id: 'cmd-kids', label: 'Switch Age Mode: Kids (6–11)', tag: 'Age Mode', run: function () { setAgeMode('kids'); } },
       { id: 'cmd-teens', label: 'Switch Age Mode: Teens (12–17)', tag: 'Age Mode', run: function () { setAgeMode('teens'); } },
       { id: 'cmd-adults', label: 'Switch Age Mode: Adults (18+)', tag: 'Age Mode', run: function () { setAgeMode('adults'); } },
+      { id: 'cmd-extract-source', label: 'Extract Claims from Webpage URL or PDF', tag: 'Verify', run: function () { navigate('verify'); window.setTimeout(function () { const b = document.querySelector('[data-action="open-source-extractor"]'); if (b) b.click(); }, 40); } },
+      { id: 'cmd-scan-screenshot', label: 'Scan Screenshot or Meme (OCR Fact-Check)', tag: 'Verify', run: function () { navigate('verify'); window.setTimeout(function () { const b = document.querySelector('[data-action="verify-image-trigger"]'); if (b) b.click(); }, 40); } },
+      { id: 'cmd-watchlist', label: 'Open Claim Watchlist & Re-Check Diffs', tag: 'Tools', run: function () { const b = document.querySelector('[data-action="open-watchlist"]'); if (b) b.click(); else { navigate('verify'); window.setTimeout(function () { const b2 = document.querySelector('[data-action="open-watchlist"]'); if (b2) b2.click(); }, 40); } } },
+      { id: 'cmd-fact-sheets', label: 'Open Private Custom Fact Sheets', tag: 'Tools', run: function () { navigate('verify'); window.setTimeout(function () { const b = document.querySelector('[data-action="open-fact-sheets"]'); if (b) b.click(); }, 40); } },
+      { id: 'cmd-assignment', label: 'Build Classroom / Quiz Assignment Link', tag: 'Tools', run: function () { navigate('verify'); window.setTimeout(function () { const b = document.querySelector('[data-action="open-assignment-builder"]'); if (b) b.click(); }, 40); } },
+      { id: 'cmd-citations', label: 'Open Citation Library (APA / MLA / Chicago / BibTeX)', tag: 'Tools', run: function () { navigate('verify'); window.setTimeout(function () { const b = document.querySelector('[data-action="open-citation-library"]'); if (b) b.click(); }, 40); } },
+      { id: 'cmd-leaderboard', label: 'Open Weekly Leaderboard', tag: 'Community', run: function () { navigate('verify'); window.setTimeout(function () { const b = document.querySelector('[data-action="open-leaderboard"]'); if (b) b.click(); }, 40); } },
+      { id: 'cmd-profile-backup', label: 'Open Profile, Shared Links & Encrypted Backup', tag: 'Account', run: function () { openProfileModal(); } },
+      { id: 'cmd-paste-verify', label: 'Paste Clipboard & Verify Claim', tag: 'Verify', run: function () { navigate('verify'); if (navigator.clipboard && navigator.clipboard.readText) { navigator.clipboard.readText().then(function (txt) { const clean = String(txt || '').trim(); if (clean) { verifyUI.input = clean; runVerificationFromInput(clean); } else { toast('Clipboard is empty.', 'warn'); } }).catch(function () { toast('Allow clipboard permission or paste manually.', 'warn'); }); } } },
+      { id: 'cmd-lang-en', label: 'Switch Wikipedia Edition: English (EN)', tag: 'Language', run: function () { try { localStorage.setItem('veritas_wiki_lang', 'en'); } catch (_e) {} renderCurrentRoute(); toast('Wikipedia language set to EN.', 'info'); } },
+      { id: 'cmd-lang-es', label: 'Switch Wikipedia Edition: Español (ES)', tag: 'Language', run: function () { try { localStorage.setItem('veritas_wiki_lang', 'es'); } catch (_e) {} renderCurrentRoute(); toast('Wikipedia language set to ES.', 'info'); } },
+      { id: 'cmd-lang-fr', label: 'Switch Wikipedia Edition: Français (FR)', tag: 'Language', run: function () { try { localStorage.setItem('veritas_wiki_lang', 'fr'); } catch (_e) {} renderCurrentRoute(); toast('Wikipedia language set to FR.', 'info'); } },
+      { id: 'cmd-lang-hi', label: 'Switch Wikipedia Edition: हिन्दी (HI)', tag: 'Language', run: function () { try { localStorage.setItem('veritas_wiki_lang', 'hi'); } catch (_e) {} renderCurrentRoute(); toast('Wikipedia language set to HI.', 'info'); } },
+      { id: 'cmd-lang-de', label: 'Switch Wikipedia Edition: Deutsch (DE)', tag: 'Language', run: function () { try { localStorage.setItem('veritas_wiki_lang', 'de'); } catch (_e) {} renderCurrentRoute(); toast('Wikipedia language set to DE.', 'info'); } },
       { id: 'cmd-recheck', label: 'Re-check Live Wikipedia API connection', tag: 'Network', run: function () { checkConnectivity(false); } }
     ];
 
@@ -22137,6 +22172,348 @@
         copyText(url, 'Friend Challenge Link');
         return;
       }
+      if (action === 'open-source-extractor') {
+        openModal('Extract Claims from Webpage or PDF',
+          '<p class="muted" style="font-size:0.86rem;margin-bottom:10px;">Paste any public article URL or upload a PDF (max 6 MB) to pull out checkable factual claims automatically and load them into Verify.</p>' +
+          '<label class="field-label" for="extract-url-input">Public webpage URL</label>' +
+          '<input id="extract-url-input" type="url" placeholder="https://example.com/article" style="width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--ink);margin-bottom:10px;" />' +
+          '<div class="btn-row" style="margin-bottom:14px;">' +
+            '<button type="button" class="btn btn-primary btn-sm" data-action="extract-url-run">Extract Claims from URL</button>' +
+            '<span class="mono subtle" id="extract-source-status" style="font-size:0.78rem;"></span>' +
+          '</div>' +
+          '<div style="padding-top:12px;border-top:1px solid var(--border-soft);">' +
+            '<label class="field-label" for="verify-pdf-file">Or upload a PDF document (max 6 MB)</label>' +
+            '<input id="verify-pdf-file" type="file" accept="application/pdf,.pdf" style="width:100%;" />' +
+          '</div>',
+          []
+        );
+        return;
+      }
+      if (action === 'extract-url-run') {
+        const inp = document.getElementById('extract-url-input');
+        const st = document.getElementById('extract-source-status');
+        const targetUrl = inp ? String(inp.value || '').trim() : '';
+        if (!targetUrl || !/^https?:\/\//i.test(targetUrl)) {
+          toast('Enter a valid http:// or https:// URL.', 'warn');
+          return;
+        }
+        if (st) st.textContent = 'Fetching & extracting claims…';
+        btn.disabled = true;
+        fetch('/api/verify/extract-source', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: targetUrl })
+        })
+          .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, data: j }; }); })
+          .then(function (res) {
+            btn.disabled = false;
+            if (!res.ok || !res.data || !res.data.ok) {
+              const errMsg = (res.data && res.data.error) ? res.data.error : 'Could not extract claims from that URL.';
+              if (st) st.textContent = errMsg;
+              toast(errMsg, 'warn');
+              return;
+            }
+            const claims = Array.isArray(res.data.claims) ? res.data.claims : [];
+            if (!claims.length) {
+              if (st) st.textContent = 'No checkable factual claims found on that page.';
+              toast('No factual claims detected on that page.', 'warn');
+              return;
+            }
+            verifyUI.input = claims.join('\n');
+            closeModal();
+            navigate('verify');
+            toast('Extracted ' + claims.length + ' claims from "' + String(res.data.title || targetUrl).slice(0, 50) + '" — verifying now.', 'good');
+            runVerificationFromInput(verifyUI.input);
+          })
+          .catch(function () {
+            btn.disabled = false;
+            if (st) st.textContent = 'Network error while fetching URL.';
+            toast('Could not reach the claim extraction endpoint.', 'warn');
+          });
+        return;
+      }
+      if (action === 'copy-embed') {
+        const id = btn.getAttribute('data-id');
+        const rec = verifyUI.results.find(function (r) { return r.id === id; }) || state.history.find(function (r) { return r.id === id; });
+        if (!rec) return;
+        const deepLink = window.location.origin + window.location.pathname + '?claim=' + encodeURIComponent(rec.claim) + '#verify';
+        const snippet = '<blockquote style="border-left:4px solid #22d3ee;padding:10px 14px;font-family:system-ui,sans-serif;max-width:520px;background:#0f172a;color:#e2e8f0;border-radius:6px;">' +
+          '<p style="margin:0 0 6px;font-weight:700;">' + esc(rec.verdict) + ' (' + Math.round(Number(rec.confidence || 0)) + '% confidence)</p>' +
+          '<p style="margin:0 0 6px;">“' + esc(rec.claim) + '”</p>' +
+          '<p style="margin:0;font-size:12px;opacity:.85;">Source: ' + (rec.evidenceTitle ? esc(rec.evidenceTitle) : 'Veritas Truth Lab') + ' · <a href="' + esc(deepLink) + '" style="color:#22d3ee;">Inspect in Veritas Truth Lab</a></p>' +
+          '</blockquote>';
+        openModal('Shareable Embed Snippet & PNG Card',
+          '<p class="muted" style="font-size:0.84rem;margin-bottom:8px;">Copy this self-contained HTML card into a blog, newsletter, or LMS page—or download the PNG image card for social media and slides.</p>' +
+          '<textarea id="embed-snippet-area" readonly style="width:100%;min-height:110px;font-family:ui-monospace,monospace;font-size:0.78rem;padding:10px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--ink);margin-bottom:10px;">' + esc(snippet) + '</textarea>' +
+          '<div class="btn-row">' +
+            '<button type="button" class="btn btn-primary btn-sm" data-action="embed-copy-code">Copy HTML Embed</button>' +
+            '<button type="button" class="btn btn-sm" data-action="embed-copy-link" data-link="' + esc(deepLink) + '">Copy Direct Link</button>' +
+            '<button type="button" class="btn btn-sm" data-action="export-png" data-id="' + esc(rec.id) + '">Download PNG Card</button>' +
+          '</div>',
+          []
+        );
+        return;
+      }
+      if (action === 'embed-copy-code') {
+        const ta = document.getElementById('embed-snippet-area');
+        if (ta) copyText(ta.value, 'HTML Embed Snippet');
+        return;
+      }
+      if (action === 'embed-copy-link') {
+        copyText(btn.getAttribute('data-link') || '', 'Direct Claim Link');
+        return;
+      }
+      if (action === 'toggle-watch') {
+        const id = btn.getAttribute('data-id');
+        const rec = verifyUI.results.find(function (r) { return r.id === id; }) || state.history.find(function (r) { return r.id === id; });
+        if (!rec) return;
+        state.watchlist = Array.isArray(state.watchlist) ? state.watchlist : [];
+        const existingIdx = state.watchlist.findIndex(function (w) { return w.claim === rec.claim; });
+        if (existingIdx >= 0) {
+          state.watchlist.splice(existingIdx, 1);
+          toast('Removed claim from Watchlist.', 'info');
+        } else {
+          state.watchlist.unshift({
+            id: uid(),
+            claim: rec.claim,
+            lastVerdict: rec.verdict,
+            lastConfidence: Number(rec.confidence || 0),
+            prevVerdict: '',
+            prevConfidence: null,
+            evidenceTitle: rec.evidenceTitle || '',
+            evidenceUrl: rec.evidenceUrl || '',
+            addedAt: new Date().toISOString(),
+            checkedAt: new Date().toISOString()
+          });
+          toast('Added to Watchlist — re-check anytime to spot consensus shifts.', 'good');
+        }
+        saveState(true);
+        renderCurrentRoute();
+        return;
+      }
+      if (action === 'open-watchlist') {
+        const list = Array.isArray(state.watchlist) ? state.watchlist : [];
+        const rowsHtml = list.length
+          ? list.map(function (w) {
+              const verdictChanged = w.prevVerdict && w.prevVerdict !== w.lastVerdict;
+              const confDelta = (w.prevConfidence !== null && w.prevConfidence !== undefined)
+                ? (Number(w.lastConfidence || 0) - Number(w.prevConfidence || 0))
+                : 0;
+              const diffBadge = verdictChanged
+                ? '<span class="verdict-label contradicted" style="font-size:0.72rem;">Shifted: ' + esc(w.prevVerdict) + ' → ' + esc(w.lastVerdict) + '</span>'
+                : (confDelta !== 0
+                    ? '<span class="mono" style="font-size:0.72rem;color:var(--amber);">Confidence Δ ' + (confDelta > 0 ? '+' : '') + confDelta + '%</span>'
+                    : '');
+              return '<div class="card-flat" style="padding:10px 12px;margin-bottom:8px;">' +
+                '<div class="meta-row" style="justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:4px;">' +
+                  '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">' +
+                    '<strong class="verdict-label ' + verdictClass(w.lastVerdict) + '">' + esc(w.lastVerdict) + ' (' + Math.round(Number(w.lastConfidence || 0)) + '%)</strong>' +
+                    diffBadge +
+                  '</div>' +
+                  '<span class="mono subtle" style="font-size:0.72rem;">Checked ' + esc((w.checkedAt || '').slice(0, 10)) + '</span>' +
+                '</div>' +
+                '<p style="font-size:0.88rem;font-weight:600;margin:0 0 6px;">“' + esc(w.claim) + '”</p>' +
+                '<div class="btn-row">' +
+                  '<button type="button" class="btn btn-sm btn-primary" data-action="watchlist-recheck-one" data-id="' + esc(w.id) + '">Re-check</button>' +
+                  '<button type="button" class="btn btn-sm" data-action="recheck-claim" data-claim="' + esc(w.claim) + '">Open in Verify</button>' +
+                  '<button type="button" class="btn btn-sm" data-action="watchlist-remove" data-id="' + esc(w.id) + '">Remove</button>' +
+                '</div>' +
+              '</div>';
+            }).join('')
+          : '<p class="muted">No watched claims yet. Click <strong>◎ Watch</strong> on any verdict card to track changes in source consensus over time.</p>';
+        openModal('Claim Watchlist & Re-Check Diffs (' + list.length + ')',
+          '<div class="btn-row" style="margin-bottom:10px;">' +
+            (list.length ? '<button type="button" class="btn btn-sm btn-primary" data-action="watchlist-recheck-all">Re-check All (' + list.length + ')</button>' : '') +
+            '<span class="mono subtle" id="watchlist-status" style="font-size:0.78rem;"></span>' +
+          '</div>' +
+          rowsHtml,
+          []
+        );
+        return;
+      }
+      if (action === 'watchlist-remove') {
+        const id = btn.getAttribute('data-id');
+        state.watchlist = (state.watchlist || []).filter(function (w) { return w.id !== id; });
+        saveState(true);
+        toast('Removed from Watchlist.', 'info');
+        const reopen = document.querySelector('[data-action="open-watchlist"]');
+        if (reopen) reopen.click();
+        return;
+      }
+      if (action === 'watchlist-recheck-one' || action === 'watchlist-recheck-all') {
+        const list = Array.isArray(state.watchlist) ? state.watchlist : [];
+        const targets = action === 'watchlist-recheck-one'
+          ? list.filter(function (w) { return w.id === btn.getAttribute('data-id'); })
+          : list.slice();
+        if (!targets.length) return;
+        const st = document.getElementById('watchlist-status');
+        if (st) st.textContent = 'Re-checking ' + targets.length + ' claim(s)…';
+        btn.disabled = true;
+        (async function () {
+          let changed = 0;
+          for (let i = 0; i < targets.length; i++) {
+            const w = targets[i];
+            if (st) st.textContent = 'Checking ' + (i + 1) + '/' + targets.length + '…';
+            try {
+              const res = await verifyClaim(w.claim, {});
+              const prevV = w.lastVerdict;
+              const prevC = Number(w.lastConfidence || 0);
+              if (res.verdict !== prevV || Math.round(Number(res.confidence || 0)) !== Math.round(prevC)) {
+                w.prevVerdict = prevV;
+                w.prevConfidence = prevC;
+                changed++;
+              }
+              w.lastVerdict = res.verdict;
+              w.lastConfidence = Number(res.confidence || 0);
+              w.evidenceTitle = res.evidenceTitle || '';
+              w.evidenceUrl = res.evidenceUrl || '';
+              w.checkedAt = new Date().toISOString();
+            } catch (_e) {}
+          }
+          saveState(true);
+          toast(changed ? ('Detected ' + changed + ' verdict or confidence change(s).') : 'All watched claims are unchanged.', changed ? 'warn' : 'good');
+          const reopen = document.querySelector('[data-action="open-watchlist"]');
+          if (reopen) reopen.click();
+        })();
+        return;
+      }
+      if (action === 'open-fact-sheets') {
+        const sheets = Array.isArray(state.customFactSheets) ? state.customFactSheets : [];
+        const listHtml = sheets.length
+          ? sheets.map(function (sh) {
+              return '<div class="card-flat" style="padding:10px 12px;margin-bottom:8px;">' +
+                '<div class="meta-row" style="justify-content:space-between;align-items:center;">' +
+                  '<strong>' + esc(sh.name) + ' <span class="mono subtle">(' + ((sh.entries || []).length) + ' facts)</span></strong>' +
+                  '<button type="button" class="btn btn-sm" data-action="fact-sheet-delete" data-id="' + esc(sh.id) + '">Delete</button>' +
+                '</div>' +
+                '<div class="muted" style="font-size:0.8rem;margin-top:4px;">' + (sh.entries || []).slice(0, 3).map(function (e) { return '• ' + esc(e.claim.slice(0, 90)); }).join('<br/>') + '</div>' +
+              '</div>';
+            }).join('')
+          : '<p class="muted" style="font-size:0.85rem;">No private fact sheets imported yet. Matching notes stay 100% in your browser (or your encrypted backup).</p>';
+        openModal('Private Custom Fact Sheets (' + sheets.length + ')',
+          '<p class="muted" style="font-size:0.84rem;margin-bottom:10px;">Import your own course notes, policy docs, or JSON fact sheets. Veritas automatically highlights matching entries alongside public sources on every verdict card.</p>' +
+          '<label class="field-label" for="fact-sheet-name">Fact Sheet Name</label>' +
+          '<input id="fact-sheet-name" type="text" placeholder="e.g. Biology Midterm Notes" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--ink);margin-bottom:8px;" />' +
+          '<label class="field-label" for="fact-sheet-paste">Paste facts (one per line, optional “Claim | Note”)</label>' +
+          '<textarea id="fact-sheet-paste" placeholder="Mitochondria generate ATP | Chapter 4 lecture\nWater boils at 100°C at 1 atm | Lab manual p.12" style="width:100%;min-height:86px;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--ink);margin-bottom:8px;"></textarea>' +
+          '<div class="btn-row" style="margin-bottom:12px;">' +
+            '<button type="button" class="btn btn-primary btn-sm" data-action="fact-sheet-add-paste">Save Fact Sheet</button>' +
+            '<label class="btn btn-sm" style="cursor:pointer;">Import .txt / .md / .json<input id="fact-sheet-file" type="file" accept=".txt,.md,.json" hidden /></label>' +
+          '</div>' +
+          '<h4 style="margin-bottom:6px;">Saved Fact Sheets</h4>' +
+          listHtml,
+          []
+        );
+        return;
+      }
+      if (action === 'fact-sheet-add-paste') {
+        const nameEl = document.getElementById('fact-sheet-name');
+        const txtEl = document.getElementById('fact-sheet-paste');
+        const name = (nameEl && nameEl.value.trim()) ? nameEl.value.trim().slice(0, 80) : ('Fact Sheet ' + ((state.customFactSheets || []).length + 1));
+        const raw = txtEl ? String(txtEl.value || '').trim() : '';
+        const entries = raw.split(/\r?\n/).map(function (ln) {
+          const clean = ln.replace(/^[-*•]\s*/, '').trim();
+          if (!clean) return null;
+          const parts = clean.split('|');
+          return { claim: parts[0].trim().slice(0, 240), note: (parts[1] || '').trim().slice(0, 180) };
+        }).filter(function (e) { return e && e.claim.length >= 6; }).slice(0, 150);
+        if (!entries.length) {
+          toast('Paste at least one fact line (6+ characters).', 'warn');
+          return;
+        }
+        state.customFactSheets = Array.isArray(state.customFactSheets) ? state.customFactSheets : [];
+        state.customFactSheets.unshift({ id: uid(), name: name, entries: entries, createdAt: new Date().toISOString() });
+        saveState(true);
+        toast('Saved private fact sheet "' + name + '" (' + entries.length + ' entries).', 'good');
+        renderCurrentRoute();
+        const reopen = document.querySelector('[data-action="open-fact-sheets"]');
+        if (reopen) reopen.click();
+        return;
+      }
+      if (action === 'fact-sheet-delete') {
+        const id = btn.getAttribute('data-id');
+        state.customFactSheets = (state.customFactSheets || []).filter(function (sh) { return sh.id !== id; });
+        saveState(true);
+        toast('Deleted private fact sheet.', 'info');
+        renderCurrentRoute();
+        const reopen = document.querySelector('[data-action="open-fact-sheets"]');
+        if (reopen) reopen.click();
+        return;
+      }
+      if (action === 'open-assignment-builder') {
+        const seedClaims = (verifyUI.results && verifyUI.results.length
+          ? verifyUI.results.map(function (r) { return r.claim; })
+          : (state.history || []).slice(0, 5).map(function (h) { return h.claim; })).slice(0, 8);
+        openModal('Classroom / Quiz Assignment Link',
+          '<p class="muted" style="font-size:0.84rem;margin-bottom:10px;">Build a shareable link with 1–10 claims. Students or friends open it (no login needed), guess each verdict, and see their full score breakdown verified live against sources.</p>' +
+          '<label class="field-label" for="assign-title-input">Assignment Title</label>' +
+          '<input id="assign-title-input" type="text" value="Fact-Check Challenge" maxlength="80" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--ink);margin-bottom:8px;" />' +
+          '<label class="field-label" for="assign-claims-input">Claims (one per line, max 10)</label>' +
+          '<textarea id="assign-claims-input" placeholder="Water boils at 100 degrees Celsius.\nHTTP uses port 443." style="width:100%;min-height:110px;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--surface);color:var(--ink);margin-bottom:10px;">' + esc(seedClaims.join('\n')) + '</textarea>' +
+          '<div class="btn-row">' +
+            '<button type="button" class="btn btn-primary btn-sm" data-action="assignment-copy-link">Generate &amp; Copy Link</button>' +
+            '<button type="button" class="btn btn-sm" data-action="assignment-preview">Preview Assignment</button>' +
+          '</div>' +
+          '<div id="assign-link-output" class="mono subtle" style="font-size:0.74rem;margin-top:10px;word-break:break-all;"></div>',
+          []
+        );
+        return;
+      }
+      if (action === 'assignment-copy-link' || action === 'assignment-preview') {
+        const tEl = document.getElementById('assign-title-input');
+        const cEl = document.getElementById('assign-claims-input');
+        const title = (tEl && tEl.value.trim()) ? tEl.value.trim().slice(0, 80) : 'Fact-Check Challenge';
+        const claims = (cEl ? String(cEl.value || '') : '').split(/\r?\n/).map(function (s) { return s.trim().slice(0, 260); }).filter(function (s) { return s.length >= 6; }).slice(0, 10);
+        if (!claims.length) {
+          toast('Enter at least one claim (6+ characters).', 'warn');
+          return;
+        }
+        const payload = encodeAssignmentPayload({ title: title, claims: claims });
+        if (action === 'assignment-preview') {
+          openAssignmentRunner({ title: title, claims: claims });
+          return;
+        }
+        const url = window.location.origin + window.location.pathname + '#assignment=' + payload;
+        const out = document.getElementById('assign-link-output');
+        if (out) out.textContent = url;
+        copyText(url, 'Assignment Link');
+        return;
+      }
+      if (action === 'assignment-grade') {
+        const active = window.__VERITAS_ACTIVE_ASSIGNMENT__;
+        if (!active || !Array.isArray(active.claims) || !active.claims.length) return;
+        const resBox = document.getElementById('assign-runner-results');
+        if (resBox) resBox.innerHTML = '<p class="mono muted">Grading ' + active.claims.length + ' claims against sources…</p>';
+        btn.disabled = true;
+        (async function () {
+          let right = 0;
+          const rows = [];
+          for (let i = 0; i < active.claims.length; i++) {
+            const c = active.claims[i];
+            const sel = document.querySelector('input[name="assign-q-' + i + '"]:checked');
+            const guess = sel ? sel.value : '';
+            const r = await verifyClaim(c, {});
+            const bucket = r.verdict === 'Supported' ? 'Supported' : (r.verdict === 'Contradicted' ? 'Contradicted' : 'Unverified');
+            const ok = guess === bucket;
+            if (ok) right++;
+            rows.push(
+              '<div class="card-flat" style="padding:10px 12px;margin-bottom:8px;border-color:' + (ok ? 'var(--green-border)' : 'var(--red-border)') + ';">' +
+                '<div class="meta-row" style="justify-content:space-between;flex-wrap:wrap;">' +
+                  '<strong>' + (ok ? '✓ Correct' : '✕ Missed') + ' — Your guess: ' + esc(guess || 'None') + '</strong>' +
+                  '<span class="verdict-label ' + verdictClass(r.verdict) + '">' + esc(r.verdict) + ' (' + Math.round(Number(r.confidence || 0)) + '%)</span>' +
+                '</div>' +
+                '<p style="font-size:0.86rem;margin:4px 0;">“' + esc(c) + '”</p>' +
+                '<p class="muted" style="font-size:0.78rem;margin:0;">' + esc(r.reason) + '</p>' +
+              '</div>'
+            );
+          }
+          if (resBox) {
+            resBox.innerHTML = '<div class="card-flat" style="padding:12px;margin-bottom:10px;border-color:var(--teal);"><strong>Score: ' + right + '/' + active.claims.length + ' (' + Math.round((right / active.claims.length) * 100) + '%)</strong></div>' + rows.join('');
+          }
+          btn.disabled = false;
+        })();
+        return;
+      }
       if (action === 'verify-export-csv') {
         if (!verifyUI.results || !verifyUI.results.length) {
           toast('Verify at least one claim before exporting CSV.', 'warn');
@@ -22554,6 +22931,97 @@
           verifyUI.input = extracted.join('\n');
           toast('Loaded ' + extracted.length + ' claims from ' + file.name + ' — starting batch verification.', 'good');
           runVerificationFromInput(verifyUI.input);
+        };
+        reader.onerror = function () { toast('Could not read the selected file.', 'warn'); };
+        reader.readAsText(file);
+        return;
+      }
+      if (el.id === 'verify-pdf-file') {
+        const file = el.files && el.files[0];
+        el.value = '';
+        if (!file) return;
+        if (file.size > 6 * 1024 * 1024) {
+          toast('PDF must be smaller than 6 MB.', 'warn');
+          return;
+        }
+        const st = document.getElementById('extract-source-status');
+        if (st) st.textContent = 'Reading PDF and extracting claims…';
+        const reader = new FileReader();
+        reader.onload = function () {
+          const dataUrl = String(reader.result || '');
+          const b64 = dataUrl.split(',')[1] || '';
+          fetch('/api/verify/extract-source', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ pdfBase64: b64, fileName: file.name })
+          })
+            .then(function (r) { return r.json().then(function (j) { return { ok: r.ok, data: j }; }); })
+            .then(function (res) {
+              if (!res.ok || !res.data || !res.data.ok) {
+                const msg = (res.data && res.data.error) ? res.data.error : 'Could not extract claims from this PDF.';
+                if (st) st.textContent = msg;
+                toast(msg, 'warn');
+                return;
+              }
+              const claims = Array.isArray(res.data.claims) ? res.data.claims : [];
+              if (!claims.length) {
+                toast('No checkable claims detected in ' + file.name + '.', 'warn');
+                return;
+              }
+              verifyUI.input = claims.join('\n');
+              closeModal();
+              navigate('verify');
+              toast('Extracted ' + claims.length + ' claims from ' + file.name + ' — verifying now.', 'good');
+              runVerificationFromInput(verifyUI.input);
+            })
+            .catch(function () {
+              toast('Could not reach the PDF extraction endpoint.', 'warn');
+            });
+        };
+        reader.onerror = function () { toast('Could not read the selected PDF file.', 'warn'); };
+        reader.readAsDataURL(file);
+        return;
+      }
+      if (el.id === 'fact-sheet-file') {
+        const file = el.files && el.files[0];
+        el.value = '';
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function () {
+          const text = String(reader.result || '');
+          let entries = [];
+          if (/\.json$/i.test(file.name)) {
+            try {
+              const parsed = JSON.parse(text);
+              const arr = Array.isArray(parsed) ? parsed : (Array.isArray(parsed.entries) ? parsed.entries : []);
+              entries = arr.map(function (item) {
+                if (typeof item === 'string') return { claim: item.trim().slice(0, 240), note: '' };
+                if (item && typeof item.claim === 'string') return { claim: item.claim.trim().slice(0, 240), note: String(item.note || item.source || '').trim().slice(0, 180) };
+                return null;
+              }).filter(function (e) { return e && e.claim.length >= 6; }).slice(0, 150);
+            } catch (_e) {
+              toast('Invalid JSON format in ' + file.name + '.', 'warn');
+              return;
+            }
+          } else {
+            entries = text.split(/\r?\n/).map(function (ln) {
+              const clean = ln.replace(/^[-*•#\d.)\s]+/, '').trim();
+              if (!clean) return null;
+              const parts = clean.split('|');
+              return { claim: parts[0].trim().slice(0, 240), note: (parts[1] || '').trim().slice(0, 180) };
+            }).filter(function (e) { return e && e.claim.length >= 6; }).slice(0, 150);
+          }
+          if (!entries.length) {
+            toast('No usable facts found in ' + file.name + '.', 'warn');
+            return;
+          }
+          state.customFactSheets = Array.isArray(state.customFactSheets) ? state.customFactSheets : [];
+          state.customFactSheets.unshift({ id: uid(), name: file.name.slice(0, 80), entries: entries, createdAt: new Date().toISOString() });
+          saveState(true);
+          toast('Imported "' + file.name + '" (' + entries.length + ' facts).', 'good');
+          renderCurrentRoute();
+          const reopen = document.querySelector('[data-action="open-fact-sheets"]');
+          if (reopen) reopen.click();
         };
         reader.onerror = function () { toast('Could not read the selected file.', 'warn'); };
         reader.readAsText(file);
@@ -23006,6 +23474,71 @@
         : null;
     };
 
+    function matchPrivateFactSheets(claimText) {
+      const sheets = Array.isArray(state.customFactSheets) ? state.customFactSheets : [];
+      if (!sheets.length) return [];
+      const stop = new Set(['the','and','for','that','with','from','this','are','was','were','has','have','had','not','but','about','into','than','more','most','also','very','can','will','its','their','been']);
+      const words = String(claimText || '').toLowerCase().replace(/[^a-z0-9\s]/g, ' ').split(/\s+/).filter(function (w) { return w.length >= 3 && !stop.has(w); });
+      if (!words.length) return [];
+      const hits = [];
+      sheets.forEach(function (sh) {
+        (sh.entries || []).forEach(function (entry) {
+          const hay = String(entry.claim || '').toLowerCase();
+          if (!hay) return;
+          const overlap = words.filter(function (w) { return hay.indexOf(w) !== -1; }).length;
+          if (overlap / words.length >= 0.5 && hits.length < 3) {
+            hits.push({ sheetName: sh.name, entry: entry });
+          }
+        });
+      });
+      return hits;
+    }
+
+    function encodeAssignmentPayload(obj) {
+      const json = JSON.stringify({ title: String(obj.title || 'Fact-Check Challenge').slice(0, 80), claims: (obj.claims || []).slice(0, 10) });
+      const bytes = new TextEncoder().encode(json);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function decodeAssignmentPayload(b64url) {
+      try {
+        const clean = String(b64url || '').replace(/-/g, '+').replace(/_/g, '/');
+        const padded = clean + '==='.slice((clean.length + 3) % 4);
+        const bin = atob(padded);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const parsed = JSON.parse(new TextDecoder().decode(bytes));
+        if (!parsed || !Array.isArray(parsed.claims)) return null;
+        const claims = parsed.claims.map(function (c) { return String(c || '').trim().slice(0, 260); }).filter(function (c) { return c.length >= 6; }).slice(0, 10);
+        if (!claims.length) return null;
+        return { title: String(parsed.title || 'Fact-Check Assignment').slice(0, 80), claims: claims };
+      } catch (_e) {
+        return null;
+      }
+    }
+
+    function openAssignmentRunner(assignment) {
+      window.__VERITAS_ACTIVE_ASSIGNMENT__ = assignment;
+      const body = '<p class="muted" style="font-size:0.84rem;margin-bottom:10px;">Pick your verdict for each claim below, then click <strong>Submit &amp; Reveal Sources</strong> to check your score live.</p>' +
+        assignment.claims.map(function (c, i) {
+          return '<div class="card-flat" style="padding:10px 12px;margin-bottom:8px;">' +
+            '<p style="font-size:0.9rem;font-weight:600;margin:0 0 6px;">' + (i + 1) + '. “' + esc(c) + '”</p>' +
+            '<div class="btn-row" style="gap:12px;font-size:0.82rem;">' +
+              '<label style="cursor:pointer;"><input type="radio" name="assign-q-' + i + '" value="Supported" /> Supported</label>' +
+              '<label style="cursor:pointer;"><input type="radio" name="assign-q-' + i + '" value="Contradicted" /> Contradicted</label>' +
+              '<label style="cursor:pointer;"><input type="radio" name="assign-q-' + i + '" value="Unverified" /> Unverified / Mixed</label>' +
+            '</div>' +
+          '</div>';
+        }).join('') +
+        '<div class="btn-row" style="margin:12px 0;">' +
+          '<button type="button" class="btn btn-primary btn-sm" data-action="assignment-grade">Submit &amp; Reveal Sources</button>' +
+        '</div>' +
+        '<div id="assign-runner-results"></div>';
+      openModal(assignment.title, body, []);
+    }
+
     /* Boot */
     applyTheme();
     (function () {
@@ -23024,6 +23557,13 @@
           window.setTimeout(function () {
             toast(from + ' challenged you to beat ' + xp + ' XP! Good luck!', 'good');
           }, 600);
+        }
+        const h = String(window.location.hash || '');
+        if (h.indexOf('#assignment=') === 0) {
+          const decoded = decodeAssignmentPayload(h.slice('#assignment='.length));
+          if (decoded) {
+            window.setTimeout(function () { openAssignmentRunner(decoded); }, 250);
+          }
         }
       } catch (_e) {}
     })();
